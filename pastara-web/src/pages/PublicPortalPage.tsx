@@ -1,0 +1,539 @@
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  MapPin,
+  Search,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import { CilacapMap } from '@/components/map/CilacapMap';
+import { Button } from '@/components/ui/Button';
+import { Input, Select, Skeleton } from '@/components/ui/Input';
+import { RiskFlag, StatusIndicator } from '@/components/ui/StatusIndicator';
+import { EmptyState, TabsBar } from '@/components/ui/Tabs';
+import { useToast } from '@/components/ui/Toast';
+import { SlaCountdown } from '@/components/tickets/SlaCountdown';
+import { STATUS_CONFIG } from '@/config/statuses';
+import { useAuth } from '@/context/AuthContext';
+import { pastaraService } from '@/services/pastaraService';
+import { PastaraApiError, type TicketStatus } from '@/types/pastara';
+
+const PAGE_SIZE = 20;
+
+export default function PublicPortalPage() {
+  const { user } = useAuth();
+  const { notify } = useToast();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const initialCategory = searchParams.get('category') || 'ALL';
+  const initialDistrict = searchParams.get('district') || 'ALL';
+
+  const [search, setSearch] = useState('');
+  const [categoryId, setCategoryId] = useState<string>(initialCategory);
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [districtId, setDistrictId] = useState<string>(initialDistrict);
+  const [sortBy, setSortBy] = useState<'newest' | 'upvotes' | 'sla'>('newest');
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [showFilters, setShowFilters] = useState(initialDistrict !== 'ALL');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+
+  const portalQuery = useQuery({
+    queryKey: ['public-portal'],
+    queryFn: () => pastaraService.getPublicPortalData(),
+  });
+
+  const masterQuery = useQuery({
+    queryKey: ['master-data'],
+    queryFn: () => pastaraService.getMasterData(),
+  });
+
+  const upvoteMut = useMutation({
+    mutationFn: (reportId: string) => pastaraService.upvoteReport(reportId),
+    onSuccess: (updated) => {
+      notify(
+        `+1 Dukungan dicatat pada ${updated.ticketCode}. Anda otomatis memantau progresnya.`,
+        'success',
+      );
+      void queryClient.invalidateQueries({ queryKey: ['public-portal'] });
+      void queryClient.invalidateQueries({ queryKey: ['warga-dashboard'] });
+    },
+    onError: (err) => {
+      notify(err instanceof PastaraApiError ? err.message : 'Gagal memberi dukungan.', 'error');
+    },
+  });
+
+  const updateUrlParam = (key: string, val: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (val === 'ALL') next.delete(key);
+    else next.set(key, val);
+    setSearchParams(next, { replace: true });
+  };
+
+  const filteredReports = useMemo(() => {
+    const list = portalQuery.data?.reports ?? [];
+    const q = search.trim().toLowerCase();
+    return list
+      .filter((r) => {
+        if (categoryId !== 'ALL' && r.categoryId !== categoryId) return false;
+        if (statusFilter !== 'ALL' && r.status !== (statusFilter as TicketStatus)) return false;
+        if (districtId !== 'ALL' && r.districtId !== districtId) return false;
+        if (overdueOnly && !r.isSlaOverdue && !r.isMilestoneOverdue) return false;
+        if (q) {
+          return (
+            r.title.toLowerCase().includes(q) ||
+            r.ticketCode.toLowerCase().includes(q) ||
+            r.addressHint.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'upvotes') return b.upvoteCount - a.upvoteCount;
+        if (sortBy === 'sla') {
+          const aTime = a.slaDeadlineAt ? new Date(a.slaDeadlineAt).getTime() : Number.MAX_SAFE_INTEGER;
+          const bTime = b.slaDeadlineAt ? new Date(b.slaDeadlineAt).getTime() : Number.MAX_SAFE_INTEGER;
+          return aTime - bTime;
+        }
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+  }, [portalQuery.data?.reports, search, categoryId, statusFilter, districtId, overdueOnly, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredReports.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedReports = filteredReports.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  const selectedReport =
+    filteredReports.find((r) => r.id === selectedId) ?? filteredReports[0] ?? null;
+
+  const categories = masterQuery.data?.categories ?? [];
+  const districts = masterQuery.data?.districts ?? [];
+  const units = masterQuery.data?.units ?? [];
+  const stats = portalQuery.data?.stats;
+  const serverTime = portalQuery.data?.serverTime ?? new Date().toISOString();
+
+  const unitName = (id: string) => units.find((u) => u.id === id)?.name ?? 'Unit Kerja';
+  const districtName = (id: string) => districts.find((d) => d.id === id)?.name ?? '';
+  const categoryShort = (id: string) => categories.find((c) => c.id === id)?.shortName ?? '';
+
+  const categoryTabs = [
+    { id: 'ALL', label: 'Semua' },
+    ...categories.slice(0, 5).map((c) => ({ id: c.id, label: c.shortName })),
+  ];
+
+  const activeFilterChips = [
+    categoryId !== 'ALL' && !categoryTabs.some((t) => t.id === categoryId)
+      ? {
+          id: 'category',
+          label: categoryShort(categoryId) || 'Kategori',
+          clear: () => {
+            setCategoryId('ALL');
+            updateUrlParam('category', 'ALL');
+          },
+        }
+      : null,
+    statusFilter !== 'ALL'
+      ? {
+          id: 'status',
+          label: STATUS_CONFIG[statusFilter as TicketStatus]?.shortLabel ?? statusFilter,
+          clear: () => setStatusFilter('ALL'),
+        }
+      : null,
+    districtId !== 'ALL'
+      ? {
+          id: 'district',
+          label: `Kec. ${districtName(districtId)}`,
+          clear: () => {
+            setDistrictId('ALL');
+            updateUrlParam('district', 'ALL');
+          },
+        }
+      : null,
+    overdueOnly
+      ? {
+          id: 'overdue',
+          label: 'Terlambat SLA',
+          clear: () => setOverdueOnly(false),
+        }
+      : null,
+  ].filter(Boolean) as Array<{ id: string; label: string; clear: () => void }>;
+
+  const handleUpvote = (reportId: string) => {
+    if (!user) {
+      navigate('/masuk');
+      return;
+    }
+    upvoteMut.mutate(reportId);
+  };
+
+  return (
+    <div className="mx-auto max-w-[1440px] bg-white lg:grid lg:h-[calc(100dvh-64px)] lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:overflow-clip">
+      {/* Left Daylight Feed Rail */}
+      <section
+        aria-label="Daftar laporan warga"
+        className="flex min-h-0 flex-col border-b border-[#DDE5EE] bg-white lg:col-span-5 lg:h-full lg:overflow-clip lg:border-r lg:border-b-0 xl:col-span-4"
+      >
+        {/* Header + Search & Category Filter */}
+        <div className="space-y-3 border-b border-[#DDE5EE] p-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <h1 className="font-display text-lg font-extrabold tracking-tight text-[#112B44]">
+              Peta &amp; Jelajah Cilacap
+            </h1>
+            <span className="font-mono text-xs font-bold text-[#077A57] tabular-nums">
+              {filteredReports.length} laporan
+            </span>
+          </div>
+
+          <search className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#64748B]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                aria-label="Cari judul atau kode tiket"
+                placeholder="Cari jalan, desa, atau PST-..."
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                className="pl-10"
+              />
+            </div>
+            <Button
+              variant={showFilters || activeFilterChips.length > 0 ? 'primary' : 'outline'}
+              size="icon"
+              onClick={() => setShowFilters((v) => !v)}
+              aria-label="Tampilkan penyaring lanjutan"
+              aria-expanded={showFilters}
+            >
+              <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} />
+            </Button>
+          </search>
+
+          <TabsBar
+            items={categoryTabs}
+            value={categoryTabs.some((t) => t.id === categoryId) ? categoryId : 'ALL'}
+            onChange={(val) => {
+              setCategoryId(val);
+              updateUrlParam('category', val);
+              setPage(1);
+            }}
+            ariaLabel="Filter kategori masalah"
+            className="border-b-0"
+          />
+
+          {activeFilterChips.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {activeFilterChips.map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={chip.clear}
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-[#0D986E]/30 bg-[#ECFDF5] px-3 text-xs font-semibold text-[#112B44] hover:bg-[#D1FAE5] cursor-pointer"
+                >
+                  <span>{chip.label}</span>
+                  <X className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          )}
+
+          {showFilters && (
+            <div className="grid grid-cols-1 gap-2.5 border-t border-[#DDE5EE] pt-3 sm:grid-cols-2">
+              <Select
+                aria-label="Filter status"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="ALL">Semua Status</option>
+                {Object.entries(STATUS_CONFIG)
+                  .filter(([k]) => k !== 'SUBMITTED')
+                  .map(([key, cfg]) => (
+                    <option key={key} value={key}>
+                      {cfg.label}
+                    </option>
+                  ))}
+              </Select>
+              <Select
+                aria-label="Filter kecamatan"
+                value={districtId}
+                onChange={(e) => {
+                  setDistrictId(e.target.value);
+                  updateUrlParam('district', e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="ALL">Semua Kecamatan (24)</option>
+                {districts.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    Kec. {d.name}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label="Urutkan laporan"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as 'newest' | 'upvotes' | 'sla')}
+              >
+                <option value="newest">Urut: Terbaru</option>
+                <option value="upvotes">Urut: Dukungan Terbanyak</option>
+                <option value="sla">Urut: Sisa Waktu Tersedikit</option>
+              </Select>
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-[#DDE5EE] bg-[#F4F7FA] px-3 text-sm font-medium text-[#112B44]">
+                <input
+                  type="checkbox"
+                  checked={overdueOnly}
+                  onChange={(e) => setOverdueOnly(e.target.checked)}
+                  className="h-4 w-4 accent-[#112B44]"
+                />
+                <span>Terlambat SLA</span>
+              </label>
+            </div>
+          )}
+        </div>
+
+        {/* Quiet 3-Stat Hairline Strip */}
+        <div className="grid grid-cols-3 divide-x divide-[#DDE5EE] border-b border-[#DDE5EE] bg-[#F4F7FA] py-3 text-center tabular-nums">
+          <div>
+            <div className="font-display text-base font-extrabold text-[#077A57]">
+              {stats ? stats.verifiedPhysical : '—'}
+            </div>
+            <div className="text-xs font-medium text-[#425466]">Tuntas Fisik</div>
+          </div>
+          <div>
+            <div className="font-display text-base font-extrabold text-[#1E40AF]">
+              {stats ? stats.budgetScheduled : '—'}
+            </div>
+            <div className="text-xs font-medium text-[#425466]">Terjadwal APBD</div>
+          </div>
+          <div>
+            <div className="font-display text-base font-extrabold text-[#92400E]">
+              {stats ? stats.pendingSignOff : '—'}
+            </div>
+            <div className="text-xs font-medium text-[#425466]">Escrow Warga</div>
+          </div>
+        </div>
+
+        {/* Report Feed */}
+        <div className="stable-scroll min-h-0 flex-1 divide-y divide-[#DDE5EE]">
+          {portalQuery.isLoading ? (
+            <div className="space-y-4 p-4">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex gap-3.5">
+                  <Skeleton className="h-18 w-20 shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-3.5 w-32" />
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-3.5 w-40" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : portalQuery.isError ? (
+            <EmptyState
+              icon={<MapPin className="h-5 w-5" />}
+              title="Gagal memuat daftar laporan"
+              description="Periksa koneksi Anda lalu coba muat ulang halaman."
+              action={
+                <Button variant="outline" size="sm" onClick={() => void portalQuery.refetch()}>
+                  Muat Ulang
+                </Button>
+              }
+            />
+          ) : pagedReports.length === 0 ? (
+            <EmptyState
+              icon={<MapPin className="h-5 w-5" />}
+              title="Tidak ada laporan yang cocok"
+              description="Ubah kata kunci pencarian atau hapus penyaring untuk melihat laporan warga lainnya."
+            />
+          ) : (
+            pagedReports.map((report) => {
+              const isSelected = selectedReport?.id === report.id;
+              const thumb =
+                report.photos.find((p) => p.type === 'BEFORE')?.url ?? '/images/road-sadabumi.jpg';
+              return (
+                <button
+                  key={report.id}
+                  type="button"
+                  onClick={() => setSelectedId(report.id)}
+                  className={`flex w-full gap-3.5 border-0 p-4 text-left transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'border-l-[3px] border-l-[#0D986E] bg-[#ECFDF5]/60'
+                      : 'bg-white hover:bg-[#F4F7FA]'
+                  }`}
+                >
+                  <img
+                    src={thumb}
+                    alt={report.title}
+                    loading="lazy"
+                    className="block h-[74px] w-[84px] shrink-0 rounded-lg border border-[#DDE5EE] bg-[#EBF1F6] object-cover"
+                  />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <StatusIndicator status={report.status} compact />
+                      <span className="font-mono text-xs text-[#64748B] tabular-nums">
+                        {report.ticketCode}
+                      </span>
+                    </div>
+                    <div className="line-clamp-2 text-sm font-bold leading-snug text-[#112B44]">
+                      {report.title}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[13px] text-[#425466] tabular-nums">
+                      <span className="truncate">
+                        {districtName(report.districtId)} · {unitName(report.opdUnitId)}
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-0.5 font-mono text-xs font-bold text-[#112B44]">
+                        <ChevronUp className="h-3.5 w-3.5 text-[#077A57]" strokeWidth={2.2} />
+                        {report.upvoteCount}
+                      </span>
+                    </div>
+                    {(report.isSlaOverdue || report.geotagWarning) && (
+                      <div className="flex flex-wrap gap-3 pt-0.5">
+                        {report.isSlaOverdue && <RiskFlag kind="overdue" label="Melewati batas SLA" />}
+                        {report.geotagWarning && <RiskFlag kind="geotag" label="Peringatan lokasi foto" />}
+                      </div>
+                    )}
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        {/* Pagination Bar */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between border-t border-[#DDE5EE] bg-white px-4 py-2.5 text-xs font-medium text-[#425466] tabular-nums">
+            <span>
+              Hal. {safePage} / {totalPages} ({filteredReports.length} laporan)
+            </span>
+            <div className="flex gap-1.5">
+              <Button
+                size="icon"
+                variant="outline"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                aria-label="Halaman sebelumnya"
+                className="min-h-[38px] min-w-[38px]"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button
+                size="icon"
+                variant="outline"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                aria-label="Halaman berikutnya"
+                className="min-h-[38px] min-w-[38px]"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Right Full-Viewport Leaflet Cilacap Map (exact calc(100dvh - 64px) so floating card stays 100% visible) */}
+      <section
+        aria-label="Peta sebaran masalah Kabupaten Cilacap"
+        className="relative h-[460px] min-h-0 bg-[#DCE7EE] lg:col-span-7 lg:h-full lg:overflow-clip xl:col-span-8"
+      >
+        <CilacapMap
+          reports={filteredReports}
+          selectedId={selectedReport?.id}
+          onSelectReport={(r) => setSelectedId(r.id)}
+          className="h-full w-full"
+        />
+
+        {/* Floating Selected Ticket Preview Sheet */}
+        <AnimatePresence mode="wait">
+          {selectedReport && (
+            <motion.div
+              key={selectedReport.id}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.2 }}
+              className="daylight-card absolute right-4 bottom-4 left-4 z-[400] overflow-clip rounded-2xl bg-white/98 backdrop-blur-sm sm:right-auto sm:w-[436px]"
+            >
+              <div className="flex gap-4 p-4">
+                <img
+                  src={
+                    selectedReport.photos.find((p) => p.type === 'BEFORE')?.url ??
+                    '/images/road-sadabumi.jpg'
+                  }
+                  alt={selectedReport.title}
+                  className="block h-24 w-28 shrink-0 rounded-xl border border-[#DDE5EE] object-cover"
+                />
+                <div className="flex min-w-0 flex-1 flex-col justify-between">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <StatusIndicator status={selectedReport.status} compact />
+                      <span className="font-mono text-xs font-semibold text-[#64748B]">
+                        {selectedReport.ticketCode}
+                      </span>
+                    </div>
+                    <h2 className="line-clamp-2 text-[15px] font-bold leading-snug text-[#112B44]">
+                      {selectedReport.title}
+                    </h2>
+                    <p className="truncate text-[13px] text-[#425466]">
+                      {selectedReport.addressHint} · {unitName(selectedReport.opdUnitId)}
+                    </p>
+                  </div>
+                  <SlaCountdown
+                    report={selectedReport}
+                    serverTime={serverTime}
+                    compact
+                    className="pt-1.5"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2 border-t border-[#DDE5EE] bg-[#F4F7FA] px-4 py-3">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => handleUpvote(selectedReport.id)}
+                  disabled={
+                    user?.role === 'WARGA' &&
+                    (selectedReport.reporterId === user.id ||
+                      selectedReport.upvoterIds.includes(user.id))
+                  }
+                  className="tabular-nums"
+                >
+                  <ChevronUp className="h-4 w-4 text-[#077A57]" strokeWidth={2.2} />
+                  <span>
+                    {user && selectedReport.upvoterIds.includes(user.id)
+                      ? `Didukung (${selectedReport.upvoteCount})`
+                      : `Dukung (${selectedReport.upvoteCount})`}
+                  </span>
+                </Button>
+                <Link
+                  to={`/tiket/${selectedReport.ticketCode}`}
+                  className="inline-flex min-h-[40px] items-center rounded-lg bg-[#112B44] px-4 text-sm font-semibold text-white hover:bg-[#1A3D5F] no-underline transition-colors"
+                >
+                  Lihat Detail &amp; Audit
+                </Link>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </section>
+    </div>
+  );
+}
