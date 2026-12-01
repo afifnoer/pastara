@@ -1,0 +1,117 @@
+import { useState, useRef, useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { Bell, CheckCheck } from 'lucide-react';
+import { pastaraService } from '@/services/pastaraService';
+import { formatWib } from '@/lib/sla';
+
+/**
+ * In-App Notification Bell with 30-second TanStack Query polling (FR-043, BR-041).
+ */
+export function NotificationBell() {
+  const [open, setOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+
+  const { data: notifications = [] } = useQuery({
+    queryKey: ['notifications'],
+    queryFn: () => pastaraService.getNotifications(),
+    refetchInterval: 30_000,
+  });
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  const markReadMut = useMutation({
+    mutationFn: (id: string) => pastaraService.markNotificationRead(id),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+
+  const markAllMut = useMutation({
+    mutationFn: () => pastaraService.markAllNotificationsRead(),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+
+  useEffect(() => {
+    const onOutside = (e: MouseEvent) => {
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, []);
+
+  return (
+    <div className="relative" ref={panelRef}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label={`Notifikasi${unreadCount > 0 ? `, ${unreadCount} belum dibaca` : ''}`}
+        aria-expanded={open}
+        className="relative flex h-10 w-10 items-center justify-center rounded-lg border border-[#DCE3EC] bg-white text-[#112B44] hover:bg-[#F6F8FA] cursor-pointer"
+      >
+        <Bell className="h-4 w-4" strokeWidth={1.75} />
+        {unreadCount > 0 && (
+          <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#DC2626] px-1 font-mono text-[10px] font-bold text-white tabular-nums">
+            {unreadCount}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div className="absolute right-0 mt-2 w-80 sm:w-96 overflow-hidden rounded-xl border border-[#DCE3EC] bg-white shadow-xl z-50">
+          <div className="flex items-center justify-between border-b border-[#DCE3EC] px-4 py-3">
+            <span className="text-xs font-bold text-[#112B44]">Notifikasi</span>
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={() => markAllMut.mutate()}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#077A57] hover:underline cursor-pointer bg-transparent border-0"
+              >
+                <CheckCheck className="h-3.5 w-3.5" strokeWidth={1.75} />
+                Tandai semua dibaca
+              </button>
+            )}
+          </div>
+          <div className="max-h-80 divide-y divide-[#DCE3EC] overflow-y-auto">
+            {notifications.length === 0 ? (
+              <p className="px-4 py-8 text-center text-xs text-[#64748B]">Belum ada notifikasi.</p>
+            ) : (
+              notifications.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    if (!item.isRead) markReadMut.mutate(item.id);
+                    setOpen(false);
+                    if (item.ticketCode) navigate(`/tiket/${item.ticketCode}`);
+                  }}
+                  className={`w-full px-4 py-3 text-left transition-colors hover:bg-[#F6F8FA] cursor-pointer border-0 ${
+                    item.isRead ? 'bg-white' : 'bg-[#F3F7FB]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#112B44]">{item.title}</span>
+                    {!item.isRead && <span className="h-2 w-2 shrink-0 rounded-full bg-[#0D986E]" />}
+                  </div>
+                  <p className="mt-0.5 text-xs text-[#475569] leading-relaxed">{item.message}</p>
+                  <div className="mt-1 font-mono text-[10px] text-[#64748B] tabular-nums">
+                    {formatWib(item.createdAt)}
+                  </div>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
