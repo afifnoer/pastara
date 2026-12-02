@@ -8,6 +8,7 @@ interface BeforeAfterSliderProps {
   currentCycle: number;
   geotagToleranceMeters: number;
   defaultPosition?: number;
+  minimal?: boolean;
 }
 
 /**
@@ -20,6 +21,7 @@ export function BeforeAfterSlider({
   currentCycle,
   geotagToleranceMeters,
   defaultPosition = 50,
+  minimal = false,
 }: BeforeAfterSliderProps) {
   const [sliderPos, setSliderPos] = useState(defaultPosition);
   const [selectedCycle, setSelectedCycle] = useState(currentCycle);
@@ -81,7 +83,7 @@ export function BeforeAfterSlider({
 
   return (
     <div className="space-y-3">
-      {afterCycles.length > 1 && (
+      {!minimal && afterCycles.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-[#425466]">Siklus pengerjaan:</span>
           {afterCycles.map((cycle) => (
@@ -166,47 +168,49 @@ export function BeforeAfterSlider({
       </div>
 
       {/* Geotag metadata & multi-photo pair switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-        {after.geotagWarning ? (
-          <div className="inline-flex items-center gap-1.5 font-semibold text-[#991B1B]">
-            <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>
-              Peringatan lokasi:{' '}
-              {after.distanceMeters != null
-                ? `jarak foto ${after.distanceMeters} m dari titik laporan (toleransi ${geotagToleranceMeters} m)`
-                : 'foto tidak memiliki data lokasi atau waktu pengambilan janggal'}
-            </span>
-          </div>
-        ) : (
-          <div className="inline-flex items-center gap-1.5 font-semibold text-[#077A57]">
-            <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-            <span>
-              Lokasi foto tervalidasi
-              {after.distanceMeters != null ? ` (${after.distanceMeters} m dari titik laporan)` : ''}
-            </span>
-          </div>
-        )}
+      {!minimal && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+          {after.geotagWarning ? (
+            <div className="inline-flex items-center gap-1.5 font-semibold text-[#991B1B]">
+              <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                Peringatan lokasi:{' '}
+                {after.distanceMeters != null
+                  ? `jarak foto ${after.distanceMeters} m dari titik laporan (toleransi ${geotagToleranceMeters} m)`
+                  : 'foto tidak memiliki data lokasi atau waktu pengambilan janggal'}
+              </span>
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-1.5 font-semibold text-[#077A57]">
+              <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>
+                Lokasi foto tervalidasi
+                {after.distanceMeters != null ? ` (${after.distanceMeters} m dari titik laporan)` : ''}
+              </span>
+            </div>
+          )}
 
-        {pairCount > 1 && (
-          <div className="flex items-center gap-1.5">
-            {Array.from({ length: pairCount }).map((_, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => setPairIndex(idx)}
-                className={cn(
-                  'min-h-[36px] min-w-[36px] rounded-md border text-xs font-mono font-semibold cursor-pointer',
-                  pairIndex === idx
-                    ? 'border-[#112B44] bg-[#112B44] text-white'
-                    : 'border-[#DDE5EE] bg-white text-[#425466]',
-                )}
-              >
-                {idx + 1}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+          {pairCount > 1 && (
+            <div className="flex items-center gap-1.5">
+              {Array.from({ length: pairCount }).map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setPairIndex(idx)}
+                  className={cn(
+                    'min-h-[36px] min-w-[36px] rounded-md border text-xs font-mono font-semibold cursor-pointer',
+                    pairIndex === idx
+                      ? 'border-[#112B44] bg-[#112B44] text-white'
+                      : 'border-[#DDE5EE] bg-white text-[#425466]',
+                  )}
+                >
+                  {idx + 1}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

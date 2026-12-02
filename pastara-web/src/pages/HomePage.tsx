@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Camera, CheckCircle2, MapPin, Search, Wrench } from 'lucide-react';
 import { CilacapTopoPattern } from '@/components/brand/CilacapTopoPattern';
 import { ComplianceGauge } from '@/components/charts/ComplianceGauge';
+import { BeforeAfterSlider } from '@/components/tickets/BeforeAfterSlider';
 import { Button } from '@/components/ui/Button';
 import { CountUpNumber } from '@/components/ui/CountUpNumber';
 import { Skeleton } from '@/components/ui/Input';
@@ -98,6 +99,19 @@ export default function HomePage() {
 
   const scoreGrade = getScoreGrade(avgComplianceScore ?? 0);
 
+  const heroProofReport = useMemo(() => {
+    const preferred = reports.find((r) => r.ticketCode === 'PST-PJU20491');
+    if (preferred) return preferred;
+    return (
+      reports.find(
+        (r) =>
+          r.photos.some((p) => p.type === 'BEFORE') && r.photos.some((p) => p.type === 'AFTER'),
+      ) ??
+      reports[0] ??
+      null
+    );
+  }, [reports]);
+
   const recentReports = useMemo(() => {
     return [...reports]
       .filter((r) => r.status !== 'REJECTED')
@@ -127,96 +141,143 @@ export default function HomePage() {
 
   return (
     <div className="bg-white text-[#112B44]">
-      {/* 1. FOCUSED SINGLE-COLUMN HERO */}
+      {/* 1. FOCUSED 2-COLUMN HERO (LEFT: CORE MESSAGE & ACTIONS · RIGHT: CLEAN BEFORE-AFTER VISUAL) */}
       <section className="daylight-hero-tint relative overflow-clip border-b border-[#DDE5EE]">
         <CilacapTopoPattern className="absolute inset-0 h-full w-full opacity-80" />
 
-        <div className="relative mx-auto max-w-3xl px-4 py-16 text-center sm:px-6 sm:py-20 lg:py-24">
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: 'easeOut' }}
-            className="space-y-6"
-          >
-            <div className="inline-flex items-center gap-2 rounded-full border border-[#0D986E]/30 bg-[#ECFDF5] px-3.5 py-1.5 text-xs font-bold text-[#077A57]">
-              <span className="relative flex h-2 w-2 items-center justify-center" aria-hidden="true">
-                <span className="live-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#0D986E]" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#0D986E]" />
-              </span>
-              <span>Portal Layanan Publik · Kabupaten Cilacap</span>
-            </div>
+        <div className="relative mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+            {/* Left Column: Core Message, Single Primary CTA, and Quick-Track Access */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, ease: 'easeOut' }}
+              className="space-y-6 lg:col-span-6"
+            >
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#0D986E]/30 bg-[#ECFDF5] px-3.5 py-1.5 text-xs font-bold text-[#077A57]">
+                <span className="relative flex h-2 w-2 items-center justify-center" aria-hidden="true">
+                  <span className="live-pulse-ring absolute inline-flex h-full w-full rounded-full bg-[#0D986E]" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#0D986E]" />
+                </span>
+                <span>Portal Layanan Publik · Kabupaten Cilacap</span>
+              </div>
 
-            <h1 className="font-display text-4xl font-extrabold leading-[1.08] tracking-[-0.035em] text-[#112B44] sm:text-5xl lg:text-[54px]">
-              Laporan Warga{' '}
-              <span className="text-[#077A57]">Tidak Pernah</span>{' '}
-              Ditutup Sepihak.
-            </h1>
+              <h1 className="font-display text-4xl font-extrabold leading-[1.08] tracking-[-0.035em] text-[#112B44] sm:text-5xl lg:text-[50px]">
+                Laporan Warga{' '}
+                <span className="text-[#077A57]">Tidak Pernah</span>{' '}
+                Ditutup Sepihak.
+              </h1>
 
-            <p className="mx-auto max-w-xl text-base leading-relaxed text-[#425466] sm:text-[17px]">
-              Laporkan masalah fasilitas publik di sekitar Anda. Laporan hanya ditutup setelah
-              perbaikan terbukti dan Anda menyetujuinya.
-            </p>
-
-            {/* Single Primary CTA */}
-            <div className="pt-1">
-              <Button
-                size="lg"
-                variant="primary"
-                className="px-7"
-                onClick={() => navigate(user?.role === 'WARGA' ? '/lapor' : '/masuk')}
-              >
-                <span>Buat Laporan</span>
-                <ArrowRight className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-              </Button>
-            </div>
-
-            {/* Clean Integrated Quick-Track Access */}
-            <div className="mx-auto max-w-lg space-y-2.5 pt-2">
-              <search>
-                <form
-                  onSubmit={handleQuickTrack}
-                  aria-label="Lacak laporan dengan kode tiket"
-                  className="flex flex-col gap-2 rounded-xl border border-[#CDD5E0] bg-white p-1.5 shadow-[0_2px_10px_rgba(17,43,68,0.06)] sm:flex-row sm:items-center"
-                >
-                  <label htmlFor="hero-quick-track" className="visually-hidden">
-                    Masukkan kode tiket untuk melacak laporan
-                  </label>
-                  <div className="relative flex-1">
-                    <Search
-                      className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#64748B]"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                    <input
-                      id="hero-quick-track"
-                      name="ticketCode"
-                      type="search"
-                      value={quickCode}
-                      onChange={(e) => setQuickCode(e.target.value.toUpperCase())}
-                      autoCorrect="off"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      placeholder="Masukkan kode tiket (mis. PST-PJU20491)"
-                      className="min-h-[42px] w-full rounded-lg bg-transparent py-2 pr-3 pl-9 font-mono text-sm text-[#112B44] placeholder:font-sans placeholder:text-[#64748B] focus:outline-none"
-                    />
-                  </div>
-                  <Button type="submit" size="sm" variant="subtle" className="sm:shrink-0">
-                    Lacak Laporan
-                  </Button>
-                </form>
-              </search>
-
-              <p className="text-xs text-[#64748B]">
-                Punya laporan rahasia?{' '}
-                <Link
-                  to="/lacak"
-                  className="font-semibold text-[#077A57] hover:text-[#066346] hover:underline no-underline"
-                >
-                  Lacak dengan token
-                </Link>
+              <p className="max-w-xl text-base leading-relaxed text-[#425466] sm:text-[17px]">
+                Laporkan masalah fasilitas publik di sekitar Anda. Laporan hanya ditutup setelah
+                perbaikan terbukti dan Anda menyetujuinya.
               </p>
-            </div>
-          </motion.div>
+
+              {/* Single Primary CTA */}
+              <div className="pt-1">
+                <Button
+                  size="lg"
+                  variant="primary"
+                  className="px-7"
+                  onClick={() => navigate(user?.role === 'WARGA' ? '/lapor' : '/masuk')}
+                >
+                  <span>Buat Laporan</span>
+                  <ArrowRight className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+                </Button>
+              </div>
+
+              {/* Clean Integrated Quick-Track Access */}
+              <div className="max-w-lg space-y-2.5 pt-1">
+                <search>
+                  <form
+                    onSubmit={handleQuickTrack}
+                    aria-label="Lacak laporan dengan kode tiket"
+                    className="flex flex-col gap-2 rounded-xl border border-[#CDD5E0] bg-white p-1.5 shadow-[0_2px_10px_rgba(17,43,68,0.06)] sm:flex-row sm:items-center"
+                  >
+                    <label htmlFor="hero-quick-track" className="visually-hidden">
+                      Masukkan kode tiket untuk melacak laporan
+                    </label>
+                    <div className="relative flex-1">
+                      <Search
+                        className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#64748B]"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="hero-quick-track"
+                        name="ticketCode"
+                        type="search"
+                        value={quickCode}
+                        onChange={(e) => setQuickCode(e.target.value.toUpperCase())}
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        placeholder="Masukkan kode tiket (mis. PST-PJU20491)"
+                        className="min-h-[42px] w-full rounded-lg bg-transparent py-2 pr-3 pl-9 font-mono text-sm text-[#112B44] placeholder:font-sans placeholder:text-[#64748B] focus:outline-none"
+                      />
+                    </div>
+                    <Button type="submit" size="sm" variant="subtle" className="sm:shrink-0">
+                      Lacak Laporan
+                    </Button>
+                  </form>
+                </search>
+
+                <p className="text-xs text-[#64748B]">
+                  Punya laporan rahasia?{' '}
+                  <Link
+                    to="/lacak"
+                    className="font-semibold text-[#077A57] hover:text-[#066346] hover:underline no-underline"
+                  >
+                    Lacak dengan token
+                  </Link>
+                </p>
+              </div>
+            </motion.div>
+
+            {/* Right Column: Clean Interactive Before-After Proof Visual */}
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.06, ease: 'easeOut' }}
+              className="lg:col-span-6"
+            >
+              <div className="daylight-card rounded-2xl p-3 sm:p-4 space-y-3">
+                {heroProofReport ? (
+                  <>
+                    <BeforeAfterSlider
+                      photos={heroProofReport.photos}
+                      currentCycle={heroProofReport.currentCycle}
+                      geotagToleranceMeters={heroProofReport.geotagToleranceMeters}
+                      defaultPosition={48}
+                      minimal
+                    />
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+                      <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-[#425466]">
+                        <MapPin
+                          className="h-3.5 w-3.5 shrink-0 text-[#077A57]"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">
+                          {heroProofReport.title} · Kec. {districtName(heroProofReport.districtId)}
+                        </span>
+                      </span>
+                      <Link
+                        to={`/tiket/${heroProofReport.ticketCode}`}
+                        className="inline-flex shrink-0 items-center gap-1 font-bold text-[#077A57] hover:text-[#066346] hover:underline no-underline"
+                      >
+                        <span>Lihat detail</span>
+                        <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </>
+                ) : (
+                  <Skeleton className="aspect-[16/10] w-full rounded-xl" />
+                )}
+              </div>
+            </motion.div>
+          </div>
         </div>
       </section>
 

@@ -95,13 +95,18 @@ describe('HomePage Focused Citizen-First Beranda', () => {
       </QueryClientProvider>,
     );
 
-    // 1. Focused Hero: single core message, one primary CTA, and quick-track searchbox
+    // 1. Focused 2-column Hero: single core message, one primary CTA, quick-track, and clean Before-After slider
     expect(
       await screen.findByRole('heading', { name: /Laporan Warga.*Tidak Pernah.*Ditutup Sepihak/i }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Buat Laporan/i })).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: /Masukkan kode tiket/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('slider', { name: /membandingkan foto sebelum dan sesudah/i }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Buka Peta Cilacap/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Geotag Haversine/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Lokasi foto tervalidasi/i)).not.toBeInTheDocument();
 
     // 2. Simplified 3-step mechanism: Laporkan -> Ditangani -> Konfirmasi Warga
     expect(screen.getByRole('heading', { name: 'Laporkan' })).toBeInTheDocument();
