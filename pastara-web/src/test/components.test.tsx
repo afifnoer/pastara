@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { AppShell } from '@/components/layout/AppShell';
 import { ComplianceGauge } from '@/components/charts/ComplianceGauge';
 import { BeforeAfterSlider } from '@/components/tickets/BeforeAfterSlider';
 import { TicketLifecycleBar } from '@/components/tickets/TicketLifecycleBar';
@@ -10,6 +11,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { createInitialSeed } from '@/data/cilacapSeed';
 import AdminUnitPage from '@/pages/AdminUnitPage';
 import HomePage from '@/pages/HomePage';
+import TrackTicketPage from '@/pages/TrackTicketPage';
 import { pastaraService } from '@/services/pastaraService';
 import type { ReportPhoto } from '@/types/pastara';
 
@@ -79,8 +81,8 @@ describe('ComplianceGauge & TicketLifecycleBar (Visual Brand Components)', () =>
   });
 });
 
-describe('HomePage Crisp Civic Daylight + 60-30-10 Beranda', () => {
-  it('renders hero proof switcher, 3-step Escrow simulator, district hotspots, and quick tracker', async () => {
+describe('HomePage Focused Citizen-First Beranda', () => {
+  it('renders focused hero, 3-step mechanism, average OPD score summary, and 3 clean report cards', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     render(
@@ -93,26 +95,62 @@ describe('HomePage Crisp Civic Daylight + 60-30-10 Beranda', () => {
       </QueryClientProvider>,
     );
 
+    // 1. Focused Hero: single core message, one primary CTA, and quick-track searchbox
     expect(
       await screen.findByRole('heading', { name: /Laporan Warga.*Tidak Pernah.*Ditutup Sepihak/i }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Buat Laporan/i })).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: /Masukkan kode tiket/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Buka Peta Cilacap/i })).not.toBeInTheDocument();
+
+    // 2. Simplified 3-step mechanism: Laporkan -> Ditangani -> Konfirmasi Warga
+    expect(screen.getByRole('heading', { name: 'Laporkan' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ditangani' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Konfirmasi Warga' })).toBeInTheDocument();
+
+    // 3. Citizen-friendly average OPD score summary (without technical chart or old simulator)
     expect(
-      await screen.findByRole('slider', { name: /membandingkan foto sebelum dan sesudah/i }),
+      await screen.findByRole('img', { name: /Skor Rata-Rata Kinerja Dinas:/i }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Lihat Rapor Lengkap per Dinas/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Simulasi Status Tiket/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hotspot Kecamatan Teraktif/i)).not.toBeInTheDocument();
 
-    // Interactive Hero Proof Switcher
-    const drainSwitchBtn = screen.getByRole('button', { name: /Drainase Pasar Sidareja/i });
-    fireEvent.click(drainSwitchBtn);
-    expect((await screen.findAllByText('PST-DRN44821')).length).toBeGreaterThanOrEqual(2);
+    // 4. Clean recent reports section with link to map
+    expect(screen.getByRole('heading', { name: /Laporan Terbaru di Cilacap/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Lihat semua di Peta/i })).toBeInTheDocument();
+  });
 
-    // Interactive 3-Step Escrow Walkthrough
-    const step3Btn = screen.getByRole('button', { name: /Persetujuan atau Hak Veto Warga/i });
-    fireEvent.click(step3Btn);
-    expect(await screen.findByText(/Kunci Penutupan Ada di Tangan Pelapor/i)).toBeInTheDocument();
+  it('hides the top civic utility ribbon on Beranda and pre-fills TrackTicketPage from ?code=', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-    // District Hotspots rendered
-    expect(await screen.findByText(/Hotspot Kecamatan Teraktif/i)).toBeInTheDocument();
+    const { unmount } = render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/']}>
+            <AppShell>
+              <div>Konten Beranda</div>
+            </AppShell>
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.queryByText(/Escrow Citizen Sign-Off 72 Jam Aktif/i)).not.toBeInTheDocument();
+    unmount();
+
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/lacak?code=pst-sec99']}>
+            <TrackTicketPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    const codeInput = screen.getByLabelText(/Kode Tiket/i) as HTMLInputElement;
+    expect(codeInput.value).toBe('PST-SEC99');
   });
 });
 

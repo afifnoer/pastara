@@ -25,6 +25,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  const isHomePage = location.pathname === '/';
   const isMapFullViewport = location.pathname === '/peta';
   const isWorkspaceRoute = WORKSPACE_PREFIXES.some((p) => location.pathname.startsWith(p));
   const hideFooter =
@@ -33,8 +34,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     location.pathname === '/masuk' ||
     location.pathname === '/daftar';
 
-  // Show the signature Navy top utility ribbon on editorial/public pages (hide on full-viewport /peta so map keeps full height)
-  const showCivicRibbon = !isMapFullViewport && !isWorkspaceRoute;
+  // Hide the top utility ribbon on Beranda (for a clean, focused Hero), full-viewport /peta, and workspaces
+  const showCivicRibbon = !isHomePage && !isMapFullViewport && !isWorkspaceRoute;
 
   const navLinks = [
     { to: '/', label: 'Beranda', end: true },

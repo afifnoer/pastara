@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock, Search, ShieldCheck } from 'lucide-react';
 import { CilacapTopoPattern } from '@/components/brand/CilacapTopoPattern';
 import { Button } from '@/components/ui/Button';
@@ -9,7 +9,10 @@ import { PastaraApiError } from '@/types/pastara';
 
 export default function TrackTicketPage() {
   const navigate = useNavigate();
-  const [ticketCode, setTicketCode] = useState('');
+  const [searchParams] = useSearchParams();
+  const [ticketCode, setTicketCode] = useState(
+    () => (searchParams.get('code') ?? '').trim().toUpperCase(),
+  );
   const [secretToken, setSecretToken] = useState('');
   const [needsToken, setNeedsToken] = useState(false);
   const [error, setError] = useState<string | null>(null);
