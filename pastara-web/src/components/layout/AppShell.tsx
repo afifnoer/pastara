@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, LogOut, Menu, Plus, ShieldCheck, User as UserIcon, X } from 'lucide-react';
+import { LogOut, Menu, Plus, User as UserIcon, X } from 'lucide-react';
 import { PastaraLogo } from '@/components/brand/PastaraLogo';
 import { CivicFooter } from '@/components/layout/CivicFooter';
 import { NotificationBell } from '@/components/layout/NotificationBell';
@@ -25,7 +25,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const isHomePage = location.pathname === '/';
   const isMapFullViewport = location.pathname === '/peta';
   const isWorkspaceRoute = WORKSPACE_PREFIXES.some((p) => location.pathname.startsWith(p));
   const hideFooter =
@@ -33,9 +32,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     isWorkspaceRoute ||
     location.pathname === '/masuk' ||
     location.pathname === '/daftar';
-
-  // Hide the top utility ribbon on Beranda (for a clean, focused Hero), full-viewport /peta, and workspaces
-  const showCivicRibbon = !isHomePage && !isMapFullViewport && !isWorkspaceRoute;
 
   const navLinks = [
     { to: '/', label: 'Beranda', end: true },
@@ -67,35 +63,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         Lewati ke konten utama
       </a>
-
-      {/* Top Civic Utility Ribbon (Signature Deep Navy #112B44 + Emerald #0D986E brand anchor) */}
-      {showCivicRibbon && (
-        <div className="border-b border-[#1A3D5F] bg-[#112B44] text-white">
-          <div className="mx-auto flex min-h-[36px] max-w-[1440px] flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1.5 text-xs sm:px-6">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#D6E4F0]">
-              <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#34D399]" aria-hidden="true" />
-                <span>Kabupaten Cilacap · 24 Kecamatan Terhubung</span>
-              </span>
-              <span className="hidden text-white/30 md:inline" aria-hidden="true">
-                |
-              </span>
-              <span className="hidden items-center gap-1.5 md:inline-flex">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#34D399]" strokeWidth={2} aria-hidden="true" />
-                <span>Escrow Citizen Sign-Off 72 Jam Aktif</span>
-              </span>
-            </div>
-
-            <Link
-              to="/lacak"
-              className="inline-flex items-center gap-1 font-semibold text-[#34D399] hover:text-white no-underline transition-colors"
-            >
-              <span>Punya Token Rahasia? Lacak di sini</span>
-              <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-      )}
 
       <header className="sticky top-0 z-30 h-16 border-b border-[#DDE5EE] bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">

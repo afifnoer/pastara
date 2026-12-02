@@ -126,23 +126,26 @@ describe('HomePage Focused Citizen-First Beranda', () => {
     expect(screen.getByRole('link', { name: /Lihat semua di Peta/i })).toBeInTheDocument();
   });
 
-  it('hides the top civic utility ribbon on Beranda and pre-fills TrackTicketPage from ?code=', () => {
+  it('never renders the top civic utility ribbon across public routes and pre-fills TrackTicketPage from ?code=', () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
-    const { unmount } = render(
-      <QueryClientProvider client={qc}>
-        <AuthProvider>
-          <MemoryRouter initialEntries={['/']}>
-            <AppShell>
-              <div>Konten Beranda</div>
-            </AppShell>
-          </MemoryRouter>
-        </AuthProvider>
-      </QueryClientProvider>,
-    );
+    for (const route of ['/', '/rapor-opd', '/lacak']) {
+      const { unmount } = render(
+        <QueryClientProvider client={qc}>
+          <AuthProvider>
+            <MemoryRouter initialEntries={[route]}>
+              <AppShell>
+                <div>Konten Halaman</div>
+              </AppShell>
+            </MemoryRouter>
+          </AuthProvider>
+        </QueryClientProvider>,
+      );
 
-    expect(screen.queryByText(/Escrow Citizen Sign-Off 72 Jam Aktif/i)).not.toBeInTheDocument();
-    unmount();
+      expect(screen.queryByText(/24 Kecamatan Terhubung/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Escrow Citizen Sign-Off 72 Jam Aktif/i)).not.toBeInTheDocument();
+      unmount();
+    }
 
     render(
       <QueryClientProvider client={qc}>
