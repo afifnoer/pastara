@@ -14,7 +14,7 @@ import HomePage from '@/pages/HomePage';
 import { pastaraService } from '@/services/pastaraService';
 import type { ReportPhoto } from '@/types/pastara';
 
-describe('BeforeAfterSlider (FR-028, NFR-013)', () => {
+describe('BeforeAfterSlider (FR-028, R-40)', () => {
   it('updates comparison slider via range input and renders geotag warning when flagged', () => {
     const photos: ReportPhoto[] = [
       {
@@ -39,7 +39,7 @@ describe('BeforeAfterSlider (FR-028, NFR-013)', () => {
       },
     ];
 
-    render(<BeforeAfterSlider photos={photos} currentCycle={1} geotagToleranceMeters={100} />);
+    render(<BeforeAfterSlider photos={photos} currentCycle={1} geotagToleranceMeters={100} priority />);
 
     const slider = screen.getByRole('slider', {
       name: /membandingkan foto sebelum dan sesudah/i,
@@ -58,7 +58,7 @@ describe('ComplianceGauge & TicketLifecycleBar', () => {
         value={91}
         label="Rata-Rata Skor Layanan"
         sublabel="Lintas 8 unit dinas"
-        tone="emerald"
+        surface="dark"
       />,
     );
     expect(
@@ -67,7 +67,7 @@ describe('ComplianceGauge & TicketLifecycleBar', () => {
     expect(screen.getByText('91')).toBeInTheDocument();
   });
 
-  it('renders lifecycle stages accurately for APBD and Disputed reports', () => {
+  it('renders plain Indonesian lifecycle stages for APBD and Disputed reports', () => {
     const seed = createInitialSeed();
     const apbdReport = seed.reports.find((r) => r.status === 'BUDGET_SCHEDULED')!;
     const disputedReport = seed.reports.find((r) => r.status === 'DISPUTED')!;
@@ -80,8 +80,8 @@ describe('ComplianceGauge & TicketLifecycleBar', () => {
   });
 });
 
-describe('HomePage Simplified Citizen Experience', () => {
-  it('renders focused hero, single Buat Laporan CTA, tracking input, 3 steps, and average service score', async () => {
+describe('HomePage Antislop Editorial Layout', () => {
+  it('renders focused hero, case switcher, tracking form, 3-step ledger, field proof, and dark accountability band', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     render(
@@ -96,21 +96,24 @@ describe('HomePage Simplified Citizen Experience', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: /Laporkan masalah di sekitar Anda, pastikan benar-benar selesai/i,
+        name: /Laporkan masalah di sekitar Anda, pantau sampai tuntas/i,
       }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Buat Laporan/i })).toBeInTheDocument();
-    expect(screen.getByRole('searchbox', { name: /Masukkan kode tiket/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /^Buat Laporan$/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByLabelText(/Sudah melapor/i)).toBeInTheDocument();
     expect(
       await screen.findByRole('slider', { name: /membandingkan foto sebelum dan sesudah/i }),
     ).toBeInTheDocument();
 
-    // 3 simple steps
+    const drainBtn = screen.getByRole('button', { name: /^Drainase$/i });
+    fireEvent.click(drainBtn);
+    expect(drainBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/Drainase Pasar Sidareja/i)).toBeInTheDocument();
+
     expect(screen.getByRole('heading', { name: 'Laporkan' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ditangani' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Konfirmasi Warga' })).toBeInTheDocument();
-
-    // Citizen-friendly average score summary
+    expect(screen.getByRole('heading', { name: /Bukti Penanganan Nyata di Cilacap/i })).toBeInTheDocument();
     expect(await screen.findByText(/Rata-Rata Skor Layanan/i)).toBeInTheDocument();
   });
 });

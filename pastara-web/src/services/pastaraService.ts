@@ -23,8 +23,8 @@ import {
   type Village,
 } from '@/types/pastara';
 
-const STORAGE_KEY = 'pastara_web_store_v2';
-const SESSION_KEY = 'pastara_web_session_v1';
+const STORAGE_KEY = 'pastara_test_store_v1';
+const SESSION_KEY = 'pastara_test_session_v1';
 
 interface StoredSession {
   token: string;
@@ -159,7 +159,7 @@ export const pastaraService = {
     return getServerTimeIso();
   },
 
-  /* ==================== AUTH (M01) ==================== */
+  // Auth (M01)
   async getSessionUser(): Promise<User | null> {
     const store = loadStore();
     return getCurrentUserFromStore(store);
@@ -236,7 +236,7 @@ export const pastaraService = {
     saveStore(store);
   },
 
-  /* ==================== MASTER DATA ==================== */
+  // Master data
   async getMasterData(): Promise<{
     units: OpdUnit[];
     categories: Category[];
@@ -254,7 +254,7 @@ export const pastaraService = {
     };
   },
 
-  /* ==================== PUBLIC PORTAL (M02) ==================== */
+  // Public portal (M02)
   async getPublicPortalData(): Promise<{
     reports: Report[];
     stats: GlobalStats;
@@ -344,7 +344,7 @@ export const pastaraService = {
     return { requiresToken: false, ...detail };
   },
 
-  /* ==================== CITIZEN REPORTING & SIGN-OFF (M03, M06) ==================== */
+  // Citizen reporting and sign-off (M03, M06)
   async checkNearbyDuplicates(params: {
     categoryId: string;
     latitude: number;
@@ -716,7 +716,7 @@ export const pastaraService = {
     return serializeReportForUser(report, me);
   },
 
-  /* ==================== ADMIN UNIT (M04) ==================== */
+  // Admin unit workspace (M04)
   async getAdminUnitWorkspace(): Promise<{
     unit: OpdUnit;
     reports: Report[];
@@ -845,7 +845,7 @@ export const pastaraService = {
       actionType: 'BUDGET_SCHEDULED',
       fromStatus: prev,
       toStatus: 'BUDGET_SCHEDULED',
-      note: `Dijadwalkan ke APBD ${input.fiscalYear} (${input.targetQuarter}) — No. RKA ${input.proposalRefNumber}. ${input.notes.trim()}`,
+      note: `Masuk jadwal anggaran ${input.fiscalYear} (${input.targetQuarter}), nomor dokumen ${input.proposalRefNumber}. ${input.notes.trim()}`,
     });
 
     pushNotification(store, [report.reporterId, ...report.watcherIds], {
@@ -1114,7 +1114,7 @@ export const pastaraService = {
     return serializeReportForUser(report, me);
   },
 
-  /* ==================== PETUGAS LAPANGAN (M05) ==================== */
+  // Field officer tasks (M05)
   async getPetugasTasks(): Promise<{
     reports: Report[];
     allAssignedReports: Report[];
@@ -1267,7 +1267,7 @@ export const pastaraService = {
     return { report: serializeReportForUser(report, me), geotagWarning, distanceMeters };
   },
 
-  /* ==================== INSPEKTORAT (M08) ==================== */
+  // Inspectorate oversight (M08)
   async getInspektoratDashboard(): Promise<{
     reports: Report[];
     scorecards: OpdScorecardRow[];
@@ -1386,7 +1386,7 @@ export const pastaraService = {
     return serializeReportForUser(report, me);
   },
 
-  /* ==================== SUPER ADMIN (M11) ==================== */
+  // Super Admin management (M11)
   async getSuperAdminData(): Promise<{
     users: User[];
     units: OpdUnit[];
@@ -1728,7 +1728,7 @@ export const pastaraService = {
     return { ...unit };
   },
 
-  /* ==================== NOTIFICATIONS (M10) ==================== */
+  // Notifications (M10)
   async getNotifications(): Promise<AppNotification[]> {
     const store = loadStore();
     const me = getCurrentUserFromStore(store);

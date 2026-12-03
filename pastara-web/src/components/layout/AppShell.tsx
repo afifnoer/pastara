@@ -1,6 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { LogOut, Menu, Plus, User as UserIcon, X } from 'lucide-react';
 import { PastaraLogo } from '@/components/brand/PastaraLogo';
 import { CivicFooter } from '@/components/layout/CivicFooter';
@@ -9,44 +8,33 @@ import { Button } from '@/components/ui/Button';
 import { getDefaultRouteForRole, useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/cn';
 
-const ROLE_LABELS = {
-  WARGA: 'Warga',
-  ADMIN_UNIT: 'Admin Unit',
-  PETUGAS: 'Petugas Lapangan',
-  INSPEKTORAT: 'Inspektorat',
-  SUPER_ADMIN: 'Super Admin',
-} as const;
-
-const WORKSPACE_PREFIXES = ['/warga', '/admin-unit', '/petugas', '/inspektorat', '/super-admin'];
-
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const isMapFullViewport = location.pathname === '/peta';
-  const isWorkspaceRoute = WORKSPACE_PREFIXES.some((p) => location.pathname.startsWith(p));
-  const hideFooter =
-    isMapFullViewport ||
-    isWorkspaceRoute ||
-    location.pathname === '/masuk' ||
-    location.pathname === '/daftar';
+  const isMapFullscreen = location.pathname === '/peta';
+  const isWorkspaceRoute = ['/warga', '/admin-unit', '/petugas', '/inspektorat', '/super-admin'].some(
+    (p) => location.pathname.startsWith(p),
+  );
+  const hideFooter = isMapFullscreen || isWorkspaceRoute;
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
 
   const navLinks = [
     { to: '/', label: 'Beranda', end: true },
     { to: '/peta', label: 'Peta Laporan', end: false },
     { to: '/rapor-opd', label: 'Rapor Dinas', end: false },
     { to: '/lacak', label: 'Lacak Laporan', end: false },
-    ...(user
-      ? [
-          {
-            to: getDefaultRouteForRole(user.role),
-            label: 'Dashboard',
-            end: false,
-          },
-        ]
-      : []),
+    ...(user ? [{ to: getDefaultRouteForRole(user.role), label: 'Dashboard', end: false }] : []),
   ];
 
   const handleLogout = async () => {
@@ -59,23 +47,24 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-dvh flex-col bg-[#F4F7FA] text-[#112B44]">
       <a
         href="#main-content"
-        className="visually-hidden fixed top-3 left-3 z-50 rounded-lg bg-[#112B44] px-4 py-2.5 text-sm font-semibold text-white shadow-lg no-underline"
+        className="visually-hidden fixed top-3 left-3 z-50 rounded-lg bg-[#112B44] px-4 py-2.5 text-[15px] font-semibold text-white no-underline shadow-md"
       >
         Lewati ke isi utama
       </a>
 
-      <header className="sticky top-0 z-30 h-16 border-b border-[#DDE5EE] bg-white/95 backdrop-blur-md">
+      {!isWorkspaceRoute && (
+        <header className="sticky top-0 z-30 h-16 border-b border-[#DCE3EC] bg-white">
         <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-5">
-            <Link to="/" className="flex shrink-0 items-center gap-2.5 no-underline">
+          <div className="flex min-w-0 items-center gap-6">
+            <Link to="/" className="flex shrink-0 items-center gap-3 no-underline">
               <PastaraLogo />
-              <span className="hidden h-5 w-px bg-[#DDE5EE] xl:inline-block" aria-hidden="true" />
-              <span className="hidden text-sm font-semibold text-[#425466] xl:inline">
+              <span className="hidden h-5 w-px bg-[#DCE3EC] xl:inline-block" aria-hidden="true" />
+              <span className="hidden text-[14px] font-semibold text-[#425466] xl:inline">
                 Kab. Cilacap
               </span>
             </Link>
 
-            <nav aria-label="Utama" className="hidden lg:flex h-16 min-w-0 items-stretch gap-1">
+            <nav aria-label="Navigasi utama" className="hidden h-16 min-w-0 items-stretch gap-1 lg:flex">
               {navLinks.map((item) => (
                 <NavLink
                   key={item.to}
@@ -83,7 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   end={item.end}
                   className={({ isActive }) =>
                     cn(
-                      'relative inline-flex items-center whitespace-nowrap px-3 text-[15px] font-semibold no-underline transition-colors',
+                      'relative inline-flex items-center px-3 text-[15px] font-semibold whitespace-nowrap no-underline transition-colors',
                       isActive ? 'text-[#112B44]' : 'text-[#425466] hover:text-[#112B44]',
                     )
                   }
@@ -92,10 +81,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <>
                       <span>{item.label}</span>
                       {isActive && (
-                        <motion.span
-                          layoutId="header-active-nav"
-                          transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                          className="pointer-events-none absolute inset-x-2.5 bottom-0 h-[3px] rounded-t-full bg-[#0D986E]"
+                        <span
+                          className="pointer-events-none absolute inset-x-3 bottom-0 h-[3px] rounded-t bg-[#077A57]"
                           aria-hidden="true"
                         />
                       )}
@@ -124,10 +111,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <NotificationBell />
                 <Link
                   to="/profil"
-                  className="hidden sm:inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-[#DDE5EE] bg-[#F4F7FA] px-3.5 text-sm font-semibold text-[#112B44] hover:bg-[#EBF1F6] no-underline transition-colors"
+                  className="hidden min-h-[44px] items-center gap-2 rounded-lg border border-[#7B8FA6] bg-white px-3.5 text-[14px] font-semibold text-[#112B44] no-underline transition-colors hover:bg-[#F4F7FA] sm:inline-flex"
                 >
-                  <UserIcon className="h-4 w-4 text-[#425466]" strokeWidth={1.75} aria-hidden="true" />
-                  <span className="max-w-[140px] truncate">{user.name}</span>
+                  <UserIcon className="h-4 w-4 text-[#425466]" strokeWidth={1.85} aria-hidden="true" />
+                  <span className="max-w-[200px] truncate">{user.name}</span>
                 </Link>
                 {!isWorkspaceRoute && (
                   <Button
@@ -137,36 +124,42 @@ export function AppShell({ children }: { children: ReactNode }) {
                     aria-label="Keluar dari akun"
                     className="hidden sm:inline-flex"
                   >
-                    <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    <LogOut className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
                   </Button>
                 )}
               </>
             ) : (
-              <div className="hidden sm:flex items-center gap-2">
-                <Link
-                  to="/masuk"
-                  className="inline-flex min-h-[42px] items-center rounded-lg border border-[#112B44]/30 bg-white px-4 text-[15px] font-semibold text-[#112B44] hover:border-[#112B44] hover:bg-[#F4F7FA] no-underline transition-colors"
-                >
-                  Masuk
-                </Link>
-              </div>
+              <Link
+                to="/masuk"
+                className="hidden min-h-[44px] items-center rounded-lg border border-[#7B8FA6] bg-white px-4 text-[15px] font-semibold text-[#112B44] no-underline transition-colors hover:border-[#112B44] hover:bg-[#F4F7FA] sm:inline-flex"
+              >
+                Masuk
+              </Link>
             )}
 
+            {/* Labeled Menu trigger (avoids bare hamburger icon per antislop-layoutmobile) */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
-              aria-label={mobileMenuOpen ? 'Tutup menu' : 'Buka menu'}
               aria-expanded={mobileMenuOpen}
-              className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#DDE5EE] text-[#112B44] lg:hidden cursor-pointer bg-white"
+              aria-controls="mobile-nav-drawer"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#7B8FA6] bg-white px-3.5 text-[14px] font-semibold text-[#112B44] hover:bg-[#F4F7FA] lg:hidden"
             >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {mobileMenuOpen ? (
+                <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Menu className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              )}
+              <span>{mobileMenuOpen ? 'Tutup' : 'Menu'}</span>
             </button>
           </div>
         </div>
 
-        {/* Clean Mobile Drawer */}
         {mobileMenuOpen && (
-          <div className="border-b border-[#DDE5EE] bg-white px-4 py-4 lg:hidden space-y-3 shadow-lg">
+          <div
+            id="mobile-nav-drawer"
+            className="space-y-3 border-b border-[#DCE3EC] bg-white px-4 py-4 shadow-md lg:hidden"
+          >
             <nav aria-label="Menu seluler" className="flex flex-col gap-1">
               {navLinks.map((item) => (
                 <NavLink
@@ -176,8 +169,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                   onClick={() => setMobileMenuOpen(false)}
                   className={({ isActive }) =>
                     cn(
-                      'min-h-[46px] flex items-center rounded-lg px-3.5 text-base font-semibold no-underline',
-                      isActive ? 'bg-[#ECFDF5] text-[#112B44]' : 'text-[#425466]',
+                      'flex min-h-[46px] items-center rounded-lg px-3.5 text-[16px] font-semibold no-underline',
+                      isActive ? 'bg-[#ECFDF5] text-[#065F46]' : 'text-[#425466] hover:bg-[#F4F7FA]',
                     )
                   }
                 >
@@ -185,7 +178,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </NavLink>
               ))}
             </nav>
-            <div className="flex flex-col gap-2 border-t border-[#DDE5EE] pt-3">
+
+            <div className="flex flex-col gap-2.5 border-t border-[#DCE3EC] pt-3">
               {(!user || user.role === 'WARGA') && (
                 <Button
                   variant="emerald"
@@ -194,41 +188,36 @@ export function AppShell({ children }: { children: ReactNode }) {
                     navigate(user ? '/lapor' : '/masuk');
                   }}
                 >
-                  <Plus className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-                  <span>Buat Laporan</span>
+                  Buat Laporan
                 </Button>
               )}
               {user ? (
                 <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    className="flex-1"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      navigate('/profil');
-                    }}
+                  <Link
+                    to="/profil"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="inline-flex min-h-[46px] flex-1 items-center justify-center rounded-lg border border-[#7B8FA6] text-[15px] font-semibold text-[#112B44] no-underline"
                   >
-                    Profil ({ROLE_LABELS[user.role]})
-                  </Button>
+                    Profil ({user.name})
+                  </Link>
                   <Button variant="dangerOutline" onClick={handleLogout}>
                     Keluar
                   </Button>
                 </div>
               ) : (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    navigate('/masuk');
-                  }}
+                <Link
+                  to="/masuk"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex min-h-[46px] items-center justify-center rounded-lg border border-[#7B8FA6] text-[15px] font-semibold text-[#112B44] no-underline"
                 >
-                  Masuk / Daftar
-                </Button>
+                  Masuk Akun
+                </Link>
               )}
             </div>
           </div>
         )}
       </header>
+      )}
 
       <main id="main-content" className="flex-1">
         {children}

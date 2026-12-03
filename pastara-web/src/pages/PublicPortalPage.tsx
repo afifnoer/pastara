@@ -15,7 +15,7 @@ import { CilacapMap } from '@/components/map/CilacapMap';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Skeleton } from '@/components/ui/Input';
 import { RiskFlag, StatusIndicator } from '@/components/ui/StatusIndicator';
-import { EmptyState, TabsBar } from '@/components/ui/Tabs';
+import { EmptyState } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
 import { SlaCountdown } from '@/components/tickets/SlaCountdown';
 import { STATUS_CONFIG } from '@/config/statuses';
@@ -44,6 +44,7 @@ export default function PublicPortalPage() {
   const [showFilters, setShowFilters] = useState(initialDistrict !== 'ALL');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
 
   const portalQuery = useQuery({
     queryKey: ['public-portal'],
@@ -159,7 +160,7 @@ export default function PublicPortalPage() {
     overdueOnly
       ? {
           id: 'overdue',
-          label: 'Terlambat SLA',
+          label: 'Melewati Batas Waktu',
           clear: () => setOverdueOnly(false),
         }
       : null,
@@ -174,11 +175,44 @@ export default function PublicPortalPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1440px] bg-white lg:grid lg:h-[calc(100dvh-64px)] lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:overflow-clip">
-      {/* Left Daylight Feed Rail */}
+    <div className="mx-auto w-full max-w-[1440px] bg-white lg:grid lg:h-[calc(100dvh-64px)] lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:overflow-clip">
+      {/* Mobile View Switcher (keeps list native-scrollable & map touch-free of scroll conflicts) */}
+      <div className="sticky top-16 z-20 flex items-center gap-2 border-b border-[#DCE3EC] bg-white px-4 py-2.5 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileView('list')}
+          aria-pressed={mobileView === 'list'}
+          className={
+            mobileView === 'list'
+              ? 'min-h-[44px] flex-1 rounded-lg border border-[#112B44] bg-[#112B44] px-3 text-[14px] font-bold text-white'
+              : 'min-h-[44px] flex-1 rounded-lg border border-[#7B8FA6] bg-white px-3 text-[14px] font-semibold text-[#112B44]'
+          }
+        >
+          Daftar Laporan ({filteredReports.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setMobileView('map');
+            window.scrollTo({ top: 0, behavior: 'auto' });
+          }}
+          aria-pressed={mobileView === 'map'}
+          className={
+            mobileView === 'map'
+              ? 'min-h-[44px] flex-1 rounded-lg border border-[#112B44] bg-[#112B44] px-3 text-[14px] font-bold text-white'
+              : 'min-h-[44px] flex-1 rounded-lg border border-[#7B8FA6] bg-white px-3 text-[14px] font-semibold text-[#112B44]'
+          }
+        >
+          Tampilan Peta
+        </button>
+      </div>
+
+      {/* Left Daylight Feed Rail (native page scroll on mobile; independent scroll on desktop) */}
       <section
         aria-label="Daftar laporan warga"
-        className="flex min-h-0 flex-col border-b border-[#DDE5EE] bg-white lg:col-span-5 lg:h-full lg:overflow-clip lg:border-r lg:border-b-0 xl:col-span-4"
+        className={`${
+          mobileView === 'map' ? 'hidden lg:flex' : 'flex'
+        } flex-col border-b border-[#DDE5EE] bg-white lg:col-span-5 lg:h-full lg:min-h-0 lg:overflow-clip lg:border-r lg:border-b-0 xl:col-span-4`}
       >
         {/* Header + Search & Category Filter */}
         <div className="space-y-3 border-b border-[#DDE5EE] p-4">
@@ -191,11 +225,11 @@ export default function PublicPortalPage() {
             </span>
           </div>
 
-          <search className="flex items-center gap-2">
+          <div role="search" className="flex items-center gap-2">
             <div className="relative flex-1">
               <Search
-                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#64748B]"
-                strokeWidth={1.75}
+                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#425466]"
+                strokeWidth={1.85}
                 aria-hidden="true"
               />
               <Input
@@ -220,21 +254,39 @@ export default function PublicPortalPage() {
               aria-label="Tampilkan penyaring lanjutan"
               aria-expanded={showFilters}
             >
-              <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} />
+              <SlidersHorizontal className="h-4 w-4" strokeWidth={1.85} />
             </Button>
-          </search>
+          </div>
 
-          <TabsBar
-            items={categoryTabs}
-            value={categoryTabs.some((t) => t.id === categoryId) ? categoryId : 'ALL'}
-            onChange={(val) => {
-              setCategoryId(val);
-              updateUrlParam('category', val);
-              setPage(1);
-            }}
-            ariaLabel="Filter kategori masalah"
-            className="border-b-0"
-          />
+          <div
+            role="group"
+            aria-label="Filter kategori masalah"
+            className="grid grid-cols-2 gap-1.5"
+          >
+            {categoryTabs.map((catTab) => {
+              const active =
+                (categoryTabs.some((t) => t.id === categoryId) ? categoryId : 'ALL') === catTab.id;
+              return (
+                <button
+                  key={catTab.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setCategoryId(catTab.id);
+                    updateUrlParam('category', catTab.id);
+                    setPage(1);
+                  }}
+                  className={
+                    active
+                      ? 'min-h-[40px] w-full truncate rounded-lg border border-[#112B44] bg-[#112B44] px-3 py-1.5 text-left text-[13px] font-semibold text-white transition-colors'
+                      : 'min-h-[40px] w-full truncate rounded-lg border border-[#DCE3EC] bg-[#F4F7FA] px-3 py-1.5 text-left text-[13px] font-semibold text-[#112B44] transition-colors hover:border-[#7B8FA6] hover:bg-white'
+                  }
+                >
+                  {catTab.label}
+                </button>
+              );
+            })}
+          </div>
 
           {activeFilterChips.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -313,26 +365,26 @@ export default function PublicPortalPage() {
         <div className="grid grid-cols-3 divide-x divide-[#DDE5EE] border-b border-[#DDE5EE] bg-[#F4F7FA] py-3 text-center tabular-nums">
           <div>
             <div className="font-display text-base font-extrabold text-[#077A57]">
-              {stats ? stats.verifiedPhysical : '—'}
+              {stats ? stats.verifiedPhysical : '0'}
             </div>
             <div className="text-xs font-medium text-[#425466]">Sudah Selesai</div>
           </div>
           <div>
             <div className="font-display text-base font-extrabold text-[#1E40AF]">
-              {stats ? stats.budgetScheduled : '—'}
+              {stats ? stats.budgetScheduled : '0'}
             </div>
             <div className="text-xs font-medium text-[#425466]">Masuk Anggaran</div>
           </div>
           <div>
             <div className="font-display text-base font-extrabold text-[#92400E]">
-              {stats ? stats.pendingSignOff : '—'}
+              {stats ? stats.pendingSignOff : '0'}
             </div>
             <div className="text-xs font-medium text-[#425466]">Konfirmasi Warga</div>
           </div>
         </div>
 
-        {/* Report Feed */}
-        <div className="stable-scroll min-h-0 flex-1 divide-y divide-[#DDE5EE]">
+        {/* Report Feed: native scroll on mobile, inner scroll on lg+ desktop */}
+        <div className="divide-y divide-[#DDE5EE] lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
           {portalQuery.isLoading ? (
             <div className="space-y-4 p-4">
               {Array.from({ length: 5 }).map((_, i) => (
@@ -372,7 +424,13 @@ export default function PublicPortalPage() {
                 <button
                   key={report.id}
                   type="button"
-                  onClick={() => setSelectedId(report.id)}
+                  onClick={() => {
+                    setSelectedId(report.id);
+                    if (window.innerWidth < 1024) {
+                      setMobileView('map');
+                      window.scrollTo({ top: 0, behavior: 'auto' });
+                    }
+                  }}
                   className={`flex w-full gap-3.5 border-0 p-4 text-left transition-colors cursor-pointer ${
                     isSelected
                       ? 'border-l-[3px] border-l-[#0D986E] bg-[#ECFDF5]/60'
@@ -449,10 +507,12 @@ export default function PublicPortalPage() {
         )}
       </section>
 
-      {/* Right Full-Viewport Leaflet Cilacap Map (exact calc(100dvh - 64px) so floating card stays 100% visible) */}
+      {/* Right Full-Viewport Leaflet Cilacap Map (toggled cleanly on mobile; side-by-side on desktop) */}
       <section
         aria-label="Peta sebaran masalah Kabupaten Cilacap"
-        className="relative h-[460px] min-h-0 bg-[#DCE7EE] lg:col-span-7 lg:h-full lg:overflow-clip xl:col-span-8"
+        className={`${
+          mobileView === 'list' ? 'hidden lg:block' : 'block'
+        } relative h-[calc(100dvh-130px)] min-h-[460px] bg-[#DCE7EE] lg:col-span-7 lg:h-full lg:min-h-0 lg:overflow-clip xl:col-span-8`}
       >
         <CilacapMap
           reports={filteredReports}
@@ -470,16 +530,16 @@ export default function PublicPortalPage() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 8 }}
               transition={{ duration: 0.2 }}
-              className="daylight-card absolute right-4 bottom-4 left-4 z-[400] overflow-clip rounded-2xl bg-white/98 backdrop-blur-sm sm:right-auto sm:w-[436px]"
+              className="absolute right-3 bottom-3 left-3 z-[400] overflow-clip rounded-2xl border border-[#DCE3EC] bg-white/98 shadow-[0_14px_34px_-10px_rgba(17,43,68,0.24)] backdrop-blur-sm sm:right-auto sm:bottom-4 sm:left-4 sm:w-[436px]"
             >
-              <div className="flex gap-4 p-4">
+              <div className="flex gap-3 p-3.5 sm:gap-4 sm:p-4">
                 <img
                   src={
                     selectedReport.photos.find((p) => p.type === 'BEFORE')?.url ??
                     '/images/road-sadabumi.jpg'
                   }
                   alt={selectedReport.title}
-                  className="block h-24 w-28 shrink-0 rounded-xl border border-[#DDE5EE] object-cover"
+                  className="block h-20 w-24 shrink-0 rounded-xl border border-[#DDE5EE] object-cover sm:h-24 sm:w-28"
                 />
                 <div className="flex min-w-0 flex-1 flex-col justify-between">
                   <div className="space-y-1">
@@ -525,9 +585,9 @@ export default function PublicPortalPage() {
                 </Button>
                 <Link
                   to={`/tiket/${selectedReport.ticketCode}`}
-                  className="inline-flex min-h-[40px] items-center rounded-lg bg-[#112B44] px-4 text-sm font-semibold text-white hover:bg-[#1A3D5F] no-underline transition-colors"
+                  className="inline-flex min-h-[44px] items-center rounded-lg bg-[#112B44] px-4 text-sm font-semibold text-white no-underline transition-colors hover:bg-[#1A3D5F]"
                 >
-                  Lihat Detail &amp; Audit
+                  Lihat Detail
                 </Link>
               </div>
             </motion.div>

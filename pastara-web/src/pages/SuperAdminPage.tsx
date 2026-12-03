@@ -95,7 +95,7 @@ export default function SuperAdminPage() {
       setTempCreds({
         email: res.user.email,
         tempPassword: res.tempPassword,
-        label: 'Akun baru dibuat — kata sandi sementara',
+        label: 'Akun baru dibuat (kata sandi sementara)',
       });
       setName('');
       setEmail('');
@@ -224,7 +224,7 @@ export default function SuperAdminPage() {
   const categories = data?.categories ?? [];
   const reports = data?.reports ?? [];
   const unitName = (id: string | null) =>
-    id ? (units.find((u) => u.id === id)?.name ?? '—') : '—';
+    id ? (units.find((u) => u.id === id)?.name ?? 'Tanpa unit') : 'Tanpa unit';
 
   const filteredLogs = (data?.auditLogs ?? []).filter((l) => {
     if (!auditFilter.trim()) return true;
@@ -283,35 +283,41 @@ export default function SuperAdminPage() {
       navItems={[
         {
           id: 'dashboard',
+          group: 'Ringkasan',
           label: 'Dashboard',
           icon: <LayoutDashboard className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'tickets',
+          group: 'Pemantauan',
           label: 'Semua Tiket',
           count: reports.length,
           icon: <ListChecks className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'users',
+          group: 'Pengelolaan',
           label: 'Pengguna',
           count: data?.users.length,
           icon: <Users className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'units',
+          group: 'Pengelolaan',
           label: 'Dinas / Unit',
           count: units.length,
           icon: <Building2 className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'categories',
+          group: 'Pengelolaan',
           label: 'Kategori',
           count: categories.length,
           icon: <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'audit',
+          group: 'Pemantauan',
           label: 'Aktivitas Sistem',
           count: data?.auditLogs.length,
           icon: <FileClock className="h-4 w-4" strokeWidth={1.75} />,
@@ -388,60 +394,56 @@ export default function SuperAdminPage() {
             </div>
           )}
 
-          <div className="overflow-x-auto rounded-2xl border border-[#DCE3EC] bg-white">
-            <table className="civic-table w-full min-w-[780px] text-[15px]">
+          <div className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-white">
+            <table className="hidden w-full table-fixed border-collapse text-[14px] md:table">
               <thead>
-                <tr className="bg-[#F4F7FA] text-[14px] text-[#425466]">
-                  <th scope="col" className="border-b border-[#DCE3EC] px-5 py-4 text-left font-bold">
-                    Nama
+                <tr className="bg-[#F4F7FA] text-[13px] text-[#425466]">
+                  <th scope="col" className="w-[29%] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
+                    Nama &amp; Email
                   </th>
-                  <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-left font-bold">
-                    Email
+                  <th scope="col" className="w-[23%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
+                    Peran &amp; Dinas
                   </th>
-                  <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-left font-bold">
-                    Peran
-                  </th>
-                  <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-left font-bold">
-                    Dinas / Unit
-                  </th>
-                  <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-left font-bold">
+                  <th scope="col" className="w-[11%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
                     Status
                   </th>
-                  <th scope="col" className="border-b border-[#DCE3EC] px-5 py-4 text-right font-bold">
+                  <th scope="col" className="w-[37%] border-b border-[#DCE3EC] px-4 py-3.5 text-right font-bold">
                     Aksi
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E8EDF3]">
+              <tbody className="divide-y divide-[#DCE3EC]">
                 {data.users.map((u) => (
                   <tr key={u.id} className="hover:bg-[#F8FAFC]">
-                    <th scope="row" className="px-5 py-4 text-left font-semibold text-[#112B44]">
-                      {u.name}
+                    <th scope="row" className="px-4 py-3.5 text-left align-top">
+                      <div className="font-semibold text-[#112B44]">{u.name}</div>
+                      <div className="mt-0.5 break-all font-mono text-[12px] font-normal text-[#5B687A]">
+                        {u.email}
+                      </div>
                     </th>
-                    <td className="px-4 py-4 font-mono text-[13px] text-[#425466]">{u.email}</td>
-                    <td className="px-4 py-4 font-semibold text-[#112B44]">
-                      {ROLE_LABELS[u.role]}
+                    <td className="px-3.5 py-3.5 align-top">
+                      <div className="font-semibold text-[#112B44]">{ROLE_LABELS[u.role]}</div>
+                      <div className="mt-0.5 text-[12px] text-[#5B687A]">{unitName(u.opdUnitId)}</div>
                     </td>
-                    <td className="px-4 py-4 text-[#425466]">{unitName(u.opdUnitId)}</td>
-                    <td className="px-4 py-4">
-                      <span className={u.isActive ? 'font-semibold text-[#077A57]' : 'text-[#64748B]'}>
+                    <td className="px-3.5 py-3.5 align-top">
+                      <span className={u.isActive ? 'font-semibold text-[#077A57]' : 'text-[#5B687A]'}>
                         {u.isActive ? 'Aktif' : 'Nonaktif'}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-right whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-right align-top">
                       {u.role !== 'SUPER_ADMIN' && (
-                        <div className="inline-flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
                           <Button size="sm" variant="outline" onClick={() => openEditUser(u)}>
-                            <Pencil className="h-3.5 w-3.5" />
-                            Edit
+                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Edit</span>
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
                             onClick={() => resetPwMut.mutate(u.id)}
                           >
-                            <KeyRound className="h-3.5 w-3.5" />
-                            Reset Sandi
+                            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Reset Sandi</span>
                           </Button>
                           <Button
                             size="sm"
@@ -457,48 +459,84 @@ export default function SuperAdminPage() {
                 ))}
               </tbody>
             </table>
+
+            <div className="divide-y divide-[#DCE3EC] md:hidden">
+              {data.users.map((u) => (
+                <div key={u.id} className="space-y-2.5 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-bold text-[#112B44]">{u.name}</div>
+                      <div className="break-all font-mono text-[12px] text-[#5B687A]">{u.email}</div>
+                    </div>
+                    <span className={u.isActive ? 'text-[13px] font-semibold text-[#077A57]' : 'text-[13px] text-[#5B687A]'}>
+                      {u.isActive ? 'Aktif' : 'Nonaktif'}
+                    </span>
+                  </div>
+                  <div className="text-[13px] text-[#425466]">
+                    {ROLE_LABELS[u.role]} · {unitName(u.opdUnitId)}
+                  </div>
+                  {u.role !== 'SUPER_ADMIN' && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <Button size="sm" variant="outline" onClick={() => openEditUser(u)}>
+                        Edit
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => resetPwMut.mutate(u.id)}>
+                        Reset Sandi
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant={u.isActive ? 'ghost' : 'emerald'}
+                        onClick={() => toggleUserMut.mutate(u.id)}
+                      >
+                        {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       ) : tab === 'units' ? (
-        <div className="overflow-x-auto rounded-2xl border border-[#DCE3EC] bg-white">
-          <table className="civic-table w-full min-w-[680px] text-[15px]">
+        <div className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-white">
+          <table className="hidden w-full table-fixed border-collapse text-[14px] md:table">
             <thead>
-              <tr className="bg-[#F4F7FA] text-[14px] text-[#425466]">
-                <th scope="col" className="border-b border-[#DCE3EC] px-5 py-4 text-left font-bold">
+              <tr className="bg-[#F4F7FA] text-[13px] text-[#425466]">
+                <th scope="col" className="w-[38%] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
                   Nama Dinas / Unit Kerja
                 </th>
-                <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-left font-bold">
+                <th scope="col" className="w-[14%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
                   Kode
                 </th>
-                <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-left font-bold">
+                <th scope="col" className="w-[14%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
                   Tingkat
                 </th>
-                <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-left font-bold">
+                <th scope="col" className="w-[12%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
                   Status
                 </th>
-                <th scope="col" className="border-b border-[#DCE3EC] px-5 py-4 text-right font-bold">
+                <th scope="col" className="w-[22%] border-b border-[#DCE3EC] px-4 py-3.5 text-right font-bold">
                   Aksi
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E8EDF3]">
+            <tbody className="divide-y divide-[#DCE3EC]">
               {units.map((u) => (
                 <tr key={u.id} className="hover:bg-[#F8FAFC]">
-                  <th scope="row" className="px-5 py-4 text-left font-semibold text-[#112B44]">
+                  <th scope="row" className="px-4 py-3.5 text-left font-semibold text-[#112B44]">
                     {u.name}
                   </th>
-                  <td className="px-4 py-4 font-mono text-[14px] text-[#425466]">{u.code}</td>
-                  <td className="px-4 py-4 text-[#425466]">{u.level}</td>
-                  <td className="px-4 py-4">
-                    <span className={u.isActive ? 'font-semibold text-[#077A57]' : 'text-[#64748B]'}>
+                  <td className="px-3.5 py-3.5 font-mono text-[13px] text-[#425466]">{u.code}</td>
+                  <td className="px-3.5 py-3.5 text-[#425466]">{u.level}</td>
+                  <td className="px-3.5 py-3.5">
+                    <span className={u.isActive ? 'font-semibold text-[#077A57]' : 'text-[#5B687A]'}>
                       {u.isActive ? 'Aktif' : 'Nonaktif'}
                     </span>
                   </td>
-                  <td className="px-5 py-4 text-right whitespace-nowrap">
-                    <div className="inline-flex items-center gap-2">
+                  <td className="px-4 py-3.5 text-right">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
                       <Button size="sm" variant="outline" onClick={() => openEditUnit(u)}>
-                        <Pencil className="h-3.5 w-3.5" />
-                        Edit
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Edit</span>
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => toggleUnitMut.mutate(u.id)}>
                         {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
@@ -509,6 +547,32 @@ export default function SuperAdminPage() {
               ))}
             </tbody>
           </table>
+
+          <div className="divide-y divide-[#DCE3EC] md:hidden">
+            {units.map((u) => (
+              <div key={u.id} className="space-y-2 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="font-bold text-[#112B44]">{u.name}</div>
+                    <div className="font-mono text-[12px] text-[#5B687A]">
+                      {u.code} · {u.level}
+                    </div>
+                  </div>
+                  <span className={u.isActive ? 'text-[13px] font-semibold text-[#077A57]' : 'text-[13px] text-[#5B687A]'}>
+                    {u.isActive ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <Button size="sm" variant="outline" onClick={() => openEditUnit(u)}>
+                    Edit
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => toggleUnitMut.mutate(u.id)}>
+                    {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       ) : tab === 'categories' ? (
         <div className="divide-y divide-[#E8EDF3] overflow-clip rounded-2xl border border-[#DCE3EC] bg-white">
@@ -560,39 +624,58 @@ export default function SuperAdminPage() {
             onChange={(e) => setAuditFilter(e.target.value)}
             placeholder="Cari kode tiket, nama pengguna, atau catatan aktivitas..."
           />
-          <div className="overflow-x-auto rounded-2xl border border-[#DCE3EC] bg-white">
-            <table className="civic-table w-full min-w-[700px] text-[15px]">
+          <div className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-white">
+            <table className="hidden w-full table-fixed border-collapse text-[14px] md:table">
               <thead>
-                <tr className="bg-[#F4F7FA] text-[14px] text-[#425466]">
-                  <th scope="col" className="border-b border-[#DCE3EC] px-5 py-3.5 text-left font-bold">
+                <tr className="bg-[#F4F7FA] text-[13px] text-[#425466]">
+                  <th scope="col" className="w-[18%] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
                     Waktu
                   </th>
-                  <th scope="col" className="border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
+                  <th scope="col" className="w-[22%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
                     Pelaku
                   </th>
-                  <th scope="col" className="border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
+                  <th scope="col" className="w-[16%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
                     Kode Tiket
                   </th>
-                  <th scope="col" className="border-b border-[#DCE3EC] px-5 py-3.5 text-left font-bold">
+                  <th scope="col" className="w-[44%] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
                     Keterangan
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E8EDF3]">
+              <tbody className="divide-y divide-[#DCE3EC]">
                 {filteredLogs.slice(0, 60).map((log) => (
                   <tr key={log.id} className="hover:bg-[#F8FAFC]">
-                    <td className="px-5 py-3.5 font-mono text-[13px] whitespace-nowrap text-[#5B687A]">
+                    <td className="px-4 py-3.5 align-top font-mono text-[12px] text-[#5B687A]">
                       {formatWib(log.createdAt)}
                     </td>
-                    <td className="px-4 py-3.5 font-semibold text-[#112B44]">{log.actorLabel}</td>
-                    <td className="px-4 py-3.5 font-mono text-[13px] text-[#425466]">
+                    <td className="px-3.5 py-3.5 align-top font-semibold text-[#112B44]">
+                      {log.actorLabel}
+                    </td>
+                    <td className="px-3.5 py-3.5 align-top font-mono text-[12px] text-[#425466]">
                       {log.ticketCode ?? 'Sistem'}
                     </td>
-                    <td className="px-5 py-3.5 text-[#334155]">{log.note}</td>
+                    <td className="px-4 py-3.5 align-top break-words text-[#425466]">{log.note}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+
+            <div className="divide-y divide-[#DCE3EC] md:hidden">
+              {filteredLogs.slice(0, 60).map((log) => (
+                <div key={log.id} className="space-y-1 p-4 text-[13px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[#112B44]">{log.actorLabel}</span>
+                    <span className="font-mono text-[12px] text-[#5B687A]">
+                      {log.ticketCode ?? 'Sistem'}
+                    </span>
+                  </div>
+                  <p className="m-0 text-[#425466]">{log.note}</p>
+                  <div className="font-mono text-[11px] text-[#5B687A]">
+                    {formatWib(log.createdAt)}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}
