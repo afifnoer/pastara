@@ -26,8 +26,8 @@ const MINI_MAP_LEGEND = [
 
 export function MiniStatusMap({
   reports,
-  title = 'Di mana sebaran laporan saat ini?',
-  subtitle = 'Warna titik membedakan status penanganan. Klik titik untuk membuka detail laporan.',
+  title = 'Sebaran Lokasi Laporan',
+  subtitle = 'Klik titik pada peta untuk membuka rincian laporan.',
   mapHeightClass = 'h-[260px]',
   onSelectReport,
 }: MiniStatusMapProps) {
@@ -131,26 +131,26 @@ export function MiniStatusMap({
   }, [reports, navigate, onSelectReport]);
 
   return (
-    <section className="flex h-full flex-col rounded-xl border border-[#DCE3EC] bg-white p-5 sm:p-6">
+    <section className="admin-card flex h-full flex-col rounded-xl p-5">
       <div className="mb-4">
-        <h3 className="text-[18px] font-bold tracking-tight text-[#112B44]">{title}</h3>
-        <p className="mt-1 text-[14px] text-[#425466]">{subtitle}</p>
+        <h3 className="m-0 text-[15px] font-bold tracking-[-0.015em] text-[#112B44]">{title}</h3>
+        <p className="mt-0.5 mb-0 text-[13px] text-[#64748B]">{subtitle}</p>
       </div>
 
       <div
         ref={containerRef}
-        className={`mini-map-touch-safe ${mapHeightClass} w-full overflow-hidden rounded-lg border border-[#DCE3EC] bg-[#F4F7FA]`}
+        className={`mini-map-touch-safe ${mapHeightClass} w-full overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#F4F7FA]`}
         aria-label="Peta mini sebaran laporan Kabupaten Cilacap"
       />
 
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-[#DCE3EC] pt-3">
+      <div className="mt-3.5 flex flex-wrap gap-x-3.5 gap-y-1.5 border-t border-[#EEF2F6] pt-3">
         {MINI_MAP_LEGEND.map((item) => (
           <span
             key={item.label}
-            className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#112B44]"
+            className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#425466]"
           >
             <span
-              className="h-3 w-3 shrink-0 rounded-full border border-white shadow-2xs"
+              className="h-2.5 w-2.5 shrink-0 rounded-full border border-white shadow-2xs"
               style={{ backgroundColor: item.color }}
               aria-hidden="true"
             />

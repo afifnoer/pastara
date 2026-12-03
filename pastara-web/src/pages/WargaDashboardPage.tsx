@@ -2,17 +2,18 @@ import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
+  ArrowRight,
   BookmarkCheck,
   EyeOff,
   FileText,
   LayoutDashboard,
   ListChecks,
   Plus,
-  ShieldCheck,
 } from 'lucide-react';
 import { RoleDashboardOverview } from '@/components/dashboard/RoleDashboardOverview';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
 import { ReportsTable } from '@/components/tickets/ReportsTable';
+import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
@@ -20,6 +21,27 @@ import { useAuth } from '@/context/AuthContext';
 import { pastaraService } from '@/services/pastaraService';
 
 type WargaTab = 'dashboard' | 'own' | 'watched' | 'all';
+
+const TAB_META: Record<WargaTab, { title: string; subtitle: string }> = {
+  dashboard: {
+    title: 'Dashboard Warga',
+    subtitle:
+      'Pantau ringkasan laporan yang Anda kirim, progres penanganan dinas, dan sebaran lokasi secara real-time.',
+  },
+  own: {
+    title: 'Laporan Saya',
+    subtitle:
+      'Daftar seluruh laporan yang Anda kirimkan beserta status penanganan dan tenggat konfirmasi.',
+  },
+  watched: {
+    title: 'Laporan Dipantau',
+    subtitle: 'Pantau perkembangan laporan publik lain di sekitar wilayah Anda yang sedang diikuti.',
+  },
+  all: {
+    title: 'Semua Tiket Saya',
+    subtitle: 'Gabungan seluruh laporan yang Anda buat maupun yang sedang Anda pantau.',
+  },
+};
 
 export default function WargaDashboardPage() {
   const { user } = useAuth();
@@ -63,24 +85,15 @@ export default function WargaDashboardPage() {
   const units = masterQuery.data?.units ?? [];
 
   const pendingSignOffTickets = own.filter((r) => r.status === 'PENDING_CITIZEN_SIGN_OFF');
-
   const activeList = tab === 'own' ? own : tab === 'watched' ? watched : allRelated;
-
-  const pageTitle =
-    tab === 'dashboard'
-      ? 'Dashboard Warga'
-      : tab === 'own'
-        ? 'Laporan Saya'
-        : tab === 'watched'
-          ? 'Laporan Dipantau'
-          : 'Semua Tiket Saya';
+  const currentMeta = TAB_META[tab];
 
   return (
     <WorkspaceShell
       roleBadge="WARGA PELAPOR"
       unitLabel={user?.name ?? 'Akun Warga'}
-      workspaceTitle={pageTitle}
-      workspaceSubtitle="Pantau laporan yang Anda kirim, cek peta statusnya, dan konfirmasi saat perbaikan sudah selesai."
+      workspaceTitle={currentMeta.title}
+      workspaceSubtitle={currentMeta.subtitle}
       escrowNotice="Hanya Anda sebagai pelapor yang dapat menyetujui penyelesaian laporan atau meminta perbaikan ulang."
       activeNav={tab}
       onSelectNav={setTab}
@@ -96,6 +109,7 @@ export default function WargaDashboardPage() {
           group: 'Daftar Laporan',
           label: 'Laporan Saya',
           count: own.length,
+          alert: pendingSignOffTickets.length > 0,
           icon: <FileText className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
@@ -114,53 +128,58 @@ export default function WargaDashboardPage() {
         },
       ]}
       headerAction={
-        <Button variant="primary" onClick={() => navigate('/lapor')}>
-          <Plus className="h-4 w-4" strokeWidth={2} />
+        <Button size="sm" variant="primary" onClick={() => navigate('/lapor')}>
+          <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           <span>Buat Laporan</span>
         </Button>
       }
     >
-      <div className="space-y-6">
+      <div className="space-y-5">
         {pendingSignOffTickets.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-[#D97706] bg-[#FFFBEB] p-5">
-            <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#92400E]">
-                <ShieldCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-              </div>
-              <div className="space-y-1">
-                <div className="font-display text-[17px] font-bold text-[#92400E]">
-                  {pendingSignOffTickets.length} laporan menunggu konfirmasi Anda
-                </div>
-                <p className="text-[15px] text-[#78350F]">
-                  Periksa foto hasil perbaikan dalam 72 jam sebelum laporan selesai otomatis.
-                </p>
-              </div>
-            </div>
-            <Button
-              variant="emerald"
-              onClick={() => navigate(`/tiket/${pendingSignOffTickets[0].ticketCode}`)}
-            >
-              Periksa Sekarang
-            </Button>
-          </div>
+          <Alert
+            variant="warning"
+            title={`${pendingSignOffTickets.length} laporan menunggu konfirmasi Anda`}
+            action={
+              <Button
+                size="sm"
+                variant="emerald"
+                onClick={() => navigate(`/tiket/${pendingSignOffTickets[0].ticketCode}`)}
+              >
+                <span>Periksa Sekarang</span>
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+              </Button>
+            }
+          >
+            Periksa foto hasil perbaikan dalam 72 jam sebelum laporan dinyatakan selesai otomatis.
+          </Alert>
         )}
 
         {query.isLoading ? (
-          <div className="space-y-4">
-            <Skeleton className="h-32 w-full rounded-xl" />
-            <Skeleton className="h-80 w-full rounded-xl" />
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Skeleton className="h-28 w-full rounded-xl" />
+              <Skeleton className="h-28 w-full rounded-xl" />
+              <Skeleton className="h-28 w-full rounded-xl" />
+              <Skeleton className="h-28 w-full rounded-xl" />
+            </div>
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+              <Skeleton className="h-72 w-full rounded-xl xl:col-span-7" />
+              <Skeleton className="h-72 w-full rounded-xl xl:col-span-5" />
+            </div>
           </div>
         ) : tab === 'dashboard' ? (
           <RoleDashboardOverview
             reports={allRelated}
             categories={categories}
             heading="Ringkasan Laporan Anda"
-            subheading="Grafik jumlah laporan berdasarkan kategori dan peta titik status laporan Anda."
+            subheading="Statistik status, tren harian, kategori terbanyak, dan peta lokasi laporan Anda."
             actionSlot={
-              <Button variant="outline" onClick={() => setTab('all')}>
-                Lihat Semua Tiket
+              <Button size="sm" variant="secondary" onClick={() => setTab('all')}>
+                <span>Lihat Semua Tiket</span>
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               </Button>
             }
+            onSelectMapReport={(report) => navigate(`/tiket/${report.ticketCode}`)}
           />
         ) : (
           <ReportsTable
@@ -180,7 +199,7 @@ export default function WargaDashboardPage() {
                 {report.status === 'PENDING_CITIZEN_SIGN_OFF' &&
                   report.reporterId === user?.id && (
                     <Button
-                      size="sm"
+                      size="xs"
                       variant="emerald"
                       onClick={() => navigate(`/tiket/${report.ticketCode}`)}
                     >
@@ -189,11 +208,11 @@ export default function WargaDashboardPage() {
                   )}
                 {tab === 'watched' && (
                   <Button
-                    size="sm"
+                    size="xs"
                     variant="ghost"
                     onClick={() => unwatchMut.mutate(report.id)}
                   >
-                    <EyeOff className="h-4 w-4" />
+                    <EyeOff className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
                     <span>Berhenti</span>
                   </Button>
                 )}

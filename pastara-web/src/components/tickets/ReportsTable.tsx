@@ -1,8 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, MapPin, Search } from 'lucide-react';
+import { ExternalLink, Inbox, Lock, MapPin, Search } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Input';
+import { Pagination } from '@/components/ui/Pagination';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
+import { EmptyState } from '@/components/ui/Tabs';
 import {
   STATUS_FILTER_GROUPS,
   matchesStatusGroup,
@@ -21,6 +24,7 @@ interface ReportsTableProps {
   showSearch?: boolean;
   showStatusFilter?: boolean;
   defaultStatusGroup?: StatusGroupKey;
+  defaultPageSize?: number;
   showUnitColumn?: boolean;
   renderRowAction?: (report: Report) => ReactNode;
   selectedReportId?: string | null;
@@ -36,12 +40,15 @@ export function ReportsTable({
   showSearch = true,
   showStatusFilter = true,
   defaultStatusGroup = 'ALL',
+  defaultPageSize = 10,
   showUnitColumn = false,
   renderRowAction,
   selectedReportId,
 }: ReportsTableProps) {
   const [query, setQuery] = useState('');
   const [statusGroup, setStatusGroup] = useState<StatusGroupKey>(defaultStatusGroup);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(defaultPageSize);
 
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const distMap = useMemo(() => new Map(districts.map((d) => [d.id, d.name])), [districts]);
@@ -69,25 +76,43 @@ export function ReportsTable({
     });
   }, [reports, query, statusGroup, catMap, distMap, vilMap, unitMap]);
 
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginated = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, safePage, pageSize]);
+
+  const hasActiveFilter = statusGroup !== 'ALL' || query.trim() !== '';
+
+  const resetFilters = () => {
+    setQuery('');
+    setStatusGroup('ALL');
+    setPage(1);
+  };
+
   return (
-    <div className="space-y-4">
+    <div className="admin-card overflow-hidden rounded-xl">
       {(showSearch || showStatusFilter) && (
         <div
           role="search"
           aria-label="Cari dan saring laporan"
-          className="flex flex-col gap-3 rounded-xl border border-[#DCE3EC] bg-white p-4 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 border-b border-[#E2E8F0] bg-[#FAFBFD] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
         >
           {showSearch && (
-            <div className="relative flex-1">
+            <div className="relative flex-1 sm:max-w-md">
               <Search
-                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#425466]"
+                className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#64748B]"
                 strokeWidth={1.85}
                 aria-hidden="true"
               />
               <Input
                 type="search"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Cari kode tiket, lokasi, atau isi laporan..."
                 className="pl-10"
                 aria-label="Cari laporan"
@@ -96,10 +121,13 @@ export function ReportsTable({
           )}
 
           {showStatusFilter && (
-            <div className="w-full sm:w-64">
+            <div className="w-full sm:w-60">
               <Select
                 value={statusGroup}
-                onChange={(e) => setStatusGroup(e.target.value as StatusGroupKey)}
+                onChange={(e) => {
+                  setStatusGroup(e.target.value as StatusGroupKey);
+                  setPage(1);
+                }}
                 aria-label="Filter berdasarkan status laporan"
               >
                 {STATUS_FILTER_GROUPS.map((g) => (
@@ -113,195 +141,189 @@ export function ReportsTable({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-white">
-        {filtered.length === 0 ? (
-          <div className="space-y-3 p-10 text-center text-[15px] text-[#425466]">
-            <p className="m-0">{emptyMessage}</p>
-            {(query.trim() || statusGroup !== 'ALL') && (
-              <button
-                type="button"
-                onClick={() => {
-                  setQuery('');
-                  setStatusGroup('ALL');
-                }}
-                className="min-h-[44px] rounded-lg border border-[#7B8FA6] bg-white px-4 text-[14px] font-semibold text-[#112B44] hover:bg-[#F4F7FA]"
-              >
+      {filtered.length === 0 ? (
+        <EmptyState
+          icon={<Inbox className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
+          title="Belum ada laporan yang ditampilkan"
+          description={emptyMessage}
+          action={
+            hasActiveFilter ? (
+              <Button size="sm" variant="secondary" onClick={resetFilters}>
                 Tampilkan Semua Laporan
-              </button>
-            )}
-          </div>
-        ) : (
-          <>
-            {/* Fixed-fit desktop table: zero horizontal scrollbar */}
-            <table className="hidden w-full table-fixed border-collapse text-left md:table">
-              <thead>
-                <tr className="border-b border-[#DCE3EC] bg-[#F4F7FA] text-[12px] font-bold tracking-wide text-[#425466] uppercase">
-                  <th scope="col" className="w-[16%] px-3.5 py-3.5">
-                    Kode &amp; Tanggal
-                  </th>
-                  <th scope="col" className="w-[33%] px-3.5 py-3.5">
-                    Laporan &amp; Lokasi
-                  </th>
-                  <th scope="col" className="w-[18%] px-3.5 py-3.5">
-                    {showUnitColumn ? 'Kategori & Dinas' : 'Kategori'}
-                  </th>
-                  <th scope="col" className="w-[15%] px-3.5 py-3.5">
-                    Status
-                  </th>
-                  <th scope="col" className="w-[18%] px-3.5 py-3.5 text-right">
-                    Aksi
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#DCE3EC] text-[14px] text-[#112B44]">
-                {filtered.map((report) => {
-                  const cat = catMap.get(report.categoryId);
-                  const dist = distMap.get(report.districtId);
-                  const vil = vilMap.get(report.villageId);
-                  const unit = unitMap.get(report.opdUnitId);
-                  const isSelected = selectedReportId === report.id;
-                  const shortDate = formatWib(report.createdAt).split(',')[0];
-
-                  return (
-                    <tr
-                      key={report.id}
-                      className={isSelected ? 'bg-[#ECFDF5]' : 'hover:bg-[#F8FAFC]'}
-                    >
-                      <th
-                        scope="row"
-                        className="px-3.5 py-3.5 align-top font-mono text-[13px] font-bold text-[#112B44] tabular-nums"
-                      >
-                        <div className="break-all">{report.ticketCode}</div>
-                        <div className="mt-1 font-sans text-[12px] font-normal text-[#5B687A]">
-                          {shortDate}
-                        </div>
-                        {report.isSecret && (
-                          <span className="mt-1 block font-sans text-[11px] font-semibold text-[#425466]">
-                            Rahasia
-                          </span>
-                        )}
-                      </th>
-
-                      <td className="px-3.5 py-3.5 align-top">
-                        <p className="m-0 line-clamp-2 break-words font-semibold leading-snug text-[#112B44]">
-                          {report.title}
-                        </p>
-                        <p className="mt-1 mb-0 flex items-center gap-1 text-[12px] text-[#425466]">
-                          <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
-                          <span className="truncate">
-                            {vil ? `${vil}${dist ? `, Kec. ${dist}` : ''}` : report.addressHint}
-                          </span>
-                        </p>
-                        {(report.isSlaOverdue || report.isMilestoneOverdue) && (
-                          <span className="mt-1.5 inline-block rounded bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-semibold text-[#991B1B]">
-                            Melewati batas waktu
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="px-3.5 py-3.5 align-top">
-                        <div className="text-[13px] font-semibold leading-snug text-[#112B44]">
-                          {cat?.shortName ?? 'Umum'}
-                        </div>
-                        {showUnitColumn && (
-                          <div className="mt-0.5 truncate text-[12px] text-[#5B687A]">
-                            {unit ?? 'Unit Pemerintah'}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="px-3.5 py-3.5 align-top">
-                        <StatusIndicator status={report.status} compact className="text-[13px]" />
-                      </td>
-
-                      <td className="px-3.5 py-3.5 align-top text-right">
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          {renderRowAction?.(report)}
-                          <Link
-                            to={`/tiket/${report.ticketCode}`}
-                            className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#7B8FA6] bg-white px-3 text-[13px] font-semibold text-[#112B44] no-underline transition-colors hover:border-[#112B44] hover:bg-[#F4F7FA]"
-                          >
-                            <span>Detail</span>
-                            <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
-                          </Link>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-
-            {/* Stacked zero-scroll mobile view */}
-            <div className="divide-y divide-[#DCE3EC] md:hidden">
-              {filtered.map((report) => {
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : (
+        <>
+          {/* Fixed-fit desktop table: zero horizontal scrollbar */}
+          <table className="hidden w-full table-fixed border-collapse text-left md:table">
+            <thead>
+              <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11.5px] font-semibold tracking-wider text-[#64748B] uppercase">
+                <th scope="col" className="w-[16%] px-4 py-3">
+                  Kode &amp; Tanggal
+                </th>
+                <th scope="col" className="w-[33%] px-3.5 py-3">
+                  Laporan &amp; Lokasi
+                </th>
+                <th scope="col" className="w-[17%] px-3.5 py-3">
+                  {showUnitColumn ? 'Kategori & Dinas' : 'Kategori'}
+                </th>
+                <th scope="col" className="w-[17%] px-3.5 py-3">
+                  Status
+                </th>
+                <th scope="col" className="w-[17%] px-4 py-3 text-right">
+                  Aksi
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#EEF2F6] text-[13.5px] text-[#112B44]">
+              {paginated.map((report) => {
                 const cat = catMap.get(report.categoryId);
                 const dist = distMap.get(report.districtId);
                 const vil = vilMap.get(report.villageId);
                 const unit = unitMap.get(report.opdUnitId);
+                const isSelected = selectedReportId === report.id;
                 const shortDate = formatWib(report.createdAt).split(',')[0];
 
                 return (
-                  <article key={report.id} className="space-y-3 p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-[13px] font-bold text-[#112B44] tabular-nums">
-                        {report.ticketCode}
-                      </span>
-                      <StatusIndicator status={report.status} compact />
-                    </div>
+                  <tr
+                    key={report.id}
+                    className={
+                      isSelected
+                        ? 'bg-[#ECFDF5]/60 transition-colors'
+                        : 'transition-colors hover:bg-[#F8FAFC]'
+                    }
+                  >
+                    <th
+                      scope="row"
+                      className="px-4 py-3.5 align-top font-mono text-[12.5px] font-bold text-[#112B44] tabular-nums"
+                    >
+                      <div className="break-all">{report.ticketCode}</div>
+                      <div className="mt-1 font-sans text-[12px] font-normal text-[#64748B]">
+                        {shortDate}
+                      </div>
+                      {report.isSecret && (
+                        <span className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-[#F1F5F9] px-1.5 py-0.5 font-sans text-[11px] font-semibold text-[#425466]">
+                          <Lock className="h-3 w-3" strokeWidth={1.85} aria-hidden="true" />
+                          Rahasia
+                        </span>
+                      )}
+                    </th>
 
-                    <div className="space-y-1">
-                      <h3 className="m-0 text-[15px] font-bold leading-snug text-[#112B44]">
+                    <td className="px-3.5 py-3.5 align-top">
+                      <p className="m-0 line-clamp-2 break-words font-semibold leading-snug text-[#112B44]">
                         {report.title}
-                      </h3>
-                      <p className="m-0 flex items-center gap-1.5 text-[13px] text-[#425466]">
-                        <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
-                        <span>
+                      </p>
+                      <p className="mt-1 mb-0 flex items-center gap-1.5 text-[12.5px] text-[#64748B]">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" strokeWidth={1.85} aria-hidden="true" />
+                        <span className="truncate">
                           {vil ? `${vil}${dist ? `, Kec. ${dist}` : ''}` : report.addressHint}
                         </span>
                       </p>
-                      <p className="m-0 text-[13px] text-[#5B687A]">
-                        {cat?.shortName ?? 'Umum'}
-                        {showUnitColumn && unit ? ` · ${unit}` : ''} · {shortDate}
-                      </p>
-                    </div>
+                      {(report.isSlaOverdue || report.isMilestoneOverdue) && (
+                        <span className="mt-1.5 inline-flex items-center rounded-full border border-[#FECACA] bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-semibold text-[#991B1B]">
+                          Melewati batas waktu
+                        </span>
+                      )}
+                    </td>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      {renderRowAction?.(report)}
-                      <Link
-                        to={`/tiket/${report.ticketCode}`}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#7B8FA6] bg-white px-4 text-[14px] font-semibold text-[#112B44] no-underline"
-                      >
-                        <span>Detail</span>
-                        <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
-                      </Link>
-                    </div>
-                  </article>
+                    <td className="px-3.5 py-3.5 align-top">
+                      <div className="text-[13px] font-semibold leading-snug text-[#112B44]">
+                        {cat?.shortName ?? 'Umum'}
+                      </div>
+                      {showUnitColumn && (
+                        <div className="mt-0.5 truncate text-[12px] text-[#64748B]">
+                          {unit ?? 'Unit Pemerintah'}
+                        </div>
+                      )}
+                    </td>
+
+                    <td className="px-3.5 py-3.5 align-top">
+                      <StatusIndicator status={report.status} compact variant="badge" />
+                    </td>
+
+                    <td className="px-4 py-3.5 align-top text-right">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        {renderRowAction?.(report)}
+                        <Link
+                          to={`/tiket/${report.ticketCode}`}
+                          className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 text-[12.5px] font-semibold text-[#112B44] no-underline shadow-2xs transition-colors hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
+                        >
+                          <span>Detail</span>
+                          <ExternalLink className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={1.85} aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
                 );
               })}
-            </div>
-          </>
-        )}
+            </tbody>
+          </table>
 
-        <div className="flex items-center justify-between border-t border-[#DCE3EC] bg-[#F4F7FA] px-4 py-3 text-[13px] text-[#425466]">
-          <span className="tabular-nums">
-            Menampilkan <strong className="text-[#112B44]">{filtered.length}</strong> dari{' '}
-            <strong className="text-[#112B44]">{reports.length}</strong> laporan
-          </span>
-          {(statusGroup !== 'ALL' || query.trim() !== '') && (
-            <button
-              type="button"
-              onClick={() => {
-                setStatusGroup('ALL');
-                setQuery('');
-              }}
-              className="min-h-[36px] border-0 bg-transparent px-2 font-semibold text-[#077A57] hover:underline"
-            >
-              Reset filter
-            </button>
-          )}
-        </div>
-      </div>
+          {/* Stacked zero-scroll mobile view */}
+          <div className="divide-y divide-[#EEF2F6] md:hidden">
+            {paginated.map((report) => {
+              const cat = catMap.get(report.categoryId);
+              const dist = distMap.get(report.districtId);
+              const vil = vilMap.get(report.villageId);
+              const unit = unitMap.get(report.opdUnitId);
+              const shortDate = formatWib(report.createdAt).split(',')[0];
+
+              return (
+                <article key={report.id} className="space-y-3 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[12.5px] font-bold text-[#112B44] tabular-nums">
+                      {report.ticketCode}
+                    </span>
+                    <StatusIndicator status={report.status} compact variant="badge" />
+                  </div>
+
+                  <div className="space-y-1">
+                    <h3 className="m-0 text-[14.5px] font-bold leading-snug text-[#112B44]">
+                      {report.title}
+                    </h3>
+                    <p className="m-0 flex items-center gap-1.5 text-[12.5px] text-[#64748B]">
+                      <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
+                      <span>
+                        {vil ? `${vil}${dist ? `, Kec. ${dist}` : ''}` : report.addressHint}
+                      </span>
+                    </p>
+                    <p className="m-0 text-[12.5px] text-[#64748B]">
+                      {cat?.shortName ?? 'Umum'}
+                      {showUnitColumn && unit ? ` · ${unit}` : ''} · {shortDate}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {renderRowAction?.(report)}
+                    <Link
+                      to={`/tiket/${report.ticketCode}`}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 text-[13px] font-semibold text-[#112B44] no-underline shadow-2xs"
+                    >
+                      <span>Detail</span>
+                      <ExternalLink className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={1.85} aria-hidden="true" />
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      <Pagination
+        currentPage={safePage}
+        totalItems={filtered.length}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        onPageSizeChange={(nextSize) => {
+          setPageSize(nextSize);
+          setPage(1);
+        }}
+        itemLabel="laporan"
+        resetAction={hasActiveFilter ? { label: 'Reset filter', onClick: resetFilters } : undefined}
+      />
     </div>
   );
 }

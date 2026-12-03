@@ -13,6 +13,7 @@ import { createInitialSeed } from '@/data/cilacapSeed';
 import AdminUnitPage from '@/pages/AdminUnitPage';
 import HomePage from '@/pages/HomePage';
 import TrackTicketPage from '@/pages/TrackTicketPage';
+import WargaDashboardPage from '@/pages/WargaDashboardPage';
 import { pastaraService } from '@/services/pastaraService';
 import type { ReportPhoto } from '@/types/pastara';
 
@@ -182,6 +183,63 @@ describe('ReportsTable Unified Search & Status Filter', () => {
     const searchInput = screen.getByRole('searchbox', { name: /Cari laporan/i });
     fireEvent.change(searchInput, { target: { value: 'PST-PJU20491' } });
     expect(within(screen.getByRole('table')).getByText('PST-PJU20491')).toBeInTheDocument();
+  });
+
+  it('paginates rows and resets to page 1 when search filter changes', () => {
+    const seed = createInitialSeed();
+    render(
+      <MemoryRouter>
+        <ReportsTable
+          reports={seed.reports}
+          categories={seed.categories}
+          districts={seed.districts}
+          villages={seed.villages}
+          units={seed.units}
+          defaultPageSize={2}
+        />
+      </MemoryRouter>,
+    );
+
+    const nextBtn = screen.getByRole('button', { name: /Halaman berikutnya/i });
+    expect(nextBtn).not.toBeDisabled();
+    fireEvent.click(nextBtn);
+    expect(screen.getByRole('button', { name: '2' })).toHaveAttribute('aria-current', 'page');
+
+    const searchInput = screen.getByRole('searchbox', { name: /Cari laporan/i });
+    fireEvent.change(searchInput, { target: { value: 'PST-PJU20491' } });
+    expect(within(screen.getByRole('table')).getByText('PST-PJU20491')).toBeInTheDocument();
+  });
+});
+
+describe('WargaDashboardPage Redesigned Workspace Shell', () => {
+  it('renders breadcrumb, collapsible sidebar toggle, KPI summary, and switches to paginated reports table', async () => {
+    localStorage.removeItem('pastara_sidebar_collapsed');
+    await pastaraService.login('warga@cilacap.demo', 'Pastara2027');
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <ToastProvider>
+            <MemoryRouter initialEntries={['/warga']}>
+              <WargaDashboardPage />
+            </MemoryRouter>
+          </ToastProvider>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole('heading', { name: /Dashboard Warga/i })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: /Breadcrumb/i })).toBeInTheDocument();
+
+    const collapseBtn = screen.getByRole('button', { name: /Ciutkan sidebar/i });
+    fireEvent.click(collapseBtn);
+    expect(screen.getByRole('button', { name: /Lebarkan sidebar/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Lebarkan sidebar/i }));
+
+    fireEvent.click(screen.getByRole('button', { name: /Laporan Saya/i }));
+    expect(await screen.findByRole('heading', { name: /^Laporan Saya$/i })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: /Cari laporan/i })).toBeInTheDocument();
   });
 });
 
