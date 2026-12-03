@@ -18,7 +18,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isWorkspaceRoute = ['/warga', '/admin-unit', '/petugas', '/inspektorat', '/super-admin'].some(
     (p) => location.pathname.startsWith(p),
   );
-  const hideFooter = isMapFullscreen || isWorkspaceRoute;
+  const isAuthRoute = ['/masuk', '/login', '/daftar'].some(
+    (p) => location.pathname === p || location.pathname.startsWith(`${p}/`),
+  );
+  const hideHeader = isWorkspaceRoute || isAuthRoute;
+  const hideFooter = isMapFullscreen || isWorkspaceRoute || isAuthRoute;
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -52,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         Lewati ke isi utama
       </a>
 
-      {!isWorkspaceRoute && (
+      {!hideHeader && (
         <header className="sticky top-0 z-30 h-16 border-b border-[#DCE3EC] bg-white">
         <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-6">

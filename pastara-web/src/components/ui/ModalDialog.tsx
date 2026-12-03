@@ -87,26 +87,24 @@ export function ModalDialog({
       className={cn('pastara-dialog', className)}
       {...(closedByProp as Record<string, string>)}
     >
-      <div className="divide-y divide-[#E2E8F0]">
-        <div className="flex items-start justify-between gap-4 px-6 py-4">
+      <div className="p-5 space-y-4">
+        <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 id={titleId} className="m-0 text-[16px] font-bold tracking-tight text-[#112B44] leading-snug">
+            <h1 id={titleId} className="text-[15px] font-bold text-[#112B44] leading-snug">
               {title}
-            </h2>
-            {description && (
-              <p className="mt-1 mb-0 text-[13px] text-[#64748B] leading-relaxed">{description}</p>
-            )}
+            </h1>
+            {description && <p className="mt-1 text-xs text-[#64748B] leading-relaxed">{description}</p>}
           </div>
           <button
             type="button"
             onClick={() => ref.current?.close()}
             aria-label="Tutup dialog"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-transparent text-[#64748B] transition-colors hover:border-[#E2E8F0] hover:bg-[#F8FAFC] hover:text-[#112B44] cursor-pointer"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#112B44] cursor-pointer"
           >
             <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
         </div>
-        <div className="px-6 py-5">{children}</div>
+        <div>{children}</div>
       </div>
     </dialog>
   );

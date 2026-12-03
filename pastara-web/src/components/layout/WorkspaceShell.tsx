@@ -1,22 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import {
-  ArrowLeft,
-  ChevronRight,
-  LogOut,
-  Map,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, LogOut, Map, Menu, ShieldCheck, User as UserIcon, X } from 'lucide-react';
 import { PastaraLogo } from '@/components/brand/PastaraLogo';
 import { NotificationBell } from '@/components/layout/NotificationBell';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/cn';
-
-const SIDEBAR_STORAGE_KEY = 'pastara_sidebar_collapsed';
 
 export interface WorkspaceNavItem<T extends string = string> {
   id: T;
@@ -40,21 +28,6 @@ interface WorkspaceShellProps<T extends string = string> {
   children: ReactNode;
 }
 
-function getInitials(name?: string | null): string {
-  if (!name) return 'PS';
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
-}
-
-function formatRoleLabel(roleBadge: string): string {
-  return roleBadge
-    .toLowerCase()
-    .split(/\s+/)
-    .map((w) => (w ? `${w[0].toUpperCase()}${w.slice(1)}` : ''))
-    .join(' ');
-}
-
 export function WorkspaceShell<T extends string = string>({
   roleBadge,
   unitLabel,
@@ -70,25 +43,6 @@ export function WorkspaceShell<T extends string = string>({
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-
-  const toggleCollapsed = () => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0');
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
-  };
 
   useEffect(() => {
     if (!sheetOpen) return;
@@ -116,56 +70,15 @@ export function WorkspaceShell<T extends string = string>({
     [],
   );
 
-  const activeItem = navItems.find((item) => item.id === activeNav);
-  const roleTitleCase = formatRoleLabel(roleBadge);
-  const userInitials = getInitials(user?.name ?? unitLabel);
-
-  const renderNavList = (isCollapsed: boolean, closeOnSelect = false) => (
-    <nav aria-label="Menu ruang kerja" className={cn(isCollapsed ? 'space-y-3' : 'space-y-5')}>
-      {groupedItems.map(({ group, items }, groupIndex) => (
+  const renderNavList = (closeOnSelect = false) => (
+    <nav aria-label="Menu ruang kerja" className="space-y-4">
+      {groupedItems.map(({ group, items }) => (
         <div key={group} className="space-y-1">
-          {isCollapsed ? (
-            groupIndex > 0 && <div className="mx-2 my-2 border-t border-[#EEF2F6]" aria-hidden="true" />
-          ) : (
-            <div className="px-2.5 pb-1 text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
-              {group}
-            </div>
-          )}
-
+          <div className="px-3 text-[12px] font-bold tracking-wide text-[#5B687A] uppercase">
+            {group}
+          </div>
           {items.map((item) => {
             const selected = item.id === activeNav;
-            const hasAlertCount = Boolean(item.alert && item.count && item.count > 0);
-
-            if (isCollapsed) {
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  title={item.count !== undefined ? `${item.label} (${item.count})` : item.label}
-                  aria-label={item.label}
-                  aria-current={selected ? 'page' : undefined}
-                  onClick={() => {
-                    onSelectNav(item.id);
-                    if (closeOnSelect) setSheetOpen(false);
-                  }}
-                  className={cn(
-                    'relative mx-auto flex h-10 w-10 items-center justify-center rounded-lg border-0 transition-colors',
-                    selected
-                      ? 'bg-[#ECFDF5] text-[#065F46] ring-1 ring-[#077A57]/25'
-                      : 'bg-transparent text-[#425466] hover:bg-[#F4F7FA] hover:text-[#112B44]',
-                  )}
-                >
-                  <span aria-hidden="true">{item.icon}</span>
-                  {hasAlertCount && (
-                    <span
-                      className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#DC2626] ring-2 ring-white"
-                      aria-hidden="true"
-                    />
-                  )}
-                </button>
-              );
-            }
-
             return (
               <button
                 key={item.id}
@@ -176,21 +89,21 @@ export function WorkspaceShell<T extends string = string>({
                 }}
                 aria-current={selected ? 'page' : undefined}
                 className={cn(
-                  'relative flex min-h-[38px] w-full items-center justify-between gap-2 rounded-lg border-0 px-2.5 py-2 text-left text-[13.5px] font-semibold transition-colors',
+                  'relative flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border-0 px-3.5 py-2 text-left text-[15px] font-semibold transition-colors',
                   selected
-                    ? 'bg-[#ECFDF5]/90 text-[#065F46]'
+                    ? 'bg-[#ECFDF5] text-[#065F46] ring-1 ring-[#077A57]/30'
                     : 'bg-transparent text-[#425466] hover:bg-[#F4F7FA] hover:text-[#112B44]',
                 )}
               >
                 {selected && (
                   <span
-                    className="pointer-events-none absolute top-1.5 bottom-1.5 left-0 w-[3px] rounded-r-full bg-[#077A57]"
+                    className="pointer-events-none absolute top-2 bottom-2 left-0 w-[3.5px] rounded-r bg-[#077A57]"
                     aria-hidden="true"
                   />
                 )}
-                <span className="flex min-w-0 items-center gap-2.5 pl-0.5">
+                <span className="flex min-w-0 items-center gap-2.5">
                   <span
-                    className={cn('shrink-0', selected ? 'text-[#077A57]' : 'text-[#64748B]')}
+                    className={cn('shrink-0', selected ? 'text-[#077A57]' : 'text-[#5B687A]')}
                     aria-hidden="true"
                   >
                     {item.icon}
@@ -200,12 +113,12 @@ export function WorkspaceShell<T extends string = string>({
                 {item.count !== undefined && (
                   <span
                     className={cn(
-                      'shrink-0 rounded-full px-2 py-0.5 font-mono text-[11.5px] font-semibold tabular-nums',
-                      hasAlertCount
-                        ? 'bg-[#FEF2F2] text-[#991B1B] ring-1 ring-[#FECACA]'
+                      'shrink-0 rounded px-2 py-0.5 font-mono text-[12px] font-bold tabular-nums',
+                      item.alert && item.count > 0
+                        ? 'bg-[#FEF2F2] text-[#991B1B] ring-1 ring-[#FCA5A5]'
                         : selected
-                          ? 'bg-white text-[#065F46] ring-1 ring-[#A7F3D0]'
-                          : 'bg-[#F1F5F9] text-[#475569]',
+                          ? 'bg-white text-[#065F46]'
+                          : 'bg-[#F4F7FA] text-[#425466]',
                     )}
                   >
                     {item.count}
@@ -220,149 +133,99 @@ export function WorkspaceShell<T extends string = string>({
   );
 
   return (
-    <div className="flex min-h-dvh w-full bg-[#F8FAFC] text-[#112B44]">
-      {/* Collapsible Full-Height Sticky Desktop Sidebar */}
-      <aside
-        aria-label="Navigasi samping"
-        className={cn(
-          'hidden shrink-0 flex-col border-r border-[#E2E8F0] bg-white transition-[width] duration-200 ease-out lg:sticky lg:top-0 lg:flex lg:h-dvh lg:overflow-hidden',
-          collapsed ? 'w-[72px]' : 'w-[256px]',
-        )}
-      >
-        {/* Brand Row matching 56px Topbar */}
-        <div
-          className={cn(
-            'flex h-14 shrink-0 items-center border-b border-[#E2E8F0]',
-            collapsed ? 'justify-center px-2' : 'justify-between px-4',
-          )}
-        >
-          <Link
-            to="/"
-            aria-label="Beranda PASTARA"
-            className="flex items-center gap-2 no-underline"
-          >
-            <PastaraLogo compact iconOnly={collapsed} />
+    <div className="flex min-h-dvh w-full flex-col bg-[#F4F7FA] lg:flex-row">
+      {/* Full-height 100% Sticky Left Sidebar (Desktop) without top public navbar */}
+      <aside className="hidden w-[276px] shrink-0 flex-col border-r border-[#DCE3EC] bg-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:overflow-hidden">
+        <div className="flex shrink-0 items-center justify-between border-b border-[#DCE3EC] px-4 py-4">
+          <Link to="/" className="flex items-center gap-2.5 no-underline">
+            <PastaraLogo compact />
           </Link>
-          {!collapsed && (
-            <span className="rounded-md bg-[#F4F7FA] px-2 py-0.5 text-[11px] font-semibold text-[#64748B]">
-              Cilacap
-            </span>
-          )}
+          <span className="text-[12px] font-semibold text-[#5B687A]">Cilacap</span>
         </div>
 
-        {/* Workspace Identity & Nav */}
-        <div
-          className={cn(
-            'sidebar-scroll min-h-0 flex-1 overflow-y-auto',
-            collapsed ? 'space-y-3 px-2 py-3.5' : 'space-y-5 px-3 py-4',
-          )}
-        >
-          {collapsed ? (
-            <div
-              title={`${roleTitleCase}${unitLabel ? ` · ${unitLabel}` : ''}`}
-              className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] font-mono text-[12px] font-bold text-[#112B44]"
-            >
-              {userInitials}
-            </div>
-          ) : (
-            <div className="flex items-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#112B44] font-mono text-[12px] font-bold text-white">
-                {userInitials}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-mono text-[10.5px] font-bold tracking-wider text-[#077A57] uppercase">
-                  {roleBadge}
-                </div>
-                {unitLabel && (
-                  <div className="truncate text-[13.5px] font-semibold leading-snug text-[#112B44]">
-                    {unitLabel}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {renderNavList(collapsed, false)}
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          {renderNavList(false)}
         </div>
 
-        {/* Calm Sidebar Footer */}
-        <div
-          className={cn(
-            'shrink-0 border-t border-[#E2E8F0] bg-white',
-            collapsed ? 'space-y-2 p-2.5' : 'space-y-2.5 p-3',
-          )}
-        >
-          {!collapsed && escrowNotice && (
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-[12px] leading-relaxed text-[#425466]">
-              <div className="mb-0.5 inline-flex items-center gap-1.5 font-semibold text-[#112B44]">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#077A57]" strokeWidth={1.85} aria-hidden="true" />
-                <span>Konfirmasi Warga</span>
+        <div className="shrink-0 space-y-2.5 border-t border-[#DCE3EC] bg-white p-3.5">
+          {escrowNotice && (
+            <div className="rounded-lg border border-[#077A57]/25 bg-[#ECFDF5] p-2.5 text-[12px] leading-snug text-[#112B44]">
+              <div className="mb-0.5 inline-flex items-center gap-1.5 font-bold text-[#065F46]">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>Aturan Konfirmasi Warga</span>
               </div>
               <p className="m-0">{escrowNotice}</p>
             </div>
           )}
 
-          {collapsed ? (
-            <div className="flex flex-col items-center gap-1">
-              <Link
-                to="/peta"
-                title="Peta Laporan"
-                aria-label="Peta Laporan"
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-[#425466] no-underline transition-colors hover:bg-[#F4F7FA] hover:text-[#112B44]"
-              >
-                <Map className="h-4 w-4 text-[#077A57]" strokeWidth={1.75} aria-hidden="true" />
-              </Link>
-              <Link
-                to="/"
-                title="Kembali ke Beranda"
-                aria-label="Kembali ke Beranda"
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-[#425466] no-underline transition-colors hover:bg-[#F4F7FA] hover:text-[#112B44]"
-              >
-                <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </Link>
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                title="Keluar"
-                aria-label="Keluar"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border-0 bg-transparent text-[#64748B] transition-colors hover:bg-[#FEF2F2] hover:text-[#991B1B]"
-              >
-                <LogOut className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 gap-1.5 text-[12.5px]">
-                <Link
-                  to="/peta"
-                  className="inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2 font-semibold text-[#425466] no-underline transition-colors hover:border-[#CBD5E1] hover:bg-[#F8FAFC] hover:text-[#112B44]"
-                >
-                  <Map className="h-3.5 w-3.5 text-[#077A57]" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Peta</span>
-                </Link>
-                <Link
-                  to="/"
-                  className="inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2 font-semibold text-[#425466] no-underline transition-colors hover:border-[#CBD5E1] hover:bg-[#F8FAFC] hover:text-[#112B44]"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Beranda</span>
-                </Link>
-              </div>
+          <div className="flex items-center gap-2 text-[13px]">
+            <Link
+              to="/peta"
+              className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#F4F7FA] px-2 font-semibold text-[#112B44] no-underline hover:bg-[#E2E8F0]"
+            >
+              <Map className="h-3.5 w-3.5 text-[#077A57]" strokeWidth={1.85} aria-hidden="true" />
+              <span>Peta</span>
+            </Link>
+            <Link
+              to="/"
+              className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#F4F7FA] px-2 font-semibold text-[#112B44] no-underline hover:bg-[#E2E8F0]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
+              <span>Beranda</span>
+            </Link>
+          </div>
 
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 text-[13px] font-semibold text-[#425466] transition-colors hover:border-[#FECACA] hover:bg-[#FEF2F2] hover:text-[#991B1B]"
-              >
-                <LogOut className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
-                <span>Keluar</span>
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            onClick={() => void handleLogout()}
+            className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] px-3.5 text-[14px] font-bold text-[#991B1B] transition-colors hover:bg-[#FEE2E2]"
+          >
+            <LogOut className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            <span>Keluar (Logout)</span>
+          </button>
         </div>
       </aside>
 
-      {/* Mobile & Tablet Navigation Drawer */}
+      {/* Mobile & Tablet Workspace Header Bar */}
+      <div className="sticky top-0 z-30 border-b border-[#DCE3EC] bg-white px-4 py-3 lg:hidden">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link to="/" className="shrink-0 no-underline">
+              <PastaraLogo compact />
+            </Link>
+            <div className="hidden min-w-0 border-l border-[#DCE3EC] pl-3 sm:block">
+              <div className="font-mono text-[11px] font-bold tracking-wider text-[#077A57] uppercase">
+                {roleBadge}
+              </div>
+              {unitLabel && (
+                <div className="truncate text-[14px] font-bold text-[#112B44]">{unitLabel}</div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            {user && <NotificationBell />}
+            <button
+              type="button"
+              onClick={() => setSheetOpen(true)}
+              aria-expanded={sheetOpen}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#7B8FA6] bg-white px-3 text-[14px] font-semibold text-[#112B44]"
+            >
+              <Menu className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              <span>Menu</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="hidden min-h-[44px] items-center gap-1.5 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] px-3 text-[14px] font-bold text-[#991B1B] sm:inline-flex"
+            >
+              <LogOut className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              <span>Keluar</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       {sheetOpen && (
         <div
           className="fixed inset-0 z-50 flex lg:hidden"
@@ -371,49 +234,29 @@ export function WorkspaceShell<T extends string = string>({
           aria-label="Menu navigasi ruang kerja"
         >
           <div
-            className="fixed inset-0 bg-[#112B44]/40 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-[#112B44]/50"
             onClick={() => setSheetOpen(false)}
             aria-hidden="true"
           />
-          <div className="relative z-10 flex h-full w-[280px] max-w-[85vw] flex-col bg-white shadow-2xl">
-            <div className="flex h-14 items-center justify-between border-b border-[#E2E8F0] px-4">
+          <div className="relative z-10 flex h-full w-[290px] max-w-[85vw] flex-col bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-[#DCE3EC] px-4 py-3.5">
               <PastaraLogo compact />
               <button
                 type="button"
                 onClick={() => setSheetOpen(false)}
                 aria-label="Tutup menu ruang kerja"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#425466] hover:bg-[#F8FAFC] hover:text-[#112B44]"
+                className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#DCE3EC] bg-white text-[#112B44]"
               >
-                <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               </button>
             </div>
-
-            <div className="sidebar-scroll min-h-0 flex-1 space-y-4 overflow-y-auto p-3.5">
-              <div className="flex items-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#112B44] font-mono text-[12px] font-bold text-white">
-                  {userInitials}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-mono text-[10.5px] font-bold tracking-wider text-[#077A57] uppercase">
-                    {roleBadge}
-                  </div>
-                  {unitLabel && (
-                    <div className="truncate text-[13.5px] font-semibold text-[#112B44]">
-                      {unitLabel}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {renderNavList(false, true)}
-            </div>
-
-            <div className="space-y-2 border-t border-[#E2E8F0] p-3.5">
-              <div className="grid grid-cols-2 gap-1.5 text-[13px]">
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">{renderNavList(true)}</div>
+            <div className="space-y-2 border-t border-[#DCE3EC] p-4">
+              <div className="flex gap-2 text-[13px]">
                 <Link
                   to="/peta"
                   onClick={() => setSheetOpen(false)}
-                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white font-semibold text-[#425466] no-underline"
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#F4F7FA] font-semibold text-[#112B44] no-underline"
                 >
                   <Map className="h-3.5 w-3.5 text-[#077A57]" aria-hidden="true" />
                   <span>Peta</span>
@@ -421,7 +264,7 @@ export function WorkspaceShell<T extends string = string>({
                 <Link
                   to="/"
                   onClick={() => setSheetOpen(false)}
-                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white font-semibold text-[#425466] no-underline"
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#F4F7FA] font-semibold text-[#112B44] no-underline"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Beranda</span>
@@ -430,118 +273,50 @@ export function WorkspaceShell<T extends string = string>({
               <button
                 type="button"
                 onClick={() => void handleLogout()}
-                className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[13.5px] font-semibold text-[#991B1B]"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] text-[14px] font-bold text-[#991B1B]"
               >
-                <LogOut className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
-                <span>Keluar</span>
+                <LogOut className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                <span>Keluar (Logout)</span>
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Right Column: Sticky SaaS Topbar + Main Content Canvas */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Sticky 56px Topbar */}
-        <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#E2E8F0] bg-white/95 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {/* Mobile Drawer Trigger */}
-            <button
-              type="button"
-              onClick={() => setSheetOpen(true)}
-              aria-expanded={sheetOpen}
-              aria-label="Buka menu navigasi"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-[13px] font-semibold text-[#112B44] shadow-2xs hover:bg-[#F8FAFC] lg:hidden"
-            >
-              <Menu className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
-              <span className="hidden sm:inline">Menu</span>
-            </button>
-
-            {/* Desktop Sidebar Collapse Toggle */}
-            <button
-              type="button"
-              onClick={toggleCollapsed}
-              aria-expanded={!collapsed}
-              aria-label={collapsed ? 'Lebarkan sidebar' : 'Ciutkan sidebar'}
-              title={collapsed ? 'Lebarkan sidebar' : 'Ciutkan sidebar'}
-              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#425466] shadow-2xs transition-colors hover:border-[#CBD5E1] hover:bg-[#F8FAFC] hover:text-[#112B44] lg:inline-flex"
-            >
-              {collapsed ? (
-                <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <PanelLeftClose className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-              )}
-            </button>
-
-            <span className="hidden h-4 w-px bg-[#E2E8F0] sm:inline-block" aria-hidden="true" />
-
-            {/* Breadcrumb Navigation */}
-            <nav aria-label="Breadcrumb" className="min-w-0">
-              <ol className="m-0 flex list-none items-center gap-1.5 p-0 text-[13px]">
-                <li className="hidden shrink-0 font-medium text-[#64748B] sm:inline">
-                  {roleTitleCase}
-                </li>
-                {activeItem?.group && (
-                  <>
-                    <li className="hidden text-[#94A3B8] md:inline" aria-hidden="true">
-                      <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    </li>
-                    <li className="hidden shrink-0 font-medium text-[#64748B] md:inline">
-                      {activeItem.group}
-                    </li>
-                  </>
-                )}
-                <li className="hidden text-[#94A3B8] sm:inline" aria-hidden="true">
-                  <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-                </li>
-                <li
-                  aria-current="page"
-                  className="truncate font-semibold text-[#112B44]"
-                >
-                  {activeItem?.label ?? workspaceTitle}
-                </li>
-              </ol>
-            </nav>
-          </div>
-
-          {/* Right Utilities: Notification + User Profile Pill */}
-          <div className="flex shrink-0 items-center gap-2">
-            {user && <NotificationBell />}
-
-            {user && (
-              <Link
-                to="/profil"
-                className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white pr-3 pl-1.5 text-[13px] font-semibold text-[#112B44] no-underline shadow-2xs transition-colors hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
-              >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EBF1F6] font-mono text-[11px] font-bold text-[#112B44]">
-                  {userInitials}
-                </span>
-                <span className="hidden max-w-[150px] truncate sm:inline">{user.name}</span>
-              </Link>
-            )}
-          </div>
-        </header>
-
-        {/* Page Content Canvas */}
-        <div className="mx-auto w-full max-w-[1360px] flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-          {/* Page Header Band */}
-          <div className="flex flex-col gap-4 border-b border-[#E2E8F0] pb-5 sm:flex-row sm:items-end sm:justify-between">
+      {/* Main Content Area (100% full remaining width) */}
+      <div className="min-w-0 flex-1 bg-[#F4F7FA]">
+        <div className="border-b border-[#DCE3EC] bg-white px-4 py-5 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 space-y-1">
-              <h1 className="m-0 font-display text-[22px] font-extrabold tracking-[-0.025em] text-[#112B44] sm:text-[24px]">
+              <h1 className="fluid-section-title m-0 font-display font-extrabold text-[#112B44]">
                 {workspaceTitle}
               </h1>
               {workspaceSubtitle && (
-                <p className="m-0 max-w-3xl text-[14px] leading-relaxed text-[#64748B]">
+                <p className="m-0 text-[15px] leading-relaxed text-[#425466]">
                   {workspaceSubtitle}
                 </p>
               )}
             </div>
 
-            {headerAction && <div className="flex shrink-0 items-center gap-2">{headerAction}</div>}
+            <div className="flex shrink-0 items-center gap-2.5">
+              {headerAction}
+              {user && (
+                <div className="hidden items-center gap-2 lg:flex">
+                  <NotificationBell />
+                  <Link
+                    to="/profil"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#7B8FA6] bg-white px-3.5 text-[14px] font-semibold text-[#112B44] no-underline transition-colors hover:bg-[#F4F7FA]"
+                  >
+                    <UserIcon className="h-4 w-4 text-[#425466]" strokeWidth={1.85} aria-hidden="true" />
+                    <span className="max-w-[180px] truncate">{user.name}</span>
+                  </Link>
+                </div>
+              )}
+            </div>
           </div>
-
-          {children}
         </div>
+
+        <div className="w-full px-4 py-6 sm:px-6 lg:px-8">{children}</div>
       </div>
     </div>
   );

@@ -19,78 +19,16 @@
   --color-input-border: #7B8FA6;
 }
 
-:root {
-  --in-oklab: ;
-}
-
-@supports (background: linear-gradient(in oklab, white, black)) {
-  :root {
-    --in-oklab: in oklab;
-  }
-}
-
-/* Soft Daylight Layered Elevation — crisp without heavy shadows */
-.daylight-card {
-  background: #FFFFFF;
-  border: 1px solid #DDE5EE;
-  box-shadow:
-    0 1px 2px rgba(17, 43, 68, 0.04),
-    0 12px 28px -12px rgba(17, 43, 68, 0.1);
-}
-
-.daylight-hero-tint {
-  background: linear-gradient(180deg var(--in-oklab), #FFFFFF 0%, #F8FAFC 100%);
-}
-
-@keyframes soft-ping {
-  0% {
-    transform: scale(1);
-    opacity: 0.65;
-  }
-  75%,
-  100% {
-    transform: scale(2.2);
-    opacity: 0;
-  }
-}
-
-.live-pulse-ring {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .live-pulse-ring {
-    animation: soft-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
-  }
-}
-
-.pju-after-photo {
-  filter: brightness(1.65) contrast(1.06) saturate(1.1);
-}
-
-/* SaaS Workspace Card Elevation */
-.admin-card {
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  box-shadow: 0 1px 2px rgba(17, 43, 68, 0.04);
-}
-
-.sidebar-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: #CBD5E1 transparent;
-}
-
 @layer base {
   html {
     font-family: var(--font-sans);
-    font-size: 16px;
-    line-height: 1.5;
+    font-size: 17px;
+    line-height: 1.58;
     color: #112B44;
     background-color: #FFFFFF;
     scrollbar-gutter: stable;
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
   }
 
   body {

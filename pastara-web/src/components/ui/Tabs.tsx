@@ -31,10 +31,7 @@ export function TabsBar<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={cn(
-        'flex items-center gap-1 overflow-x-auto border-b border-[#E2E8F0]',
-        className,
-      )}
+      className={cn('mwg-tablist border-b border-[#DDE5EE]', className)}
     >
       {items.map((item) => {
         const selected = item.id === value;
@@ -51,16 +48,13 @@ export function TabsBar<T extends string>({
                 inline: 'nearest',
               });
             }}
-            className={cn(
-              'relative inline-flex min-h-[42px] shrink-0 items-center gap-1.5 border-0 bg-transparent px-3.5 py-2 text-[13.5px] font-semibold transition-colors cursor-pointer',
-              selected ? 'text-[#112B44]' : 'text-[#64748B] hover:text-[#112B44]',
-            )}
+            className="mwg-tab inline-flex min-h-[44px] items-center gap-1.5 bg-transparent px-3 py-2.5 text-[13px] font-semibold border-0 cursor-pointer"
           >
             <span>{item.label}</span>
             {item.count !== undefined && (
               <span
                 className={cn(
-                  'rounded-md px-1.5 py-0.5 font-mono text-[11.5px] tabular-nums',
+                  'rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums',
                   selected ? 'bg-[#EBF1F6] text-[#112B44]' : 'text-[#64748B]',
                 )}
               >
@@ -71,7 +65,7 @@ export function TabsBar<T extends string>({
               <motion.span
                 layoutId={`tab-indicator-${layoutGroup}`}
                 transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                className="pointer-events-none absolute inset-x-2 bottom-0 h-[2px] rounded-full bg-[#0D986E]"
+                className="pointer-events-none absolute inset-x-2.5 bottom-0 h-0.5 rounded-full bg-[#0D986E]"
                 aria-hidden="true"
               />
             )}

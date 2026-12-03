@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Lock, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -8,10 +8,7 @@ import { PastaraApiError } from '@/types/pastara';
 
 export default function TrackTicketPage() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const [ticketCode, setTicketCode] = useState(
-    () => (searchParams.get('code') ?? '').trim().toUpperCase(),
-  );
+  const [ticketCode, setTicketCode] = useState('');
   const [secretToken, setSecretToken] = useState('');
   const [needsToken, setNeedsToken] = useState(false);
   const [error, setError] = useState<string | null>(null);
