@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 interface PaginationProps {
@@ -33,7 +33,7 @@ export function Pagination({
   pageSize,
   onPageChange,
   onPageSizeChange,
-  pageSizeOptions = [5, 10, 20],
+  pageSizeOptions = [5, 10, 20, 50],
   itemLabel = 'data',
   resetAction,
 }: PaginationProps) {
@@ -58,7 +58,7 @@ export function Pagination({
           <button
             type="button"
             onClick={resetAction.onClick}
-            className="border-0 bg-transparent p-0 font-semibold text-[#077A57] hover:text-[#065F46] hover:underline"
+            className="border-0 bg-transparent p-0 text-[13px] font-semibold text-[#077A57] hover:text-[#065F46] hover:underline"
           >
             {resetAction.label}
           </button>
@@ -66,70 +66,106 @@ export function Pagination({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
-        {onPageSizeChange && totalItems > pageSizeOptions[0] && (
-          <label className="inline-flex items-center gap-2 text-[12.5px] text-[#64748B]">
+        {onPageSizeChange && (
+          <label className="inline-flex items-center gap-2 text-[12.5px] font-medium text-[#64748B]">
             <span>Baris</span>
-            <select
-              value={pageSize}
-              onChange={(e) => onPageSizeChange(Number(e.target.value))}
-              aria-label="Jumlah baris per halaman"
-              className="h-8 rounded-md border border-[#CBD5E1] bg-white px-2 font-mono text-[12.5px] font-semibold text-[#112B44] focus:border-[#112B44] focus:outline-none"
-            >
-              {pageSizeOptions.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
+            <span className="relative inline-flex items-center">
+              <select
+                value={pageSize}
+                onChange={(e) => onPageSizeChange(Number(e.target.value))}
+                aria-label="Jumlah baris per halaman"
+                className="h-8 appearance-none rounded-md border border-[#CBD5E1] bg-white pr-7 pl-2.5 font-mono text-[12.5px] font-semibold text-[#112B44] shadow-2xs focus:border-[#112B44] focus:outline-none"
+              >
+                {pageSizeOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-[#64748B]"
+                strokeWidth={1.85}
+                aria-hidden="true"
+              />
+            </span>
           </label>
         )}
 
-        {totalPages > 1 && (
-          <nav aria-label="Navigasi halaman" className="inline-flex items-center gap-1 tabular-nums">
-            <button
-              type="button"
-              onClick={() => onPageChange(safePage - 1)}
-              disabled={safePage <= 1}
-              aria-label="Halaman sebelumnya"
-              className="inline-flex h-8 min-w-[32px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-2 text-[#112B44] transition-colors hover:bg-[#F1F5F9] disabled:opacity-45"
-            >
-              <ChevronLeft className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
-            </button>
+        <nav
+          aria-label="Navigasi halaman"
+          className="inline-flex items-center gap-1 tabular-nums"
+        >
+          <span className="mr-1.5 hidden font-mono text-[12px] text-[#64748B] xl:inline">
+            Hal. {safePage}/{totalPages}
+          </span>
 
-            {pages.map((p, idx) =>
-              p === 'ellipsis' ? (
-                <span key={`e-${idx}`} className="px-1.5 text-[#64748B]" aria-hidden="true">
-                  …
-                </span>
-              ) : (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => onPageChange(p)}
-                  aria-current={p === safePage ? 'page' : undefined}
-                  className={cn(
-                    'inline-flex h-8 min-w-[32px] items-center justify-center rounded-md border px-2 font-mono text-[12.5px] font-semibold transition-colors',
-                    p === safePage
-                      ? 'border-[#112B44] bg-[#112B44] text-white'
-                      : 'border-[#CBD5E1] bg-white text-[#425466] hover:bg-[#F1F5F9] hover:text-[#112B44]',
-                  )}
-                >
-                  {p}
-                </button>
-              ),
-            )}
+          <button
+            type="button"
+            onClick={() => onPageChange(1)}
+            disabled={safePage <= 1}
+            aria-label="Halaman pertama"
+            title="Halaman pertama"
+            className="hidden h-8 min-w-[32px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-1.5 text-[#112B44] shadow-2xs transition-colors hover:bg-[#F1F5F9] disabled:opacity-40 sm:inline-flex"
+          >
+            <ChevronsLeft className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
+          </button>
 
-            <button
-              type="button"
-              onClick={() => onPageChange(safePage + 1)}
-              disabled={safePage >= totalPages}
-              aria-label="Halaman berikutnya"
-              className="inline-flex h-8 min-w-[32px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-2 text-[#112B44] transition-colors hover:bg-[#F1F5F9] disabled:opacity-45"
-            >
-              <ChevronRight className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
-            </button>
-          </nav>
-        )}
+          <button
+            type="button"
+            onClick={() => onPageChange(safePage - 1)}
+            disabled={safePage <= 1}
+            aria-label="Halaman sebelumnya"
+            title="Halaman sebelumnya"
+            className="inline-flex h-8 min-w-[32px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-1.5 text-[#112B44] shadow-2xs transition-colors hover:bg-[#F1F5F9] disabled:opacity-40"
+          >
+            <ChevronLeft className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+          </button>
+
+          {pages.map((p, idx) =>
+            p === 'ellipsis' ? (
+              <span key={`e-${idx}`} className="px-1.5 text-[#64748B]" aria-hidden="true">
+                …
+              </span>
+            ) : (
+              <button
+                key={p}
+                type="button"
+                onClick={() => onPageChange(p)}
+                aria-current={p === safePage ? 'page' : undefined}
+                className={cn(
+                  'inline-flex h-8 min-w-[32px] items-center justify-center rounded-md border px-2 font-mono text-[12.5px] font-semibold transition-colors',
+                  p === safePage
+                    ? 'border-[#112B44] bg-[#112B44] text-white shadow-2xs'
+                    : 'border-[#CBD5E1] bg-white text-[#425466] shadow-2xs hover:bg-[#F1F5F9] hover:text-[#112B44]',
+                )}
+              >
+                {p}
+              </button>
+            ),
+          )}
+
+          <button
+            type="button"
+            onClick={() => onPageChange(safePage + 1)}
+            disabled={safePage >= totalPages}
+            aria-label="Halaman berikutnya"
+            title="Halaman berikutnya"
+            className="inline-flex h-8 min-w-[32px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-1.5 text-[#112B44] shadow-2xs transition-colors hover:bg-[#F1F5F9] disabled:opacity-40"
+          >
+            <ChevronRight className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onPageChange(totalPages)}
+            disabled={safePage >= totalPages}
+            aria-label="Halaman terakhir"
+            title="Halaman terakhir"
+            className="hidden h-8 min-w-[32px] items-center justify-center rounded-md border border-[#CBD5E1] bg-white px-1.5 text-[#112B44] shadow-2xs transition-colors hover:bg-[#F1F5F9] disabled:opacity-40 sm:inline-flex"
+          >
+            <ChevronsRight className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
+          </button>
+        </nav>
       </div>
     </div>
   );

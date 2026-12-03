@@ -1,9 +1,9 @@
 import { useMemo, type ReactNode } from 'react';
-import { CheckCircle2, Clock, Inbox, Wrench } from 'lucide-react';
+import { ArrowUpRight, CheckCircle2, Clock, Inbox, Wrench } from 'lucide-react';
 import { CategoryReportChart } from '@/components/charts/CategoryReportChart';
 import { ReportDailyTrendChart, ReportStatusDonutChart } from '@/components/charts/StatusTrendCharts';
 import { MiniStatusMap } from '@/components/map/MiniStatusMap';
-import { matchesStatusGroup } from '@/config/statuses';
+import { matchesStatusGroup, type StatusGroupKey } from '@/config/statuses';
 import type { Category, Report } from '@/types/pastara';
 
 interface RoleDashboardOverviewProps {
@@ -13,6 +13,7 @@ interface RoleDashboardOverviewProps {
   subheading: string;
   actionSlot?: ReactNode;
   onSelectMapReport?: (report: Report) => void;
+  onSelectStatusGroup?: (group: StatusGroupKey) => void;
 }
 
 export function RoleDashboardOverview({
@@ -22,6 +23,7 @@ export function RoleDashboardOverview({
   subheading,
   actionSlot,
   onSelectMapReport,
+  onSelectStatusGroup,
 }: RoleDashboardOverviewProps) {
   const counts = useMemo(() => {
     let notStarted = 0;
@@ -49,6 +51,7 @@ export function RoleDashboardOverview({
   const kpiCards = [
     {
       label: 'Belum Dikerjakan',
+      group: 'NOT_STARTED' as StatusGroupKey,
       value: counts.notStarted,
       share: pct(counts.notStarted),
       icon: Inbox,
@@ -58,6 +61,7 @@ export function RoleDashboardOverview({
     },
     {
       label: 'Sedang Dikerjakan',
+      group: 'IN_PROGRESS' as StatusGroupKey,
       value: counts.inProgress,
       share: pct(counts.inProgress),
       icon: Wrench,
@@ -67,6 +71,7 @@ export function RoleDashboardOverview({
     },
     {
       label: 'Konfirmasi & Diperiksa',
+      group: 'WAITING_CONFIRM' as StatusGroupKey,
       value: counts.waitingOrDisputed,
       share: pct(counts.waitingOrDisputed),
       icon: Clock,
@@ -76,6 +81,7 @@ export function RoleDashboardOverview({
     },
     {
       label: 'Sudah Selesai',
+      group: 'DONE' as StatusGroupKey,
       value: counts.done,
       share: pct(counts.done),
       icon: CheckCircle2,
@@ -98,17 +104,23 @@ export function RoleDashboardOverview({
         {actionSlot && <div className="shrink-0">{actionSlot}</div>}
       </div>
 
-      {/* 4 Minimalist SaaS KPI Cards */}
+      {/* 4 Minimalist SaaS KPI Cards (interactive drill-down when onSelectStatusGroup is provided) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpiCards.map((card) => {
           const Icon = card.icon;
-          return (
-            <div
-              key={card.label}
-              className="admin-card flex flex-col justify-between gap-4 rounded-xl p-5 transition-colors hover:border-[#CBD5E1]"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <span className="text-[13px] font-semibold text-[#425466]">{card.label}</span>
+          const cardContent = (
+            <>
+              <div className="flex w-full items-start justify-between gap-3">
+                <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#425466]">
+                  <span>{card.label}</span>
+                  {onSelectStatusGroup && (
+                    <ArrowUpRight
+                      className="h-3.5 w-3.5 text-[#94A3B8] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#112B44]"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  )}
+                </span>
                 <span
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${card.iconWrap}`}
                   aria-hidden="true"
@@ -117,7 +129,7 @@ export function RoleDashboardOverview({
                 </span>
               </div>
 
-              <div className="space-y-2.5">
+              <div className="w-full space-y-2.5">
                 <div className="flex items-baseline justify-between gap-2 tabular-nums">
                   <p className={`m-0 font-mono text-[28px] font-extrabold leading-none tracking-tight ${card.valueColor}`}>
                     {card.value}
@@ -134,6 +146,29 @@ export function RoleDashboardOverview({
                   />
                 </div>
               </div>
+            </>
+          );
+
+          if (onSelectStatusGroup) {
+            return (
+              <button
+                key={card.label}
+                type="button"
+                onClick={() => onSelectStatusGroup(card.group)}
+                aria-label={`Lihat daftar laporan: ${card.label} (${card.value})`}
+                className="group admin-card flex flex-col justify-between gap-4 rounded-xl p-5 text-left transition-all hover:border-[#94A3B8] hover:shadow-[0_4px_14px_-6px_rgba(17,43,68,0.12)]"
+              >
+                {cardContent}
+              </button>
+            );
+          }
+
+          return (
+            <div
+              key={card.label}
+              className="admin-card flex flex-col justify-between gap-4 rounded-xl p-5 transition-colors hover:border-[#CBD5E1]"
+            >
+              {cardContent}
             </div>
           );
         })}
