@@ -113,7 +113,7 @@ export function ReportsTable({
         </div>
       )}
 
-      <div className="civic-table-wrap overflow-x-auto rounded-xl border border-[#DCE3EC] bg-white">
+      <div className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-white">
         {filtered.length === 0 ? (
           <div className="space-y-3 p-10 text-center text-[15px] text-[#425466]">
             <p className="m-0">{emptyMessage}</p>
@@ -131,109 +131,156 @@ export function ReportsTable({
             )}
           </div>
         ) : (
-          <table className="civic-table min-w-[740px] text-left">
-            <thead>
-              <tr className="border-b border-[#DCE3EC] bg-[#F4F7FA] text-[13px] font-bold tracking-wide text-[#425466] uppercase">
-                <th scope="col" className="px-4 py-3.5">
-                  Kode Tiket
-                </th>
-                <th scope="col" className="px-4 py-3.5">
-                  Laporan &amp; Lokasi
-                </th>
-                <th scope="col" className="px-4 py-3.5">
-                  Kategori
-                </th>
-                {showUnitColumn && (
-                  <th scope="col" className="px-4 py-3.5">
-                    Dinas / Unit
+          <>
+            {/* Fixed-fit desktop table: zero horizontal scrollbar */}
+            <table className="hidden w-full table-fixed border-collapse text-left md:table">
+              <thead>
+                <tr className="border-b border-[#DCE3EC] bg-[#F4F7FA] text-[12px] font-bold tracking-wide text-[#425466] uppercase">
+                  <th scope="col" className="w-[16%] px-3.5 py-3.5">
+                    Kode &amp; Tanggal
                   </th>
-                )}
-                <th scope="col" className="px-4 py-3.5">
-                  Status
-                </th>
-                <th scope="col" className="px-4 py-3.5">
-                  Tanggal
-                </th>
-                <th scope="col" className="px-4 py-3.5 text-right">
-                  Aksi
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#DCE3EC] text-[15px] text-[#112B44]">
+                  <th scope="col" className="w-[33%] px-3.5 py-3.5">
+                    Laporan &amp; Lokasi
+                  </th>
+                  <th scope="col" className="w-[18%] px-3.5 py-3.5">
+                    {showUnitColumn ? 'Kategori & Dinas' : 'Kategori'}
+                  </th>
+                  <th scope="col" className="w-[15%] px-3.5 py-3.5">
+                    Status
+                  </th>
+                  <th scope="col" className="w-[18%] px-3.5 py-3.5 text-right">
+                    Aksi
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DCE3EC] text-[14px] text-[#112B44]">
+                {filtered.map((report) => {
+                  const cat = catMap.get(report.categoryId);
+                  const dist = distMap.get(report.districtId);
+                  const vil = vilMap.get(report.villageId);
+                  const unit = unitMap.get(report.opdUnitId);
+                  const isSelected = selectedReportId === report.id;
+                  const shortDate = formatWib(report.createdAt).split(',')[0];
+
+                  return (
+                    <tr
+                      key={report.id}
+                      className={isSelected ? 'bg-[#ECFDF5]' : 'hover:bg-[#F8FAFC]'}
+                    >
+                      <th
+                        scope="row"
+                        className="px-3.5 py-3.5 align-top font-mono text-[13px] font-bold text-[#112B44] tabular-nums"
+                      >
+                        <div className="break-all">{report.ticketCode}</div>
+                        <div className="mt-1 font-sans text-[12px] font-normal text-[#5B687A]">
+                          {shortDate}
+                        </div>
+                        {report.isSecret && (
+                          <span className="mt-1 block font-sans text-[11px] font-semibold text-[#425466]">
+                            Rahasia
+                          </span>
+                        )}
+                      </th>
+
+                      <td className="px-3.5 py-3.5 align-top">
+                        <p className="m-0 line-clamp-2 break-words font-semibold leading-snug text-[#112B44]">
+                          {report.title}
+                        </p>
+                        <p className="mt-1 mb-0 flex items-center gap-1 text-[12px] text-[#425466]">
+                          <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
+                          <span className="truncate">
+                            {vil ? `${vil}${dist ? `, Kec. ${dist}` : ''}` : report.addressHint}
+                          </span>
+                        </p>
+                        {(report.isSlaOverdue || report.isMilestoneOverdue) && (
+                          <span className="mt-1.5 inline-block rounded bg-[#FEF2F2] px-2 py-0.5 text-[11px] font-semibold text-[#991B1B]">
+                            Melewati batas waktu
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="px-3.5 py-3.5 align-top">
+                        <div className="text-[13px] font-semibold leading-snug text-[#112B44]">
+                          {cat?.shortName ?? 'Umum'}
+                        </div>
+                        {showUnitColumn && (
+                          <div className="mt-0.5 truncate text-[12px] text-[#5B687A]">
+                            {unit ?? 'Unit Pemerintah'}
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="px-3.5 py-3.5 align-top">
+                        <StatusIndicator status={report.status} compact className="text-[13px]" />
+                      </td>
+
+                      <td className="px-3.5 py-3.5 align-top text-right">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {renderRowAction?.(report)}
+                          <Link
+                            to={`/tiket/${report.ticketCode}`}
+                            className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#7B8FA6] bg-white px-3 text-[13px] font-semibold text-[#112B44] no-underline transition-colors hover:border-[#112B44] hover:bg-[#F4F7FA]"
+                          >
+                            <span>Detail</span>
+                            <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+
+            {/* Stacked zero-scroll mobile view */}
+            <div className="divide-y divide-[#DCE3EC] md:hidden">
               {filtered.map((report) => {
                 const cat = catMap.get(report.categoryId);
                 const dist = distMap.get(report.districtId);
                 const vil = vilMap.get(report.villageId);
                 const unit = unitMap.get(report.opdUnitId);
-                const isSelected = selectedReportId === report.id;
+                const shortDate = formatWib(report.createdAt).split(',')[0];
 
                 return (
-                  <tr
-                    key={report.id}
-                    className={isSelected ? 'bg-[#ECFDF5]' : 'hover:bg-[#F8FAFC]'}
-                  >
-                    <th
-                      scope="row"
-                      className="px-4 py-4 align-top font-mono text-[14px] font-semibold whitespace-nowrap text-[#112B44] tabular-nums"
-                    >
-                      {report.ticketCode}
-                      {report.isSecret && (
-                        <span className="mt-1 block font-sans text-[12px] font-medium text-[#5B687A]">
-                          Laporan Rahasia
-                        </span>
-                      )}
-                    </th>
+                  <article key={report.id} className="space-y-3 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-[13px] font-bold text-[#112B44] tabular-nums">
+                        {report.ticketCode}
+                      </span>
+                      <StatusIndicator status={report.status} compact />
+                    </div>
 
-                    <td className="max-w-[300px] px-4 py-4 align-top">
-                      <p className="m-0 line-clamp-2 font-semibold text-[#112B44]">{report.title}</p>
-                      <p className="mt-1 mb-0 flex items-center gap-1.5 text-[13px] text-[#425466]">
+                    <div className="space-y-1">
+                      <h3 className="m-0 text-[15px] font-bold leading-snug text-[#112B44]">
+                        {report.title}
+                      </h3>
+                      <p className="m-0 flex items-center gap-1.5 text-[13px] text-[#425466]">
                         <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
-                        <span className="truncate">
+                        <span>
                           {vil ? `${vil}${dist ? `, Kec. ${dist}` : ''}` : report.addressHint}
                         </span>
                       </p>
-                      {(report.isSlaOverdue || report.isMilestoneOverdue) && (
-                        <span className="mt-1.5 inline-block rounded bg-[#FEF2F2] px-2 py-0.5 text-[12px] font-semibold text-[#991B1B]">
-                          Melewati batas waktu
-                        </span>
-                      )}
-                    </td>
+                      <p className="m-0 text-[13px] text-[#5B687A]">
+                        {cat?.shortName ?? 'Umum'}
+                        {showUnitColumn && unit ? ` · ${unit}` : ''} · {shortDate}
+                      </p>
+                    </div>
 
-                    <td className="px-4 py-4 align-top text-[14px] text-[#425466]">
-                      {cat?.shortName ?? 'Umum'}
-                    </td>
-
-                    {showUnitColumn && (
-                      <td className="px-4 py-4 align-top text-[14px] text-[#425466]">
-                        {unit ?? 'Unit Pemerintah'}
-                      </td>
-                    )}
-
-                    <td className="px-4 py-4 align-top whitespace-nowrap">
-                      <StatusIndicator status={report.status} compact />
-                    </td>
-
-                    <td className="px-4 py-4 align-top text-[14px] whitespace-nowrap text-[#425466] tabular-nums">
-                      {formatWib(report.createdAt).split(',')[0]}
-                    </td>
-
-                    <td className="px-4 py-4 align-top text-right whitespace-nowrap">
-                      <div className="inline-flex items-center justify-end gap-2">
-                        {renderRowAction?.(report)}
-                        <Link
-                          to={`/tiket/${report.ticketCode}`}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#7B8FA6] bg-white px-3.5 text-[14px] font-semibold text-[#112B44] no-underline transition-colors hover:border-[#112B44] hover:bg-[#F4F7FA]"
-                        >
-                          <span>Detail</span>
-                          <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
-                        </Link>
-                      </div>
-                    </td>
-                  </tr>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {renderRowAction?.(report)}
+                      <Link
+                        to={`/tiket/${report.ticketCode}`}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#7B8FA6] bg-white px-4 text-[14px] font-semibold text-[#112B44] no-underline"
+                      >
+                        <span>Detail</span>
+                        <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  </article>
                 );
               })}
-            </tbody>
-          </table>
+            </div>
+          </>
         )}
 
         <div className="flex items-center justify-between border-t border-[#DCE3EC] bg-[#F4F7FA] px-4 py-3 text-[13px] text-[#425466]">

@@ -81,7 +81,7 @@ describe('ComplianceGauge & TicketLifecycleBar', () => {
 });
 
 describe('HomePage Antislop Editorial Layout', () => {
-  it('renders focused hero, single Buat Laporan CTA, tracking form, 3-step ledger, and dark accountability band', async () => {
+  it('renders focused hero, case switcher, tracking form, 3-step ledger, field proof, and dark accountability band', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     render(
@@ -96,18 +96,24 @@ describe('HomePage Antislop Editorial Layout', () => {
 
     expect(
       await screen.findByRole('heading', {
-        name: /Laporkan masalah di sekitar Anda, pastikan benar-benar selesai/i,
+        name: /Laporkan masalah di sekitar Anda, pantau sampai tuntas/i,
       }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Buat Laporan$/i })).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: /^Buat Laporan$/i }).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByLabelText(/Sudah melapor/i)).toBeInTheDocument();
     expect(
       await screen.findByRole('slider', { name: /membandingkan foto sebelum dan sesudah/i }),
     ).toBeInTheDocument();
 
+    const drainBtn = screen.getByRole('button', { name: /^Drainase$/i });
+    fireEvent.click(drainBtn);
+    expect(drainBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/Drainase Pasar Sidareja/i)).toBeInTheDocument();
+
     expect(screen.getByRole('heading', { name: 'Laporkan' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ditangani' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Konfirmasi Warga' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Bukti Penanganan Nyata di Cilacap/i })).toBeInTheDocument();
     expect(await screen.findByText(/Rata-Rata Skor Layanan/i)).toBeInTheDocument();
   });
 });

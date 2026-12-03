@@ -221,65 +221,64 @@ export default function ScorecardPage() {
               </div>
 
               <div
-                tabIndex={0}
                 role="region"
                 aria-labelledby="rapor-table-caption"
-                className="civic-table-wrap overflow-x-auto rounded-xl border border-[#DCE3EC] bg-white"
+                className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-white"
               >
-                <table className="civic-table min-w-[740px] text-[15px] tabular-nums">
+                <table className="hidden w-full table-fixed border-collapse text-[14px] tabular-nums md:table">
                   <caption id="rapor-table-caption" className="visually-hidden">
                     Tabel Rapor Kinerja Dinas Kabupaten Cilacap
                   </caption>
                   <thead>
-                    <tr className="bg-[#F4F7FA] text-[14px] text-[#425466]">
-                      <th scope="col" className="border-b border-[#DCE3EC] px-5 py-4 text-left font-bold">
+                    <tr className="bg-[#F4F7FA] text-[13px] text-[#425466]">
+                      <th scope="col" className="w-[26%] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
                         Dinas / Unit Kerja
                       </th>
-                      <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-right font-bold">
+                      <th scope="col" className="w-[12%] border-b border-[#DCE3EC] px-3 py-3.5 text-right font-bold">
                         Tepat Waktu
                       </th>
-                      <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-right font-bold">
-                        Sudah Selesai
+                      <th scope="col" className="w-[12%] border-b border-[#DCE3EC] px-3 py-3.5 text-right font-bold">
+                        Selesai
                       </th>
-                      <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-right font-bold">
-                        Ditolak Warga
+                      <th scope="col" className="w-[12%] border-b border-[#DCE3EC] px-3 py-3.5 text-right font-bold">
+                        Ditolak
                       </th>
-                      <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-right font-bold">
-                        Masuk Anggaran
+                      <th scope="col" className="w-[14%] border-b border-[#DCE3EC] px-3 py-3.5 text-right font-bold">
+                        Anggaran
                       </th>
-                      <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-right font-bold">
+                      <th scope="col" className="w-[12%] border-b border-[#DCE3EC] px-3 py-3.5 text-right font-bold">
                         Nilai Warga
                       </th>
-                      <th scope="col" className="border-b border-[#DCE3EC] px-5 py-4 text-right font-bold">
-                        Skor (0-100)
+                      <th scope="col" className="w-[12%] border-b border-[#DCE3EC] px-4 py-3.5 text-right font-bold">
+                        Skor
                       </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#DCE3EC]">
                     {rows.map((row) => (
                       <tr key={row.unitId} className="hover:bg-[#F8FAFC]">
-                        <th scope="row" className="px-5 py-4 text-left font-semibold text-[#112B44]">
-                          <div>{row.unitName}</div>
-                          <div className="text-[13px] font-normal text-[#5B687A]">
+                        <th scope="row" className="px-4 py-3.5 text-left font-semibold text-[#112B44]">
+                          <div className="break-words">{row.unitName}</div>
+                          <div className="text-[12px] font-normal text-[#5B687A]">
                             {row.validTickets > 0 ? `${row.validTickets} laporan` : 'Belum ada data'}
                           </div>
                         </th>
-                        <td className="px-4 py-4 text-right font-mono font-semibold text-[#112B44]">
+                        <td className="px-3 py-3.5 text-right font-mono font-semibold text-[#112B44]">
                           {row.slaComplianceRate !== null ? `${row.slaComplianceRate}%` : 'Belum ada'}
                         </td>
-                        <td className="px-4 py-4 text-right font-mono text-[#425466]">
+                        <td className="px-3 py-3.5 text-right font-mono text-[#425466]">
                           {row.physicalResolutionRate !== null ? `${row.physicalResolutionRate}%` : 'Belum ada'}
                         </td>
-                        <td className="px-4 py-4 text-right font-mono text-[#425466]">
+                        <td className="px-3 py-3.5 text-right font-mono text-[#425466]">
                           {row.disputeRate !== null ? `${row.disputeRate}%` : 'Belum ada'}
                         </td>
-                        <td className="px-4 py-4 text-right font-mono font-semibold text-[#1E40AF]">
+                        <td className="px-3 py-3.5 text-right font-mono font-semibold text-[#1E40AF]">
                           {row.budgetScheduledCount} laporan
                         </td>
-                        <td className="px-4 py-4 text-right font-mono text-[#425466]">
-                          {row.physicalQualityIndex !== null ? `${row.physicalQualityIndex} / 5` : 'Belum ada'}
+                        <td className="px-3 py-3.5 text-right font-mono text-[#425466]">
+                          {row.physicalQualityIndex !== null ? `${row.physicalQualityIndex}/5` : 'Belum ada'}
                         </td>
-                        <td className="px-5 py-4 text-right font-mono text-[17px] font-extrabold">
+                        <td className="px-4 py-3.5 text-right font-mono text-[16px] font-extrabold">
                           {row.complianceScore !== null ? (
                             <span
                               className={
@@ -293,8 +292,8 @@ export default function ScorecardPage() {
                               {row.complianceScore}
                             </span>
                           ) : (
-                            <span className="font-sans text-[13px] font-normal text-[#5B687A]">
-                              Belum ada data
+                            <span className="font-sans text-[12px] font-normal text-[#5B687A]">
+                              Belum ada
                             </span>
                           )}
                         </td>
@@ -302,6 +301,25 @@ export default function ScorecardPage() {
                     ))}
                   </tbody>
                 </table>
+
+                <div className="divide-y divide-[#DCE3EC] md:hidden">
+                  {rows.map((row) => (
+                    <div key={row.unitId} className="space-y-2 p-4 tabular-nums">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div className="font-bold text-[#112B44]">{row.unitName}</div>
+                        <span className="font-mono text-[18px] font-extrabold text-[#077A57]">
+                          {row.complianceScore ?? 'Belum ada'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-[13px] text-[#425466]">
+                        <span>Tepat Waktu: {row.slaComplianceRate !== null ? `${row.slaComplianceRate}%` : 'Belum ada'}</span>
+                        <span>Selesai: {row.physicalResolutionRate !== null ? `${row.physicalResolutionRate}%` : 'Belum ada'}</span>
+                        <span>Masuk Anggaran: {row.budgetScheduledCount}</span>
+                        <span>Nilai Warga: {row.physicalQualityIndex !== null ? `${row.physicalQualityIndex}/5` : 'Belum ada'}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </section>
           </>

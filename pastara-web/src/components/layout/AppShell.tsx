@@ -52,7 +52,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         Lewati ke isi utama
       </a>
 
-      <header className="sticky top-0 z-30 h-16 border-b border-[#DCE3EC] bg-white">
+      {!isWorkspaceRoute && (
+        <header className="sticky top-0 z-30 h-16 border-b border-[#DCE3EC] bg-white">
         <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-6">
             <Link to="/" className="flex shrink-0 items-center gap-3 no-underline">
@@ -216,6 +217,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
       </header>
+      )}
 
       <main id="main-content" className="flex-1">
         {children}

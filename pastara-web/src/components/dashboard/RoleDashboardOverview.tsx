@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react';
 import { CategoryReportChart } from '@/components/charts/CategoryReportChart';
+import { ReportDailyTrendChart, ReportStatusDonutChart } from '@/components/charts/StatusTrendCharts';
 import { MiniStatusMap } from '@/components/map/MiniStatusMap';
 import { matchesStatusGroup } from '@/config/statuses';
 import type { Category, Report } from '@/types/pastara';
@@ -51,7 +52,7 @@ export function RoleDashboardOverview({
         {actionSlot && <div className="shrink-0">{actionSlot}</div>}
       </div>
 
-      {/* Single hairline ledger strip instead of 4 generic floating stat cards */}
+      {/* Single hairline ledger strip */}
       <div className="grid grid-cols-2 divide-y divide-[#DCE3EC] overflow-hidden rounded-xl border border-[#DCE3EC] bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
         <div className="p-5">
           <div className="flex items-center gap-2 text-[14px] font-semibold text-[#425466]">
@@ -94,6 +95,17 @@ export function RoleDashboardOverview({
         </div>
       </div>
 
+      {/* Row 1: Daily Trend Area Chart + Status Composition Donut Chart */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <div className="xl:col-span-7">
+          <ReportDailyTrendChart reports={reports} />
+        </div>
+        <div className="xl:col-span-5">
+          <ReportStatusDonutChart reports={reports} />
+        </div>
+      </div>
+
+      {/* Row 2: Category Bar Chart + Colored Mini Status Map */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <CategoryReportChart reports={reports} categories={categories} />
         <MiniStatusMap reports={reports} onSelectReport={onSelectMapReport} />

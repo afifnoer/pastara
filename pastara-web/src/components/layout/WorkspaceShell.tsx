@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, LogOut, Map, Menu, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, LogOut, Map, Menu, ShieldCheck, User as UserIcon, X } from 'lucide-react';
+import { PastaraLogo } from '@/components/brand/PastaraLogo';
+import { NotificationBell } from '@/components/layout/NotificationBell';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/cn';
 
@@ -38,7 +40,7 @@ export function WorkspaceShell<T extends string = string>({
   headerAction,
   children,
 }: WorkspaceShellProps<T>) {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
 
@@ -57,7 +59,6 @@ export function WorkspaceShell<T extends string = string>({
     navigate('/');
   };
 
-  // Group nav items with quiet headings so long sidebars read cleanly
   const groupedItems = navItems.reduce<{ group: string; items: WorkspaceNavItem<T>[] }[]>(
     (acc, item) => {
       const g = item.group ?? 'Menu Utama';
@@ -132,9 +133,16 @@ export function WorkspaceShell<T extends string = string>({
   );
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-64px)] max-w-[1440px] flex-col lg:flex-row">
-      {/* Sticky Desktop Sidebar with bottom-left pinned Logout always above fold */}
-      <aside className="hidden w-[276px] shrink-0 flex-col border-r border-[#DCE3EC] bg-white lg:sticky lg:top-16 lg:flex lg:h-[calc(100dvh-64px)] lg:overflow-hidden">
+    <div className="flex min-h-dvh w-full flex-col bg-[#F4F7FA] lg:flex-row">
+      {/* Full-height 100% Sticky Left Sidebar (Desktop) without top public navbar */}
+      <aside className="hidden w-[276px] shrink-0 flex-col border-r border-[#DCE3EC] bg-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:overflow-hidden">
+        <div className="flex shrink-0 items-center justify-between border-b border-[#DCE3EC] px-4 py-4">
+          <Link to="/" className="flex items-center gap-2.5 no-underline">
+            <PastaraLogo compact />
+          </Link>
+          <span className="text-[12px] font-semibold text-[#5B687A]">Cilacap</span>
+        </div>
+
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
           <div className="rounded-xl bg-[#112B44] p-4 text-white">
             <div className="font-mono text-[12px] font-bold tracking-wider text-[#34D399] uppercase">
@@ -187,16 +195,25 @@ export function WorkspaceShell<T extends string = string>({
         </div>
       </aside>
 
-      {/* Mobile & Tablet Workspace Bar + Accessible Slide-Over Drawer */}
-      <div className="border-b border-[#DCE3EC] bg-white px-4 py-3 lg:hidden">
+      {/* Mobile & Tablet Workspace Header Bar */}
+      <div className="sticky top-0 z-30 border-b border-[#DCE3EC] bg-white px-4 py-3 lg:hidden">
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="font-mono text-[11px] font-bold tracking-wider text-[#077A57] uppercase">
-              {roleBadge}
+          <div className="flex min-w-0 items-center gap-3">
+            <Link to="/" className="shrink-0 no-underline">
+              <PastaraLogo compact />
+            </Link>
+            <div className="hidden min-w-0 border-l border-[#DCE3EC] pl-3 sm:block">
+              <div className="font-mono text-[11px] font-bold tracking-wider text-[#077A57] uppercase">
+                {roleBadge}
+              </div>
+              {unitLabel && (
+                <div className="truncate text-[14px] font-bold text-[#112B44]">{unitLabel}</div>
+              )}
             </div>
-            {unitLabel && <div className="truncate text-[15px] font-bold text-[#112B44]">{unitLabel}</div>}
           </div>
+
           <div className="flex shrink-0 items-center gap-2">
+            {user && <NotificationBell />}
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
@@ -209,7 +226,7 @@ export function WorkspaceShell<T extends string = string>({
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] px-3 text-[14px] font-bold text-[#991B1B]"
+              className="hidden min-h-[44px] items-center gap-1.5 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] px-3 text-[14px] font-bold text-[#991B1B] sm:inline-flex"
             >
               <LogOut className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               <span>Keluar</span>
@@ -232,7 +249,7 @@ export function WorkspaceShell<T extends string = string>({
           />
           <div className="relative z-10 flex h-full w-[290px] max-w-[85vw] flex-col bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-[#DCE3EC] px-4 py-3.5">
-              <span className="text-[15px] font-bold text-[#112B44]">Menu Ruang Kerja</span>
+              <PastaraLogo compact />
               <button
                 type="button"
                 onClick={() => setSheetOpen(false)}
@@ -243,7 +260,25 @@ export function WorkspaceShell<T extends string = string>({
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-4">{renderNavList(true)}</div>
-            <div className="border-t border-[#DCE3EC] p-4">
+            <div className="space-y-2 border-t border-[#DCE3EC] p-4">
+              <div className="flex gap-2 text-[13px]">
+                <Link
+                  to="/peta"
+                  onClick={() => setSheetOpen(false)}
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#F4F7FA] font-semibold text-[#112B44] no-underline"
+                >
+                  <Map className="h-3.5 w-3.5 text-[#077A57]" aria-hidden="true" />
+                  <span>Peta</span>
+                </Link>
+                <Link
+                  to="/"
+                  onClick={() => setSheetOpen(false)}
+                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#F4F7FA] font-semibold text-[#112B44] no-underline"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Beranda</span>
+                </Link>
+              </div>
               <button
                 type="button"
                 onClick={() => void handleLogout()}
@@ -257,12 +292,12 @@ export function WorkspaceShell<T extends string = string>({
         </div>
       )}
 
-      {/* Main Content Area */}
+      {/* Main Content Area (100% full remaining width) */}
       <div className="min-w-0 flex-1 bg-[#F4F7FA]">
-        <div className="border-b border-[#DCE3EC] bg-white px-4 py-6 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="max-w-3xl space-y-1">
-              <h1 className="fluid-section-title font-display font-extrabold text-[#112B44]">
+        <div className="border-b border-[#DCE3EC] bg-white px-4 py-5 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0 space-y-1">
+              <h1 className="fluid-section-title m-0 font-display font-extrabold text-[#112B44]">
                 {workspaceTitle}
               </h1>
               {workspaceSubtitle && (
@@ -271,11 +306,26 @@ export function WorkspaceShell<T extends string = string>({
                 </p>
               )}
             </div>
-            {headerAction && <div className="shrink-0">{headerAction}</div>}
+
+            <div className="flex shrink-0 items-center gap-2.5">
+              {headerAction}
+              {user && (
+                <div className="hidden items-center gap-2 lg:flex">
+                  <NotificationBell />
+                  <Link
+                    to="/profil"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#7B8FA6] bg-white px-3.5 text-[14px] font-semibold text-[#112B44] no-underline transition-colors hover:bg-[#F4F7FA]"
+                  >
+                    <UserIcon className="h-4 w-4 text-[#425466]" strokeWidth={1.85} aria-hidden="true" />
+                    <span className="max-w-[180px] truncate">{user.name}</span>
+                  </Link>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="px-4 py-6 sm:px-6 lg:px-8">{children}</div>
+        <div className="w-full px-4 py-6 sm:px-6 lg:px-8">{children}</div>
       </div>
     </div>
   );

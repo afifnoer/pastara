@@ -35,6 +35,7 @@ export function CilacapMap({
   const mapRef = useRef<L.Map | null>(null);
   const clusterRef = useRef<L.MarkerClusterGroup | null>(null);
   const pickMarkerRef = useRef<L.Marker | null>(null);
+  const selectedCoordsRef = useRef<[number, number] | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -74,7 +75,28 @@ export function CilacapMap({
     mapRef.current = map;
     clusterRef.current = cluster;
 
+    let hadZeroSize = el.clientWidth === 0 || el.clientHeight === 0;
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => {
+        if (!mapRef.current) return;
+        const w = el.clientWidth;
+        const h = el.clientHeight;
+        if (w > 0 && h > 0) {
+          mapRef.current.invalidateSize({ animate: false });
+          if (hadZeroSize) {
+            hadZeroSize = false;
+            mapRef.current.setView(selectedCoordsRef.current ?? center, zoom, { animate: false });
+          }
+        } else {
+          hadZeroSize = true;
+        }
+      });
+      observer.observe(el);
+    }
+
     return () => {
+      observer?.disconnect();
       map.remove();
       mapRef.current = null;
       clusterRef.current = null;
@@ -126,6 +148,7 @@ export function CilacapMap({
     if (!map || !selectedId) return;
     const found = reports.find((r) => r.id === selectedId);
     if (found) {
+      selectedCoordsRef.current = [found.latitude, found.longitude];
       map.panTo([found.latitude, found.longitude], { animate: true });
     }
   }, [selectedId, reports]);

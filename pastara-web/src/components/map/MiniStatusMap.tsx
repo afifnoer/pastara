@@ -11,6 +11,7 @@ interface MiniStatusMapProps {
   reports: Report[];
   title?: string;
   subtitle?: string;
+  mapHeightClass?: string;
   onSelectReport?: (report: Report) => void;
 }
 
@@ -27,6 +28,7 @@ export function MiniStatusMap({
   reports,
   title = 'Di mana sebaran laporan saat ini?',
   subtitle = 'Warna titik membedakan status penanganan. Klik titik untuk membuka detail laporan.',
+  mapHeightClass = 'h-[260px]',
   onSelectReport,
 }: MiniStatusMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -35,13 +37,21 @@ export function MiniStatusMap({
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) return;
+    const el = containerRef.current;
+    if (!el || mapRef.current) return;
 
-    const map = L.map(containerRef.current, {
+    const isTouch =
+      L.Browser.mobile ||
+      (typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(pointer: coarse)').matches);
+
+    const map = L.map(el, {
       center: [CILACAP_CENTER.lat, CILACAP_CENTER.lng],
       zoom: 11,
       zoomControl: true,
       scrollWheelZoom: false,
+      dragging: !isTouch,
       attributionControl: true,
     });
 
@@ -54,7 +64,18 @@ export function MiniStatusMap({
     mapRef.current = map;
     layerRef.current = group;
 
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => {
+        if (mapRef.current && el.clientWidth > 0 && el.clientHeight > 0) {
+          mapRef.current.invalidateSize({ animate: false });
+        }
+      });
+      observer.observe(el);
+    }
+
     return () => {
+      observer?.disconnect();
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
@@ -118,7 +139,7 @@ export function MiniStatusMap({
 
       <div
         ref={containerRef}
-        className="h-[260px] w-full overflow-hidden rounded-lg border border-[#DCE3EC] bg-[#F4F7FA]"
+        className={`mini-map-touch-safe ${mapHeightClass} w-full overflow-hidden rounded-lg border border-[#DCE3EC] bg-[#F4F7FA]`}
         aria-label="Peta mini sebaran laporan Kabupaten Cilacap"
       />
 

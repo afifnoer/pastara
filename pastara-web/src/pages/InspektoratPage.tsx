@@ -192,55 +192,74 @@ export default function InspektoratPage() {
             <OpdBreakdownChart scorecards={scorecards} reports={allReports} height={310} />
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-[#DCE3EC] bg-white">
-            <table className="civic-table w-full min-w-[700px] text-[15px] tabular-nums">
+          <div className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-white">
+            <table className="hidden w-full table-fixed border-collapse text-[14px] tabular-nums md:table">
               <thead>
-                <tr className="bg-[#F4F7FA] text-[14px] text-[#425466]">
-                  <th scope="col" className="border-b border-[#DCE3EC] px-5 py-4 text-left font-bold">
+                <tr className="bg-[#F4F7FA] text-[13px] text-[#425466]">
+                  <th scope="col" className="w-[28%] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
                     Dinas / Unit Kerja
                   </th>
-                  <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-right font-bold">
+                  <th scope="col" className="w-[11%] border-b border-[#DCE3EC] px-3 py-3.5 text-right font-bold">
                     Laporan
                   </th>
-                  <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-right font-bold">
+                  <th scope="col" className="w-[12%] border-b border-[#DCE3EC] px-3 py-3.5 text-right font-bold">
                     Terlambat
                   </th>
-                  <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-right font-bold">
-                    Dikerjakan Ulang
+                  <th scope="col" className="w-[15%] border-b border-[#DCE3EC] px-3 py-3.5 text-right font-bold">
+                    Kerja Ulang
                   </th>
-                  <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-right font-bold">
+                  <th scope="col" className="w-[10%] border-b border-[#DCE3EC] px-3 py-3.5 text-right font-bold">
                     Ditolak
                   </th>
-                  <th scope="col" className="border-b border-[#DCE3EC] px-4 py-4 text-right font-bold">
+                  <th scope="col" className="w-[10%] border-b border-[#DCE3EC] px-3 py-3.5 text-right font-bold">
                     Rahasia
                   </th>
-                  <th scope="col" className="border-b border-[#DCE3EC] px-5 py-4 text-right font-bold">
-                    Skor Kinerja
+                  <th scope="col" className="w-[14%] border-b border-[#DCE3EC] px-4 py-3.5 text-right font-bold">
+                    Skor
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E8EDF3]">
+              <tbody className="divide-y divide-[#DCE3EC]">
                 {scorecards.map((row) => (
                   <tr key={row.unitId} className="hover:bg-[#F8FAFC]">
-                    <th scope="row" className="px-5 py-4 text-left font-semibold text-[#112B44]">
+                    <th scope="row" className="px-4 py-3.5 text-left font-semibold text-[#112B44]">
                       {row.unitName}
                     </th>
-                    <td className="px-4 py-4 text-right font-mono">{row.validTickets}</td>
-                    <td className="px-4 py-4 text-right font-mono font-bold text-[#991B1B]">
+                    <td className="px-3 py-3.5 text-right font-mono">{row.validTickets}</td>
+                    <td className="px-3 py-3.5 text-right font-mono font-bold text-[#991B1B]">
                       {row.overdueCount}
                     </td>
-                    <td className="px-4 py-4 text-right font-mono font-bold text-[#9A3412]">
+                    <td className="px-3 py-3.5 text-right font-mono font-bold text-[#9A3412]">
                       {row.reopenedCount}
                     </td>
-                    <td className="px-4 py-4 text-right font-mono">{row.rejectedCount}</td>
-                    <td className="px-4 py-4 text-right font-mono">{row.secretCount}</td>
-                    <td className="px-5 py-4 text-right font-mono text-[16px] font-extrabold text-[#112B44]">
+                    <td className="px-3 py-3.5 text-right font-mono">{row.rejectedCount}</td>
+                    <td className="px-3 py-3.5 text-right font-mono">{row.secretCount}</td>
+                    <td className="px-4 py-3.5 text-right font-mono text-[16px] font-extrabold text-[#112B44]">
                       {row.complianceScore ?? 'Belum ada'}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+
+            <div className="divide-y divide-[#DCE3EC] md:hidden">
+              {scorecards.map((row) => (
+                <div key={row.unitId} className="space-y-2 p-4 tabular-nums">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-bold text-[#112B44]">{row.unitName}</span>
+                    <span className="font-mono text-[17px] font-extrabold text-[#112B44]">
+                      {row.complianceScore ?? 'Belum ada'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 text-[13px] text-[#425466]">
+                    <span>Laporan: {row.validTickets}</span>
+                    <span>Terlambat: {row.overdueCount}</span>
+                    <span>Kerja Ulang: {row.reopenedCount}</span>
+                    <span>Rahasia: {row.secretCount}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       ) : (

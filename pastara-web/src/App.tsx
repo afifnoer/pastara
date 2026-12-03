@@ -52,7 +52,7 @@ export default function App() {
               <AppShell>
                 <Suspense fallback={<PageFallback />}>
                   <Routes>
-                    {/* Editorial Civic Beranda & Public Portal (M02 — No Login Required) */}
+                    {/* Editorial Civic Beranda & Public Portal (M02, No Login Required) */}
                     <Route path="/" element={<HomePage />} />
                     <Route path="/peta" element={<PublicPortalPage />} />
                     <Route path="/rapor-opd" element={<ScorecardPage />} />
