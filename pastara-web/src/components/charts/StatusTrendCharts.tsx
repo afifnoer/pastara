@@ -27,23 +27,28 @@ export function ReportStatusDonutChart({ reports }: { reports: Report[] }) {
   }, [reports]);
 
   return (
-    <figure className="m-0 flex h-full flex-col rounded-xl border border-[#DCE3EC] bg-white p-5 sm:p-6">
-      <figcaption className="mb-4">
-        <h3 className="text-[18px] font-bold tracking-tight text-[#112B44]">
-          Bagaimana komposisi status laporan saat ini?
-        </h3>
-        <p className="mt-1 text-[14px] text-[#425466]">
-          Proporsi status penanganan dari total {reports.length} laporan pada lingkup ini.
-        </p>
+    <figure className="admin-card m-0 flex h-full flex-col rounded-xl p-5">
+      <figcaption className="mb-4 flex items-start justify-between gap-3">
+        <div>
+          <h3 className="m-0 text-[15px] font-bold tracking-[-0.015em] text-[#112B44]">
+            Komposisi Status
+          </h3>
+          <p className="mt-0.5 mb-0 text-[13px] text-[#64748B]">
+            Distribusi penanganan dari total {reports.length} laporan.
+          </p>
+        </div>
+        <span className="shrink-0 rounded-md bg-[#F8FAFC] px-2 py-1 font-mono text-[12px] font-semibold text-[#425466] ring-1 ring-[#E2E8F0] tabular-nums">
+          {reports.length} tiket
+        </span>
       </figcaption>
 
       {data.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[#7B8FA6] bg-[#F4F7FA] p-8 text-center text-[15px] text-[#425466]">
+        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-8 text-center text-[13.5px] text-[#64748B]">
           Belum ada data status laporan.
         </div>
       ) : (
         <div className="grid flex-1 grid-cols-1 items-center gap-4 sm:grid-cols-12">
-          <div className="h-[210px] sm:col-span-5" aria-label="Grafik komposisi status laporan">
+          <div className="h-[200px] sm:col-span-5" aria-label="Grafik komposisi status laporan">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -51,7 +56,7 @@ export function ReportStatusDonutChart({ reports }: { reports: Report[] }) {
                   dataKey="value"
                   nameKey="name"
                   innerRadius={48}
-                  outerRadius={78}
+                  outerRadius={76}
                   paddingAngle={2}
                 >
                   {data.map((entry) => (
@@ -62,10 +67,11 @@ export function ReportStatusDonutChart({ reports }: { reports: Report[] }) {
                   contentStyle={{
                     backgroundColor: '#112B44',
                     border: 'none',
-                    borderRadius: '8px',
+                    borderRadius: '10px',
                     color: '#FFFFFF',
-                    fontSize: '14px',
+                    fontSize: '13px',
                     padding: '8px 12px',
+                    boxShadow: '0 10px 24px -8px rgba(17,43,68,0.35)',
                   }}
                   formatter={(value) => [`${String(value)} laporan`, 'Jumlah']}
                 />
@@ -73,21 +79,25 @@ export function ReportStatusDonutChart({ reports }: { reports: Report[] }) {
             </ResponsiveContainer>
           </div>
 
-          <ul className="m-0 list-none space-y-2.5 p-0 text-[13px] sm:col-span-7">
+          <ul className="m-0 list-none space-y-2 p-0 text-[13px] sm:col-span-7">
             {data.map((item) => {
               const pct = Math.round((item.value / Math.max(1, reports.length)) * 100);
               return (
-                <li key={item.key} className="flex items-center justify-between gap-2 tabular-nums">
-                  <span className="inline-flex items-center gap-2 font-semibold text-[#112B44]">
+                <li
+                  key={item.key}
+                  className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 hover:bg-[#F8FAFC] tabular-nums"
+                >
+                  <span className="inline-flex min-w-0 items-center gap-2 font-medium text-[#112B44]">
                     <span
-                      className="h-3 w-3 shrink-0 rounded-full"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{ backgroundColor: item.color }}
                       aria-hidden="true"
                     />
-                    <span>{item.name}</span>
+                    <span className="truncate">{item.name}</span>
                   </span>
-                  <span className="shrink-0 font-mono text-[13px] font-bold text-[#425466]">
-                    {item.value} ({pct}%)
+                  <span className="shrink-0 font-mono text-[12.5px] font-semibold text-[#425466]">
+                    {item.value}{' '}
+                    <span className="font-normal text-[#64748B]">({pct}%)</span>
                   </span>
                 </li>
               );
@@ -117,34 +127,46 @@ export function ReportDailyTrendChart({ reports }: { reports: Report[] }) {
   }, [reports]);
 
   return (
-    <figure className="m-0 flex h-full flex-col rounded-xl border border-[#DCE3EC] bg-white p-5 sm:p-6">
-      <figcaption className="mb-4">
-        <h3 className="text-[18px] font-bold tracking-tight text-[#112B44]">
-          Bagaimana tren laporan masuk dan selesai per hari?
-        </h3>
-        <p className="mt-1 text-[14px] text-[#425466]">
-          Perbandingan laporan masuk (biru tua) dan sudah selesai (hijau) berdasarkan tanggal laporan.
-        </p>
+    <figure className="admin-card m-0 flex h-full flex-col rounded-xl p-5">
+      <figcaption className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="m-0 text-[15px] font-bold tracking-[-0.015em] text-[#112B44]">
+            Tren Laporan Harian
+          </h3>
+          <p className="mt-0.5 mb-0 text-[13px] text-[#64748B]">
+            Perbandingan laporan masuk dan selesai menurut tanggal.
+          </p>
+        </div>
+        <div className="flex items-center gap-3 text-[12px] font-semibold text-[#425466]">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#112B44]" aria-hidden="true" />
+            Masuk
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2 w-2 rounded-full bg-[#077A57]" aria-hidden="true" />
+            Selesai
+          </span>
+        </div>
       </figcaption>
 
       {data.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[#7B8FA6] bg-[#F4F7FA] p-8 text-center text-[15px] text-[#425466]">
+        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-8 text-center text-[13.5px] text-[#64748B]">
           Belum ada riwayat harian laporan.
         </div>
       ) : (
-        <div className="h-[240px] w-full flex-1" aria-label="Grafik tren harian laporan">
+        <div className="h-[225px] w-full flex-1" aria-label="Grafik tren harian laporan">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 8, right: 16, left: -12, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+            <AreaChart data={data} margin={{ top: 6, right: 12, left: -16, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EEF2F6" />
               <XAxis
                 dataKey="label"
-                tick={{ fill: '#425466', fontSize: 12 }}
-                axisLine={{ stroke: '#DCE3EC' }}
+                tick={{ fill: '#64748B', fontSize: 12 }}
+                axisLine={{ stroke: '#E2E8F0' }}
                 tickLine={false}
               />
               <YAxis
                 allowDecimals={false}
-                tick={{ fill: '#425466', fontSize: 12 }}
+                tick={{ fill: '#64748B', fontSize: 12 }}
                 axisLine={false}
                 tickLine={false}
               />
@@ -152,10 +174,11 @@ export function ReportDailyTrendChart({ reports }: { reports: Report[] }) {
                 contentStyle={{
                   backgroundColor: '#112B44',
                   border: 'none',
-                  borderRadius: '8px',
+                  borderRadius: '10px',
                   color: '#FFFFFF',
-                  fontSize: '14px',
+                  fontSize: '13px',
                   padding: '8px 12px',
+                  boxShadow: '0 10px 24px -8px rgba(17,43,68,0.35)',
                 }}
               />
               <Area
@@ -163,18 +186,18 @@ export function ReportDailyTrendChart({ reports }: { reports: Report[] }) {
                 dataKey="masuk"
                 name="Laporan Masuk"
                 stroke="#112B44"
-                strokeWidth={2.5}
+                strokeWidth={2}
                 fill="#112B44"
-                fillOpacity={0.12}
+                fillOpacity={0.08}
               />
               <Area
                 type="monotone"
                 dataKey="selesai"
                 name="Sudah Selesai"
                 stroke="#077A57"
-                strokeWidth={2.5}
+                strokeWidth={2}
                 fill="#077A57"
-                fillOpacity={0.18}
+                fillOpacity={0.14}
               />
             </AreaChart>
           </ResponsiveContainer>

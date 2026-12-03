@@ -21,8 +21,8 @@ interface CategoryReportChartProps {
 export function CategoryReportChart({
   reports,
   categories,
-  title = 'Laporan jenis apa yang paling banyak masuk?',
-  subtitle = 'Jumlah laporan berdasarkan kategori masalah pada lingkup kerja Anda.',
+  title = 'Distribusi per Kategori',
+  subtitle = 'Jumlah laporan berdasarkan kategori masalah.',
 }: CategoryReportChartProps) {
   const data = useMemo(() => {
     const counts = new Map<string, number>();
@@ -41,56 +41,57 @@ export function CategoryReportChart({
   const maxCount = Math.max(1, ...data.map((d) => d.total));
 
   return (
-    <figure className="m-0 flex h-full flex-col rounded-xl border border-[#DCE3EC] bg-white p-5 sm:p-6">
+    <figure className="admin-card m-0 flex h-full flex-col rounded-xl p-5">
       <figcaption className="mb-4">
-        <h3 className="text-[18px] font-bold tracking-tight text-[#112B44]">{title}</h3>
-        <p className="mt-1 text-[14px] text-[#425466]">{subtitle}</p>
+        <h3 className="m-0 text-[15px] font-bold tracking-[-0.015em] text-[#112B44]">{title}</h3>
+        <p className="mt-0.5 mb-0 text-[13px] text-[#64748B]">{subtitle}</p>
       </figcaption>
 
       {reports.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[#7B8FA6] bg-[#F4F7FA] p-8 text-center text-[15px] text-[#425466]">
+        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-8 text-center text-[13.5px] text-[#64748B]">
           Belum ada laporan tercatat pada lingkup ini.
         </div>
       ) : (
-        <div className="h-[300px] w-full flex-1" aria-label={title}>
+        <div className="h-[280px] w-full flex-1" aria-label={title}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={data}
               layout="vertical"
-              margin={{ top: 4, right: 24, left: 4, bottom: 4 }}
+              margin={{ top: 4, right: 20, left: 0, bottom: 4 }}
               barCategoryGap="24%"
             >
-              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#E2E8F0" />
+              <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#EEF2F6" />
               <XAxis
                 type="number"
                 allowDecimals={false}
                 domain={[0, maxCount + 1]}
-                tick={{ fill: '#425466', fontSize: 13 }}
-                axisLine={{ stroke: '#DCE3EC' }}
+                tick={{ fill: '#64748B', fontSize: 12 }}
+                axisLine={{ stroke: '#E2E8F0' }}
                 tickLine={false}
               />
               <YAxis
                 type="category"
                 dataKey="name"
-                width={130}
-                tick={{ fill: '#112B44', fontSize: 13, fontWeight: 600 }}
+                width={124}
+                tick={{ fill: '#112B44', fontSize: 12.5, fontWeight: 600 }}
                 axisLine={false}
                 tickLine={false}
               />
               <Tooltip
-                cursor={{ fill: '#F4F7FA' }}
+                cursor={{ fill: '#F8FAFC' }}
                 contentStyle={{
                   backgroundColor: '#112B44',
                   border: 'none',
-                  borderRadius: '8px',
+                  borderRadius: '10px',
                   color: '#FFFFFF',
-                  fontSize: '14px',
+                  fontSize: '13px',
                   padding: '8px 12px',
+                  boxShadow: '0 10px 24px -8px rgba(17,43,68,0.35)',
                 }}
                 labelStyle={{ color: '#D6E4F0', fontWeight: 700, marginBottom: '2px' }}
                 formatter={(value) => [`${String(value)} laporan`, 'Jumlah']}
               />
-              <Bar dataKey="total" radius={[0, 4, 4, 0]} maxBarSize={24}>
+              <Bar dataKey="total" radius={[0, 5, 5, 0]} maxBarSize={20}>
                 {data.map((entry, idx) => (
                   <Cell
                     key={entry.id}
