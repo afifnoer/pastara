@@ -1,13 +1,13 @@
 import { forwardRef, useState, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
 const fieldBase =
-  'w-full rounded-lg border border-[#7B8FA6] bg-white px-3.5 py-2.5 text-[16px] text-[#112B44] placeholder:text-[#5B687A] transition-colors focus:border-[#112B44] focus:outline-none disabled:bg-[#F4F7FA] disabled:text-[#5B687A]';
+  'w-full rounded-lg border border-[#7B8FA6] bg-white px-3.5 py-2 text-[14.5px] text-[#112B44] shadow-2xs placeholder:text-[#64748B] transition-all focus:border-[#112B44] focus:ring-3 focus:ring-[#112B44]/10 focus:outline-none disabled:bg-[#F4F7FA] disabled:text-[#64748B]';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...props }, ref) {
-    return <input ref={ref} className={cn(fieldBase, 'min-h-[48px]', className)} {...props} />;
+    return <input ref={ref} className={cn(fieldBase, 'min-h-[42px]', className)} {...props} />;
   },
 );
 
@@ -19,7 +19,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HT
         <input
           ref={ref}
           type={visible ? 'text' : 'password'}
-          className={cn(fieldBase, 'min-h-[48px] pr-12', className)}
+          className={cn(fieldBase, 'min-h-[42px] pr-11', className)}
           {...props}
         />
         <button
@@ -27,7 +27,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HT
           onClick={() => setVisible((v) => !v)}
           aria-pressed={visible}
           aria-label={visible ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-          className="absolute inset-y-0 right-1 flex min-w-[44px] items-center justify-center rounded-md border-0 bg-transparent text-[#425466] hover:text-[#112B44]"
+          className="absolute inset-y-0 right-1 flex min-w-[40px] items-center justify-center rounded-md border-0 bg-transparent text-[#425466] hover:text-[#112B44]"
         >
           {visible ? (
             <EyeOff className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
@@ -42,20 +42,27 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HT
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
   function Textarea({ className, ...props }, ref) {
-    return <textarea ref={ref} className={cn(fieldBase, 'min-h-[104px] resize-y', className)} {...props} />;
+    return <textarea ref={ref} className={cn(fieldBase, 'min-h-[100px] resize-y py-2.5', className)} {...props} />;
   },
 );
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(
   function Select({ className, children, ...props }, ref) {
     return (
-      <select
-        ref={ref}
-        className={cn(fieldBase, 'min-h-[48px] pr-8', className)}
-        {...props}
-      >
-        {children}
-      </select>
+      <div className="relative w-full">
+        <select
+          ref={ref}
+          className={cn(fieldBase, 'min-h-[42px] appearance-none pr-9', className)}
+          {...props}
+        >
+          {children}
+        </select>
+        <ChevronDown
+          className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#425466]"
+          strokeWidth={1.85}
+          aria-hidden="true"
+        />
+      </div>
     );
   },
 );

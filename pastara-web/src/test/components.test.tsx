@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
+import { AppShell } from '@/components/layout/AppShell';
 import { ComplianceGauge } from '@/components/charts/ComplianceGauge';
 import { BeforeAfterSlider } from '@/components/tickets/BeforeAfterSlider';
 import { ReportsTable } from '@/components/tickets/ReportsTable';
@@ -11,6 +12,8 @@ import { AuthProvider } from '@/context/AuthContext';
 import { createInitialSeed } from '@/data/cilacapSeed';
 import AdminUnitPage from '@/pages/AdminUnitPage';
 import HomePage from '@/pages/HomePage';
+import TrackTicketPage from '@/pages/TrackTicketPage';
+import WargaDashboardPage from '@/pages/WargaDashboardPage';
 import { pastaraService } from '@/services/pastaraService';
 import type { ReportPhoto } from '@/types/pastara';
 
@@ -80,8 +83,8 @@ describe('ComplianceGauge & TicketLifecycleBar', () => {
   });
 });
 
-describe('HomePage Antislop Editorial Layout', () => {
-  it('renders focused hero, case switcher, tracking form, 3-step ledger, field proof, and dark accountability band', async () => {
+describe('HomePage Focused Citizen-First Beranda', () => {
+  it('renders focused 2-column hero, 3-step mechanism, average OPD score summary, and 3 clean report cards', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     render(
@@ -95,26 +98,61 @@ describe('HomePage Antislop Editorial Layout', () => {
     );
 
     expect(
-      await screen.findByRole('heading', {
-        name: /Laporkan masalah di sekitar Anda, pantau sampai tuntas/i,
-      }),
+      await screen.findByRole('heading', { name: /Laporan Warga.*Tidak Pernah.*Ditutup Sepihak/i }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: /^Buat Laporan$/i }).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByLabelText(/Sudah melapor/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Buat Laporan/i })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: /Masukkan kode tiket/i })).toBeInTheDocument();
     expect(
       await screen.findByRole('slider', { name: /membandingkan foto sebelum dan sesudah/i }),
     ).toBeInTheDocument();
-
-    const drainBtn = screen.getByRole('button', { name: /^Drainase$/i });
-    fireEvent.click(drainBtn);
-    expect(drainBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText(/Drainase Pasar Sidareja/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Lokasi foto sesuai titik laporan/i)).not.toBeInTheDocument();
 
     expect(screen.getByRole('heading', { name: 'Laporkan' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ditangani' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Konfirmasi Warga' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Bukti Penanganan Nyata di Cilacap/i })).toBeInTheDocument();
-    expect(await screen.findByText(/Rata-Rata Skor Layanan/i)).toBeInTheDocument();
+
+    expect(
+      await screen.findByRole('img', { name: /Skor Rata-Rata Kinerja Dinas:/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Lihat Rapor Lengkap per Dinas/i })).toBeInTheDocument();
+
+    expect(screen.getByRole('heading', { name: /Laporan Terbaru di Cilacap/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Lihat semua di Peta/i })).toBeInTheDocument();
+  });
+
+  it('never renders top civic utility ribbon and pre-fills TrackTicketPage from ?code=', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    for (const route of ['/', '/rapor-opd', '/lacak']) {
+      const { unmount } = render(
+        <QueryClientProvider client={qc}>
+          <AuthProvider>
+            <MemoryRouter initialEntries={[route]}>
+              <AppShell>
+                <div>Konten Halaman</div>
+              </AppShell>
+            </MemoryRouter>
+          </AuthProvider>
+        </QueryClientProvider>,
+      );
+
+      expect(screen.queryByText(/24 Kecamatan Terhubung/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Escrow Citizen Sign-Off 72 Jam Aktif/i)).not.toBeInTheDocument();
+      unmount();
+    }
+
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <MemoryRouter initialEntries={['/lacak?code=pst-sec99']}>
+            <TrackTicketPage />
+          </MemoryRouter>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    const codeInput = screen.getByLabelText(/^Kode Tiket$/i) as HTMLInputElement;
+    expect(codeInput.value).toBe('PST-SEC99');
   });
 });
 
@@ -145,6 +183,82 @@ describe('ReportsTable Unified Search & Status Filter', () => {
     const searchInput = screen.getByRole('searchbox', { name: /Cari laporan/i });
     fireEvent.change(searchInput, { target: { value: 'PST-PJU20491' } });
     expect(within(screen.getByRole('table')).getByText('PST-PJU20491')).toBeInTheDocument();
+  });
+
+  it('renders continuous row numbers, paginates rows, and resets to page 1 when search filter changes', () => {
+    const seed = createInitialSeed();
+    render(
+      <MemoryRouter>
+        <ReportsTable
+          reports={seed.reports}
+          categories={seed.categories}
+          districts={seed.districts}
+          villages={seed.villages}
+          units={seed.units}
+          defaultPageSize={2}
+        />
+      </MemoryRouter>,
+    );
+
+    const table = screen.getByRole('table');
+    expect(within(table).getByRole('columnheader', { name: 'No.' })).toBeInTheDocument();
+    expect(within(table).getByText('1')).toBeInTheDocument();
+    expect(within(table).getByText('2')).toBeInTheDocument();
+
+    const nextBtn = screen.getByRole('button', { name: /Halaman berikutnya/i });
+    expect(nextBtn).not.toBeDisabled();
+    fireEvent.click(nextBtn);
+    expect(screen.getByRole('button', { name: '2' })).toHaveAttribute('aria-current', 'page');
+    expect(within(screen.getByRole('table')).getByText('3')).toBeInTheDocument();
+
+    const sortSelect = screen.getByRole('combobox', { name: /Urutkan laporan/i });
+    fireEvent.change(sortSelect, { target: { value: 'oldest' } });
+    expect(screen.getByRole('button', { name: '1' })).toHaveAttribute('aria-current', 'page');
+
+    const searchInput = screen.getByRole('searchbox', { name: /Cari laporan/i });
+    fireEvent.change(searchInput, { target: { value: 'PST-PJU20491' } });
+    expect(within(screen.getByRole('table')).getByText('PST-PJU20491')).toBeInTheDocument();
+  });
+});
+
+describe('WargaDashboardPage Redesigned Workspace Shell', () => {
+  it('renders breadcrumb, collapsible sidebar toggle, KPI drill-down, recent reports panel, and paginated table', async () => {
+    localStorage.removeItem('pastara_sidebar_collapsed');
+    await pastaraService.login('warga@cilacap.demo', 'Pastara2027');
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <ToastProvider>
+            <MemoryRouter initialEntries={['/warga']}>
+              <WargaDashboardPage />
+            </MemoryRouter>
+          </ToastProvider>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole('heading', { name: /Dashboard Warga/i })).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: /Breadcrumb/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /Aktivitas & Laporan Terbaru/i }),
+    ).toBeInTheDocument();
+
+    const collapseBtn = screen.getByRole('button', { name: /Ciutkan sidebar/i });
+    fireEvent.click(collapseBtn);
+    expect(screen.getByRole('button', { name: /Lebarkan sidebar/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Lebarkan sidebar/i }));
+
+    // Interactive KPI card drill-down into filtered table
+    const doneKpiBtn = screen.getByRole('button', { name: /Lihat daftar laporan: Sudah Selesai/i });
+    fireEvent.click(doneKpiBtn);
+    expect(await screen.findByRole('heading', { name: /Semua Tiket Saya/i })).toBeInTheDocument();
+    const statusSelect = screen.getByRole('combobox', {
+      name: /Filter berdasarkan status laporan/i,
+    }) as HTMLSelectElement;
+    expect(statusSelect.value).toBe('DONE');
+    expect(screen.getByRole('button', { name: /Unduh CSV/i })).toBeInTheDocument();
   });
 });
 
