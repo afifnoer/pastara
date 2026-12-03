@@ -2,11 +2,17 @@ import { cn } from '@/lib/cn';
 
 interface PastaraLogoProps {
   compact?: boolean;
+  iconOnly?: boolean;
   variant?: 'light' | 'dark';
   className?: string;
 }
 
-export function PastaraLogo({ compact = false, variant = 'light', className }: PastaraLogoProps) {
+export function PastaraLogo({
+  compact = false,
+  iconOnly = false,
+  variant = 'light',
+  className,
+}: PastaraLogoProps) {
   const isDark = variant === 'dark';
   const primaryStroke = isDark ? '#FFFFFF' : '#112B44';
   const accentStroke = isDark ? '#34D399' : '#0D986E';
@@ -53,15 +59,17 @@ export function PastaraLogo({ compact = false, variant = 'light', className }: P
           strokeLinecap="round"
         />
       </svg>
-      <span
-        className={cn(
-          'font-display font-extrabold leading-none tracking-[-0.03em]',
-          compact ? 'text-[17px]' : 'text-[19px]',
-          wordmarkClass,
-        )}
-      >
-        PASTARA
-      </span>
+      {!iconOnly && (
+        <span
+          className={cn(
+            'font-display font-extrabold leading-none tracking-[-0.03em]',
+            compact ? 'text-[17px]' : 'text-[19px]',
+            wordmarkClass,
+          )}
+        >
+          PASTARA
+        </span>
+      )}
     </span>
   );
 }

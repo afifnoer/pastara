@@ -1,25 +1,53 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
+  ArrowRight,
   BookmarkCheck,
+  ExternalLink,
   EyeOff,
   FileText,
   LayoutDashboard,
   ListChecks,
+  MapPin,
   Plus,
-  ShieldCheck,
+  RefreshCw,
 } from 'lucide-react';
 import { RoleDashboardOverview } from '@/components/dashboard/RoleDashboardOverview';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
 import { ReportsTable } from '@/components/tickets/ReportsTable';
+import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Input';
+import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useToast } from '@/components/ui/Toast';
+import type { StatusGroupKey } from '@/config/statuses';
 import { useAuth } from '@/context/AuthContext';
+import { formatWib } from '@/lib/sla';
 import { pastaraService } from '@/services/pastaraService';
 
 type WargaTab = 'dashboard' | 'own' | 'watched' | 'all';
+
+const TAB_META: Record<WargaTab, { title: string; subtitle: string }> = {
+  dashboard: {
+    title: 'Dashboard Warga',
+    subtitle:
+      'Pantau ringkasan laporan yang Anda kirim, progres penanganan dinas, dan sebaran lokasi secara real-time.',
+  },
+  own: {
+    title: 'Laporan Saya',
+    subtitle:
+      'Daftar seluruh laporan yang Anda kirimkan beserta status penanganan dan tenggat konfirmasi.',
+  },
+  watched: {
+    title: 'Laporan Dipantau',
+    subtitle: 'Pantau perkembangan laporan publik lain di sekitar wilayah Anda yang sedang diikuti.',
+  },
+  all: {
+    title: 'Semua Tiket Saya',
+    subtitle: 'Gabungan seluruh laporan yang Anda buat maupun yang sedang Anda pantau.',
+  },
+};
 
 export default function WargaDashboardPage() {
   const { user } = useAuth();
@@ -27,6 +55,8 @@ export default function WargaDashboardPage() {
   const queryClient = useQueryClient();
   const { notify } = useToast();
   const [tab, setTab] = useState<WargaTab>('dashboard');
+  const [drillFilter, setDrillFilter] = useState<StatusGroupKey>('ALL');
+  const [tableKey, setTableKey] = useState(0);
 
   const query = useQuery({
     queryKey: ['warga-dashboard'],
@@ -62,28 +92,34 @@ export default function WargaDashboardPage() {
   const villages = masterQuery.data?.villages ?? [];
   const units = masterQuery.data?.units ?? [];
 
+  const districtName = (id: string) => districts.find((d) => d.id === id)?.name ?? 'Cilacap';
+
   const pendingSignOffTickets = own.filter((r) => r.status === 'PENDING_CITIZEN_SIGN_OFF');
-
+  const recentReports = allRelated.slice(0, 4);
   const activeList = tab === 'own' ? own : tab === 'watched' ? watched : allRelated;
+  const currentMeta = TAB_META[tab];
 
-  const pageTitle =
-    tab === 'dashboard'
-      ? 'Dashboard Warga'
-      : tab === 'own'
-        ? 'Laporan Saya'
-        : tab === 'watched'
-          ? 'Laporan Dipantau'
-          : 'Semua Tiket Saya';
+  const handleNavChange = (nextTab: WargaTab) => {
+    setTab(nextTab);
+    setDrillFilter('ALL');
+    setTableKey((k) => k + 1);
+  };
+
+  const handleDrillDown = (group: StatusGroupKey) => {
+    setDrillFilter(group);
+    setTableKey((k) => k + 1);
+    setTab('all');
+  };
 
   return (
     <WorkspaceShell
       roleBadge="WARGA PELAPOR"
       unitLabel={user?.name ?? 'Akun Warga'}
-      workspaceTitle={pageTitle}
-      workspaceSubtitle="Pantau laporan yang Anda kirim, cek peta statusnya, dan konfirmasi saat perbaikan sudah selesai."
+      workspaceTitle={currentMeta.title}
+      workspaceSubtitle={currentMeta.subtitle}
       escrowNotice="Hanya Anda sebagai pelapor yang dapat menyetujui penyelesaian laporan atau meminta perbaikan ulang."
       activeNav={tab}
-      onSelectNav={setTab}
+      onSelectNav={handleNavChange}
       navItems={[
         {
           id: 'dashboard',
@@ -96,6 +132,7 @@ export default function WargaDashboardPage() {
           group: 'Daftar Laporan',
           label: 'Laporan Saya',
           count: own.length,
+          alert: pendingSignOffTickets.length > 0,
           icon: <FileText className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
@@ -114,61 +151,161 @@ export default function WargaDashboardPage() {
         },
       ]}
       headerAction={
-        <Button variant="primary" onClick={() => navigate('/lapor')}>
-          <Plus className="h-4 w-4" strokeWidth={2} />
-          <span>Buat Laporan</span>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void query.refetch()}
+            aria-label="Muat ulang data dashboard"
+            title="Muat ulang data"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 text-[#425466] ${query.isFetching ? 'motion-safe:animate-spin' : ''}`}
+              strokeWidth={1.85}
+              aria-hidden="true"
+            />
+            <span className="hidden sm:inline">Muat Ulang</span>
+          </Button>
+          <Button size="sm" variant="primary" onClick={() => navigate('/lapor')}>
+            <Plus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            <span>Buat Laporan</span>
+          </Button>
+        </div>
       }
     >
-      <div className="space-y-6">
+      <div className="space-y-5">
         {pendingSignOffTickets.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-[#D97706] bg-[#FFFBEB] p-5">
-            <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#92400E]">
-                <ShieldCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-              </div>
-              <div className="space-y-1">
-                <div className="font-display text-[17px] font-bold text-[#92400E]">
-                  {pendingSignOffTickets.length} laporan menunggu konfirmasi Anda
-                </div>
-                <p className="text-[15px] text-[#78350F]">
-                  Periksa foto hasil perbaikan dalam 72 jam sebelum laporan selesai otomatis.
-                </p>
-              </div>
-            </div>
-            <Button
-              variant="emerald"
-              onClick={() => navigate(`/tiket/${pendingSignOffTickets[0].ticketCode}`)}
-            >
-              Periksa Sekarang
-            </Button>
-          </div>
+          <Alert
+            variant="warning"
+            title={`${pendingSignOffTickets.length} laporan menunggu konfirmasi Anda`}
+            action={
+              <Button
+                size="sm"
+                variant="emerald"
+                onClick={() => navigate(`/tiket/${pendingSignOffTickets[0].ticketCode}`)}
+              >
+                <span>Periksa Sekarang</span>
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+              </Button>
+            }
+          >
+            Periksa foto hasil perbaikan dalam 72 jam sebelum laporan dinyatakan selesai otomatis.
+          </Alert>
         )}
 
         {query.isLoading ? (
-          <div className="space-y-4">
-            <Skeleton className="h-32 w-full rounded-xl" />
-            <Skeleton className="h-80 w-full rounded-xl" />
+          <div className="space-y-5">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <Skeleton className="h-28 w-full rounded-xl" />
+              <Skeleton className="h-28 w-full rounded-xl" />
+              <Skeleton className="h-28 w-full rounded-xl" />
+              <Skeleton className="h-28 w-full rounded-xl" />
+            </div>
+            <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+              <Skeleton className="h-72 w-full rounded-xl xl:col-span-7" />
+              <Skeleton className="h-72 w-full rounded-xl xl:col-span-5" />
+            </div>
           </div>
         ) : tab === 'dashboard' ? (
-          <RoleDashboardOverview
-            reports={allRelated}
-            categories={categories}
-            heading="Ringkasan Laporan Anda"
-            subheading="Grafik jumlah laporan berdasarkan kategori dan peta titik status laporan Anda."
-            actionSlot={
-              <Button variant="outline" onClick={() => setTab('all')}>
-                Lihat Semua Tiket
-              </Button>
-            }
-          />
+          <div className="space-y-5">
+            <RoleDashboardOverview
+              reports={allRelated}
+              categories={categories}
+              heading="Ringkasan Laporan Anda"
+              subheading="Klik kartu status untuk melihat daftar tiket terkait, atau tinjau grafik dan peta lokasi."
+              actionSlot={
+                <Button size="sm" variant="secondary" onClick={() => handleNavChange('all')}>
+                  <span>Lihat Semua Tiket</span>
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                </Button>
+              }
+              onSelectStatusGroup={handleDrillDown}
+              onSelectMapReport={(report) => navigate(`/tiket/${report.ticketCode}`)}
+            />
+
+            {/* Recent Reports Quick-Action Card */}
+            {recentReports.length > 0 && (
+              <section className="admin-card overflow-hidden rounded-xl">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#FAFBFD] px-5 py-3.5">
+                  <div>
+                    <h3 className="m-0 text-[15px] font-bold tracking-[-0.015em] text-[#112B44]">
+                      Aktivitas &amp; Laporan Terbaru
+                    </h3>
+                    <p className="mt-0.5 mb-0 text-[13px] text-[#64748B]">
+                      4 pembaruan laporan terakhir pada akun Anda.
+                    </p>
+                  </div>
+                  <Button size="xs" variant="secondary" onClick={() => handleNavChange('all')}>
+                    <span>Buka Daftar Lengkap</span>
+                    <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                  </Button>
+                </div>
+
+                <div className="divide-y divide-[#EEF2F6]">
+                  {recentReports.map((report, idx) => (
+                    <div
+                      key={report.id}
+                      className="flex flex-col gap-3 px-5 py-3.5 transition-colors hover:bg-[#F8FAFC] sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#F1F5F9] font-mono text-[11.5px] font-semibold text-[#64748B] tabular-nums">
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-[12px] font-bold text-[#112B44] tabular-nums">
+                              {report.ticketCode}
+                            </span>
+                            <StatusIndicator status={report.status} compact variant="badge" />
+                          </div>
+                          <p className="m-0 truncate text-[14px] font-semibold text-[#112B44]">
+                            {report.title}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12px] text-[#64748B]">
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="h-3 w-3 text-[#94A3B8]" strokeWidth={1.85} aria-hidden="true" />
+                              Kec. {districtName(report.districtId)}
+                            </span>
+                            <span>Diperbarui {formatWib(report.updatedAt).split(',')[0]}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5 pl-9 sm:pl-0">
+                        {report.status === 'PENDING_CITIZEN_SIGN_OFF' &&
+                          report.reporterId === user?.id && (
+                            <Button
+                              size="xs"
+                              variant="emerald"
+                              onClick={() => navigate(`/tiket/${report.ticketCode}`)}
+                            >
+                              Konfirmasi
+                            </Button>
+                          )}
+                        <Link
+                          to={`/tiket/${report.ticketCode}`}
+                          className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 text-[12.5px] font-semibold text-[#112B44] no-underline shadow-2xs transition-colors hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
+                        >
+                          <span>Detail</span>
+                          <ExternalLink className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={1.85} aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
         ) : (
           <ReportsTable
+            key={`${tab}-${tableKey}`}
             reports={activeList}
             categories={categories}
             districts={districts}
             villages={villages}
             units={units}
+            defaultStatusGroup={drillFilter}
+            defaultPageSize={10}
             showUnitColumn
             emptyMessage={
               tab === 'own'
@@ -180,7 +317,7 @@ export default function WargaDashboardPage() {
                 {report.status === 'PENDING_CITIZEN_SIGN_OFF' &&
                   report.reporterId === user?.id && (
                     <Button
-                      size="sm"
+                      size="xs"
                       variant="emerald"
                       onClick={() => navigate(`/tiket/${report.ticketCode}`)}
                     >
@@ -189,11 +326,11 @@ export default function WargaDashboardPage() {
                   )}
                 {tab === 'watched' && (
                   <Button
-                    size="sm"
+                    size="xs"
                     variant="ghost"
                     onClick={() => unwatchMut.mutate(report.id)}
                   >
-                    <EyeOff className="h-4 w-4" />
+                    <EyeOff className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
                     <span>Berhenti</span>
                   </Button>
                 )}

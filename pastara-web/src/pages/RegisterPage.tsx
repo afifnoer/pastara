@@ -60,15 +60,12 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[#F4F7FA] px-4 py-10 sm:px-6">
-      <div className="w-full max-w-[480px] space-y-4">
-        <div className="rounded-xl border border-[#DCE3EC] bg-white p-6 shadow-md sm:p-9">
-          <div className="mb-7 space-y-2 text-center">
-            <div className="flex justify-center">
-              <Link to="/" aria-label="Kembali ke Beranda PASTARA" className="inline-flex no-underline">
-                <PastaraLogo />
-              </Link>
-            </div>
+    <div className="flex min-h-[calc(100dvh-64px)] items-center justify-center bg-[#F4F7FA] px-4 py-10 sm:px-6">
+      <div className="w-full max-w-[480px] rounded-xl border border-[#DCE3EC] bg-white p-6 shadow-md sm:p-9">
+        <div className="mb-7 space-y-2 text-center">
+          <div className="flex justify-center">
+            <PastaraLogo />
+          </div>
           <h1 className="pt-2 font-display text-[26px] font-extrabold tracking-tight text-[#112B44]">
             Daftar Akun Warga
           </h1>
@@ -141,22 +138,12 @@ export default function RegisterPage() {
           </Button>
         </form>
 
-          <p className="mt-6 mb-0 border-t border-[#DCE3EC] pt-5 text-center text-[15px] text-[#425466]">
-            Sudah punya akun?{' '}
-            <Link to="/masuk" className="font-bold text-[#112B44] no-underline hover:underline">
-              Masuk di sini
-            </Link>
-          </p>
-        </div>
-
-        <div className="text-center">
-          <Link
-            to="/"
-            className="inline-flex min-h-[44px] items-center text-[14px] font-semibold text-[#425466] no-underline hover:text-[#112B44] hover:underline"
-          >
-            Kembali ke Beranda
+        <p className="mt-6 mb-0 border-t border-[#DCE3EC] pt-5 text-center text-[15px] text-[#425466]">
+          Sudah punya akun?{' '}
+          <Link to="/masuk" className="font-bold text-[#112B44] no-underline hover:underline">
+            Masuk di sini
           </Link>
-        </div>
+        </p>
       </div>
     </div>
   );

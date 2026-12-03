@@ -54,14 +54,12 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[#F4F7FA] px-4 py-10 sm:px-6">
+    <div className="flex min-h-[calc(100dvh-64px)] items-center justify-center bg-[#F4F7FA] px-4 py-10 sm:px-6">
       <div className="w-full max-w-[460px] space-y-5">
         <div className="rounded-xl border border-[#DCE3EC] bg-white p-6 shadow-md sm:p-9">
           <div className="mb-7 space-y-2 text-center">
             <div className="flex justify-center">
-              <Link to="/" aria-label="Kembali ke Beranda PASTARA" className="inline-flex no-underline">
-                <PastaraLogo />
-              </Link>
+              <PastaraLogo />
             </div>
             <h1 className="pt-2 font-display text-[26px] font-extrabold tracking-tight text-[#112B44]">
               Masuk ke PASTARA
@@ -178,15 +176,6 @@ export default function LoginPage() {
               </div>
             </div>
           )}
-        </div>
-
-        <div className="text-center">
-          <Link
-            to="/"
-            className="inline-flex min-h-[44px] items-center text-[14px] font-semibold text-[#425466] no-underline hover:text-[#112B44] hover:underline"
-          >
-            Kembali ke Beranda
-          </Link>
         </div>
       </div>
     </div>
