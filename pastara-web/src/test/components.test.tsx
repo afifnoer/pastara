@@ -241,6 +241,10 @@ describe('WargaDashboardPage Redesigned Workspace Shell', () => {
 
     expect(await screen.findByRole('heading', { name: /Dashboard Warga/i })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: /Breadcrumb/i })).toBeInTheDocument();
+    const sidebar = screen.getByRole('complementary', { name: /Navigasi samping/i });
+    expect(within(sidebar).getByText('Ringkasan')).toBeInTheDocument();
+    expect(within(sidebar).queryByText('WARGA PELAPOR')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Budi Santoso|Warga/i })).toHaveAttribute('href', '/profil');
     expect(
       await screen.findByRole('heading', { name: /Aktivitas & Laporan Terbaru/i }),
     ).toBeInTheDocument();
