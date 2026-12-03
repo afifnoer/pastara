@@ -8,6 +8,7 @@ interface ComplianceGaugeProps {
   suffix?: string;
   tone?: 'emerald' | 'navy' | 'apbd' | 'amber';
   surface?: 'light' | 'dark';
+  size?: number;
   className?: string;
 }
 
@@ -19,10 +20,13 @@ export function ComplianceGauge({
   suffix = '',
   tone = 'emerald',
   surface = 'light',
+  size = 96,
   className,
 }: ComplianceGaugeProps) {
   const clamped = Math.max(0, Math.min(max, value));
-  const radius = 38;
+  const strokeWidth = 9;
+  const radius = (size - strokeWidth) / 2;
+  const center = size / 2;
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (clamped / max) * circumference;
   const isDark = surface === 'dark';
@@ -44,17 +48,25 @@ export function ComplianceGauge({
       <div
         role="img"
         aria-label={`${label}: ${clamped}${suffix} dari ${max}${suffix}`}
-        className="relative flex h-24 w-24 shrink-0 items-center justify-center"
+        className="relative flex shrink-0 items-center justify-center"
+        style={{ width: size, height: size }}
       >
-        <svg viewBox="0 0 96 96" className="h-full w-full -rotate-90" aria-hidden="true">
-          <circle cx="48" cy="48" r={radius} fill="none" stroke={trackColor} strokeWidth="9" />
+        <svg viewBox={`0 0 ${size} ${size}`} className="h-full w-full -rotate-90" aria-hidden="true">
           <circle
-            cx="48"
-            cy="48"
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke={trackColor}
+            strokeWidth={strokeWidth}
+          />
+          <circle
+            cx={center}
+            cy={center}
             r={radius}
             fill="none"
             stroke={strokeColor}
-            strokeWidth="9"
+            strokeWidth={strokeWidth}
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={strokeDashoffset}
