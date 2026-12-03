@@ -313,19 +313,19 @@ export default function PublicPortalPage() {
         <div className="grid grid-cols-3 divide-x divide-[#DDE5EE] border-b border-[#DDE5EE] bg-[#F4F7FA] py-3 text-center tabular-nums">
           <div>
             <div className="font-display text-base font-extrabold text-[#077A57]">
-              {stats ? stats.verifiedPhysical : '—'}
+              {stats ? stats.verifiedPhysical : '0'}
             </div>
             <div className="text-xs font-medium text-[#425466]">Sudah Selesai</div>
           </div>
           <div>
             <div className="font-display text-base font-extrabold text-[#1E40AF]">
-              {stats ? stats.budgetScheduled : '—'}
+              {stats ? stats.budgetScheduled : '0'}
             </div>
             <div className="text-xs font-medium text-[#425466]">Masuk Anggaran</div>
           </div>
           <div>
             <div className="font-display text-base font-extrabold text-[#92400E]">
-              {stats ? stats.pendingSignOff : '—'}
+              {stats ? stats.pendingSignOff : '0'}
             </div>
             <div className="text-xs font-medium text-[#425466]">Konfirmasi Warga</div>
           </div>

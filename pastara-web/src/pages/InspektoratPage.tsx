@@ -121,11 +121,13 @@ export default function InspektoratPage() {
       navItems={[
         {
           id: 'dashboard',
+          group: 'Ringkasan',
           label: 'Dashboard',
           icon: <LayoutDashboard className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'disputed',
+          group: 'Pengawasan',
           label: 'Perlu Diperiksa',
           count: disputedList.length,
           alert: true,
@@ -133,6 +135,7 @@ export default function InspektoratPage() {
         },
         {
           id: 'overdue',
+          group: 'Pengawasan',
           label: 'Lewat Batas Waktu',
           count: overdueList.length,
           alert: true,
@@ -140,18 +143,21 @@ export default function InspektoratPage() {
         },
         {
           id: 'milestone',
+          group: 'Pengawasan',
           label: 'Anggaran Terlambat',
           count: milestoneList.length,
           icon: <CalendarClock className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'all',
+          group: 'Data & Rapor',
           label: 'Semua Tiket',
           count: allReports.length,
           icon: <FileSearch className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'scorecard',
+          group: 'Data & Rapor',
           label: 'Rapor Dinas',
           icon: <BarChart3 className="h-4 w-4" strokeWidth={1.75} />,
         },
@@ -309,7 +315,7 @@ export default function InspektoratPage() {
                       className="block aspect-[16/10] w-full rounded-xl border border-[#DCE3EC] object-cover"
                     />
                     <figcaption className="font-semibold text-[#112B44]">
-                      1. Kondisi Awal ({before ? formatWib(before.uploadedAt).split(',')[0] : '—'})
+                      1. Kondisi Awal ({before ? formatWib(before.uploadedAt).split(',')[0] : 'tanpa tanggal'})
                     </figcaption>
                   </figure>
                   <figure className="m-0 space-y-1.5">

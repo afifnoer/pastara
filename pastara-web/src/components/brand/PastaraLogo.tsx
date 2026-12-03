@@ -6,14 +6,10 @@ interface PastaraLogoProps {
   className?: string;
 }
 
-/**
- * Official PASTARA horizontal lockup (Option 1 — dual-track geometric "P" in #112B44 & #0D986E).
- * Supports `variant="dark"` for high-contrast display on Civic Deep Navy (#112B44) surfaces.
- */
 export function PastaraLogo({ compact = false, variant = 'light', className }: PastaraLogoProps) {
   const isDark = variant === 'dark';
   const primaryStroke = isDark ? '#FFFFFF' : '#112B44';
-  const accentStroke = isDark ? '#4ADEA8' : '#0D986E';
+  const accentStroke = isDark ? '#34D399' : '#0D986E';
   const wordmarkClass = isDark ? 'text-white' : 'text-[#112B44]';
 
   return (
@@ -59,8 +55,8 @@ export function PastaraLogo({ compact = false, variant = 'light', className }: P
       </svg>
       <span
         className={cn(
-          'font-display font-extrabold tracking-[-0.03em] leading-none',
-          compact ? 'text-[16px]' : 'text-[18px]',
+          'font-display font-extrabold leading-none tracking-[-0.03em]',
+          compact ? 'text-[17px]' : 'text-[19px]',
           wordmarkClass,
         )}
       >

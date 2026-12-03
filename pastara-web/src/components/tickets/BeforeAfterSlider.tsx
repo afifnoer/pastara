@@ -8,18 +8,15 @@ interface BeforeAfterSliderProps {
   currentCycle: number;
   geotagToleranceMeters: number;
   defaultPosition?: number;
+  priority?: boolean;
 }
 
-/**
- * Accessible interactive Before-After Slider (FR-028, NFR-013, D-01):
- * - Native <input type="range"> overlay supports mouse, touch (pan-y preserved), and Left/Right arrow keys
- * - Smooth fade-out of corner labels near slider extremes so labels never clip mid-word
- */
 export function BeforeAfterSlider({
   photos,
   currentCycle,
   geotagToleranceMeters,
   defaultPosition = 50,
+  priority = false,
 }: BeforeAfterSliderProps) {
   const [sliderPos, setSliderPos] = useState(defaultPosition);
   const [selectedCycle, setSelectedCycle] = useState(currentCycle);
@@ -27,10 +24,9 @@ export function BeforeAfterSlider({
 
   const beforePhotos = useMemo(() => photos.filter((p) => p.type === 'BEFORE'), [photos]);
   const afterCycles = useMemo(() => {
-    const cycles = Array.from(
-      new Set(photos.filter((p) => p.type === 'AFTER').map((p) => p.cycle)),
-    ).sort((a, b) => b - a);
-    return cycles;
+    return Array.from(new Set(photos.filter((p) => p.type === 'AFTER').map((p) => p.cycle))).sort(
+      (a, b) => b - a,
+    );
   }, [photos]);
 
   const activeCycle = afterCycles.includes(selectedCycle) ? selectedCycle : afterCycles[0];
@@ -47,15 +43,19 @@ export function BeforeAfterSlider({
 
   if (!after) {
     return (
-      <div className="space-y-2.5">
-        <div className="relative aspect-[16/10] w-full overflow-clip rounded-xl border border-[#DDE5EE] bg-[#0D2236]">
+      <div className="space-y-3">
+        <div className="relative aspect-[16/10] w-full overflow-clip rounded-xl border border-[#DCE3EC] bg-[#112B44]">
           <img
             src={before.url}
             alt="Foto kondisi awal laporan warga"
+            width={800}
+            height={500}
+            fetchPriority={priority ? 'high' : undefined}
+            loading={priority ? 'eager' : 'lazy'}
             className="block h-full w-full object-cover"
           />
-          <span className="absolute top-3 left-3 rounded-md bg-[#112B44]/88 px-3 py-1 text-xs font-semibold text-white backdrop-blur-xs">
-            Foto Kondisi Awal (Sebelum)
+          <span className="absolute top-3 left-3 rounded bg-[#112B44] px-3 py-1 text-[13px] font-semibold text-white">
+            Kondisi Awal
           </span>
         </div>
         {beforePhotos.length > 1 && (
@@ -66,11 +66,17 @@ export function BeforeAfterSlider({
                 type="button"
                 onClick={() => setPairIndex(idx)}
                 className={cn(
-                  'h-14 w-20 overflow-clip rounded-lg border-2 cursor-pointer p-0',
-                  pairIndex === idx ? 'border-[#112B44]' : 'border-[#DDE5EE]',
+                  'h-14 w-20 overflow-clip rounded-lg border-2 p-0',
+                  pairIndex === idx ? 'border-[#112B44]' : 'border-[#DCE3EC]',
                 )}
               >
-                <img src={p.url} alt={`Foto awal ${idx + 1}`} className="block h-full w-full object-cover" />
+                <img
+                  src={p.url}
+                  alt={`Foto awal ${idx + 1}`}
+                  width={80}
+                  height={56}
+                  className="block h-full w-full object-cover"
+                />
               </button>
             ))}
           </div>
@@ -82,107 +88,100 @@ export function BeforeAfterSlider({
   return (
     <div className="space-y-3">
       {afterCycles.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-[#425466]">Siklus pengerjaan:</span>
-          {afterCycles.map((cycle) => (
+        <div className="flex flex-wrap items-center gap-2 text-[14px]">
+          <span className="font-semibold text-[#425466]">Tahap perbaikan:</span>
+          {afterCycles.map((cyc) => (
             <button
-              key={cycle}
+              key={cyc}
               type="button"
-              onClick={() => {
-                setSelectedCycle(cycle);
-                setPairIndex(0);
-              }}
+              onClick={() => setSelectedCycle(cyc)}
               className={cn(
-                'min-h-[38px] rounded-lg px-3 text-xs font-semibold cursor-pointer border',
-                activeCycle === cycle
+                'min-h-[40px] rounded-lg border px-3 text-[13px] font-semibold',
+                activeCycle === cyc
                   ? 'border-[#112B44] bg-[#112B44] text-white'
-                  : 'border-[#DDE5EE] bg-white text-[#425466] hover:text-[#112B44]',
+                  : 'border-[#7B8FA6] bg-white text-[#112B44] hover:bg-[#F4F7FA]',
               )}
             >
-              Siklus #{cycle} {cycle === currentCycle ? '(Terbaru)' : ''}
+              Tahap {cyc}
             </button>
           ))}
         </div>
       )}
 
-      {/* Interactive Comparison Stage */}
-      <div className="relative aspect-[16/10] w-full overflow-clip rounded-xl border border-[#DDE5EE] bg-[#0D2236] select-none">
+      <div className="relative aspect-[16/10] w-full overflow-clip rounded-xl border border-[#DCE3EC] bg-[#112B44] select-none">
         <img
           src={after.url}
-          alt="Foto kondisi sesudah perbaikan oleh petugas"
-          className={cn(
-            'absolute inset-0 block h-full w-full object-cover',
-            after.isSimulatedAfterLight && 'pju-after-photo',
-          )}
+          alt="Foto kondisi sesudah perbaikan"
+          width={800}
+          height={500}
+          fetchPriority={priority ? 'high' : undefined}
+          loading={priority ? 'eager' : 'lazy'}
+          className="block h-full w-full object-cover"
         />
-        <span
-          className={cn(
-            'pointer-events-none absolute top-3 right-3 rounded-md bg-[#077A57]/92 px-3 py-1 text-xs font-bold tracking-wide text-white shadow-sm transition-opacity duration-150',
-            sliderPos > 74 ? 'opacity-0' : 'opacity-100',
-          )}
-        >
-          Sesudah Perbaikan
-        </span>
 
         <div
+          className="absolute inset-0 overflow-clip"
           style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
-          className="pointer-events-none absolute inset-0"
         >
           <img
             src={before.url}
-            alt="Foto kondisi sebelum perbaikan dari pelapor"
+            alt="Foto kondisi sebelum perbaikan"
+            width={800}
+            height={500}
+            fetchPriority={priority ? 'high' : undefined}
+            loading={priority ? 'eager' : 'lazy'}
             className="block h-full w-full object-cover"
           />
         </div>
+
         <span
-          className={cn(
-            'pointer-events-none absolute top-3 left-3 rounded-md bg-[#112B44]/90 px-3 py-1 text-xs font-bold tracking-wide text-white shadow-sm transition-opacity duration-100',
-            sliderPos < 28 ? 'opacity-0' : 'opacity-100',
-          )}
+          className="pointer-events-none absolute top-3 left-3 rounded bg-[#112B44] px-3 py-1 text-[13px] font-semibold text-white transition-opacity"
+          style={{ opacity: sliderPos < 18 ? 0 : 1 }}
         >
           Sebelum
         </span>
+        <span
+          className="pointer-events-none absolute top-3 right-3 rounded bg-[#077A57] px-3 py-1 text-[13px] font-semibold text-white transition-opacity"
+          style={{ opacity: sliderPos > 82 ? 0 : 1 }}
+        >
+          Sesudah
+        </span>
 
-        {/* Hairline Divider & Tactile Handle */}
         <div
+          className="pointer-events-none absolute inset-y-0 z-10 w-[2px] bg-white"
           style={{ left: `${sliderPos}%` }}
-          className="pointer-events-none absolute inset-y-0 w-0.5 bg-white shadow-[0_0_10px_rgba(17,43,68,0.5)]"
           aria-hidden="true"
         >
-          <div className="absolute top-1/2 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#0D986E] bg-white text-[#112B44] shadow-lg">
-            <MoveHorizontal className="h-5 w-5" strokeWidth={2.2} />
+          <div className="absolute top-1/2 left-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-[#112B44] bg-white text-[#112B44] shadow-md">
+            <MoveHorizontal className="h-4 w-4" strokeWidth={2.2} />
           </div>
         </div>
 
         <input
           type="range"
-          min={4}
-          max={96}
+          min={0}
+          max={100}
           value={sliderPos}
           onChange={(e) => setSliderPos(Number(e.target.value))}
           aria-label="Geser untuk membandingkan foto sebelum dan sesudah perbaikan"
-          className="ba-range absolute inset-0 m-0 h-full w-full opacity-0"
+          className="absolute inset-0 z-20 m-0 h-full w-full cursor-ew-resize opacity-0"
         />
       </div>
 
-      {/* Geotag metadata & multi-photo pair switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[14px]">
         {after.geotagWarning ? (
-          <div className="inline-flex items-center gap-1.5 font-semibold text-[#991B1B]">
-            <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <div className="inline-flex items-center gap-2 font-semibold text-[#92400E]">
+            <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
             <span>
-              Peringatan lokasi:{' '}
-              {after.distanceMeters != null
-                ? `jarak foto ${after.distanceMeters} m dari titik laporan (toleransi ${geotagToleranceMeters} m)`
-                : 'foto tidak memiliki data lokasi atau waktu pengambilan janggal'}
+              Peringatan lokasi: jarak foto {after.distanceMeters ?? 'tidak diketahui'} m (batas{' '}
+              {geotagToleranceMeters} m).
             </span>
           </div>
         ) : (
-          <div className="inline-flex items-center gap-1.5 font-semibold text-[#077A57]">
-            <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <div className="inline-flex items-center gap-2 font-semibold text-[#065F46]">
+            <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
             <span>
-              Lokasi foto tervalidasi
-              {after.distanceMeters != null ? ` (${after.distanceMeters} m dari titik laporan)` : ''}
+              Lokasi foto sesuai titik laporan ({after.distanceMeters ?? 0} m dari lokasi).
             </span>
           </div>
         )}
@@ -195,13 +194,13 @@ export function BeforeAfterSlider({
                 type="button"
                 onClick={() => setPairIndex(idx)}
                 className={cn(
-                  'min-h-[36px] min-w-[36px] rounded-md border text-xs font-mono font-semibold cursor-pointer',
+                  'min-h-[38px] rounded-md border px-2.5 text-[13px] font-semibold',
                   pairIndex === idx
                     ? 'border-[#112B44] bg-[#112B44] text-white'
-                    : 'border-[#DDE5EE] bg-white text-[#425466]',
+                    : 'border-[#7B8FA6] bg-white text-[#112B44]',
                 )}
               >
-                {idx + 1}
+                Foto {idx + 1}
               </button>
             ))}
           </div>

@@ -6,7 +6,7 @@ const STAGES = [
   { key: 'received', label: 'Diterima' },
   { key: 'verified', label: 'Diperiksa' },
   { key: 'progress', label: 'Ditangani' },
-  { key: 'escrow', label: 'Konfirmasi' },
+  { key: 'confirm', label: 'Konfirmasi' },
   { key: 'closed', label: 'Selesai' },
 ] as const;
 
@@ -31,9 +31,6 @@ function getStageIndex(status: Report['status']): number {
   }
 }
 
-/**
- * Horizontal visual lifecycle stepper showing exact state machine stage of a ticket.
- */
 export function TicketLifecycleBar({ report }: { report: Report }) {
   const currentIdx = getStageIndex(report.status);
   const isApbd = report.status === 'BUDGET_SCHEDULED';
@@ -43,48 +40,46 @@ export function TicketLifecycleBar({ report }: { report: Report }) {
 
   return (
     <div
-      aria-label="Tahapan siklus hidup laporan"
-      className="rounded-xl border border-[#DDE5EE] bg-[#F4F7FA] p-4 space-y-3"
+      aria-label="Tahapan penanganan laporan"
+      className="space-y-3 rounded-xl border border-[#DCE3EC] bg-[#F4F7FA] p-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="font-mono font-bold uppercase tracking-wider text-[#112B44]">
-          Tahapan Penanganan Laporan
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
+        <span className="font-bold text-[#112B44]">Tahapan Penanganan Laporan</span>
         {isApbd && (
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-[#EFF6FF] px-2.5 py-1 font-semibold text-[#1E40AF] ring-1 ring-[#BFDBFE]">
-            <CalendarClock className="h-3.5 w-3.5" strokeWidth={2} />
+          <span className="inline-flex items-center gap-1.5 rounded bg-[#EFF6FF] px-2.5 py-1 font-semibold text-[#1E40AF]">
+            <CalendarClock className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
             Masuk Anggaran {report.budgetSchedule?.fiscalYear ?? ''}
           </span>
         )}
         {isDisputed && (
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-[#FEF2F2] px-2.5 py-1 font-semibold text-[#991B1B] ring-1 ring-[#FCA5A5]">
-            <Scale className="h-3.5 w-3.5" strokeWidth={2} />
+          <span className="inline-flex items-center gap-1.5 rounded bg-[#FEF2F2] px-2.5 py-1 font-semibold text-[#991B1B]">
+            <Scale className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
             Diperiksa Inspektorat
           </span>
         )}
         {isReopened && (
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-[#FFF7ED] px-2.5 py-1 font-semibold text-[#9A3412] ring-1 ring-[#FDBA74]">
-            <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2} />
-            Dikerjakan Ulang (Siklus #{report.currentCycle})
+          <span className="inline-flex items-center gap-1.5 rounded bg-[#FFF7ED] px-2.5 py-1 font-semibold text-[#9A3412]">
+            <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+            Dikerjakan Ulang (Tahap {report.currentCycle})
           </span>
         )}
         {isRejected && (
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-white px-2.5 py-1 font-semibold text-[#334155] ring-1 ring-[#CBD5E1]">
-            <XCircle className="h-3.5 w-3.5" strokeWidth={2} />
-            Ditolak pada Tahap Verifikasi
+          <span className="inline-flex items-center gap-1.5 rounded bg-white px-2.5 py-1 font-semibold text-[#112B44] ring-1 ring-[#DCE3EC]">
+            <XCircle className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+            Ditolak saat Pemeriksaan Awal
           </span>
         )}
       </div>
 
-      <ol className="grid grid-cols-5 gap-1.5 sm:gap-2">
+      <ol className="m-0 grid list-none grid-cols-5 gap-1.5 p-0 sm:gap-2">
         {STAGES.map((stage, idx) => {
           const isCompleted = idx < currentIdx || (idx === 4 && currentIdx === 4);
           const isCurrent = idx === currentIdx && idx !== 4;
           const stageLabel =
             idx === 1 && isApbd
-              ? 'APBD'
+              ? 'Anggaran'
               : idx === 3 && isDisputed
-                ? 'Sengketa'
+                ? 'Diperiksa'
                 : stage.label;
 
           return (
@@ -96,16 +91,16 @@ export function TicketLifecycleBar({ report }: { report: Report }) {
               <div className="flex items-center gap-1.5">
                 <span
                   className={cn(
-                    'flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold transition-colors',
+                    'flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-[12px] font-bold',
                     isCompleted
-                      ? 'bg-[#0D986E] text-white'
+                      ? 'bg-[#077A57] text-white'
                       : isCurrent
                         ? isDisputed
-                          ? 'bg-[#DC2626] text-white ring-4 ring-[#FEE2E2]'
+                          ? 'bg-[#DC2626] text-white'
                           : isApbd
-                            ? 'bg-[#2563EB] text-white ring-4 ring-[#DBEAFE]'
-                            : 'bg-[#112B44] text-white ring-4 ring-[#112B44]/15'
-                        : 'border border-[#CDD5E0] bg-white text-[#64748B]',
+                            ? 'bg-[#2563EB] text-white'
+                            : 'bg-[#112B44] text-white'
+                        : 'border border-[#7B8FA6] bg-white text-[#425466]',
                   )}
                 >
                   {isCompleted ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : idx + 1}
@@ -113,8 +108,8 @@ export function TicketLifecycleBar({ report }: { report: Report }) {
                 {idx < STAGES.length - 1 && (
                   <span
                     className={cn(
-                      'h-[2.5px] flex-1 rounded-full',
-                      idx < currentIdx ? 'bg-[#0D986E]' : 'bg-[#CDD5E0]',
+                      'h-[2px] flex-1',
+                      idx < currentIdx ? 'bg-[#077A57]' : 'bg-[#CBD5E1]',
                     )}
                     aria-hidden="true"
                   />
@@ -122,12 +117,8 @@ export function TicketLifecycleBar({ report }: { report: Report }) {
               </div>
               <span
                 className={cn(
-                  'truncate text-[11px] font-semibold sm:text-xs',
-                  isCompleted
-                    ? 'text-[#077A57]'
-                    : isCurrent
-                      ? 'text-[#112B44]'
-                      : 'text-[#64748B]',
+                  'text-[12px] font-semibold leading-tight',
+                  isCompleted || isCurrent ? 'text-[#112B44]' : 'text-[#5B687A]',
                 )}
               >
                 {stageLabel}

@@ -74,7 +74,7 @@ export default function PetugasPage() {
       setSelectedTask(null);
       if (res.geotagWarning) {
         notify(
-          `Foto perbaikan terkirim dengan catatan jarak lokasi (${res.distanceMeters ?? '—'} m) untuk diperiksa warga.`,
+          `Foto perbaikan terkirim dengan catatan jarak lokasi (${res.distanceMeters ?? 'tidak tercatat'} m) untuk diperiksa warga.`,
           'info',
         );
       } else {
@@ -147,17 +147,20 @@ export default function PetugasPage() {
       navItems={[
         {
           id: 'dashboard',
+          group: 'Ringkasan',
           label: 'Dashboard',
           icon: <LayoutDashboard className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'active',
+          group: 'Tugas Lapangan',
           label: 'Tugas Aktif',
           count: activeTasks.length,
           icon: <Wrench className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'reopened',
+          group: 'Tugas Lapangan',
           label: 'Dikerjakan Ulang',
           count: reopenedTasks.length,
           alert: true,
@@ -165,6 +168,7 @@ export default function PetugasPage() {
         },
         {
           id: 'all',
+          group: 'Arsip',
           label: 'Semua Tiket',
           count: allAssigned.length,
           icon: <ListChecks className="h-4 w-4" strokeWidth={1.75} />,

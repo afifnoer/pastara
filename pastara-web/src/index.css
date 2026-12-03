@@ -1,326 +1,179 @@
-@import 'tailwindcss';
-@import 'leaflet/dist/leaflet.css';
-@import 'leaflet.markercluster/dist/MarkerCluster.css';
-@import 'leaflet.markercluster/dist/MarkerCluster.Default.css';
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+@import "leaflet.markercluster/dist/MarkerCluster.css";
+@import "leaflet.markercluster/dist/MarkerCluster.Default.css";
 
 @theme {
-  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-navy-900: #0d2236;
-  --color-navy-800: #112b44;
-  --color-navy-700: #1a3d5f;
-  --color-emerald-brand: #0d986e;
-  --color-emerald-aa: #077a57;
-  --color-emerald-aa-hover: #066346;
-  --color-mist: #f4f7fa;
-  --color-ice: #ebf1f6;
-  --color-emerald-tint: #ecfdf5;
-  --color-hairline: #dde5ee;
-  --color-slate-border: #7b8fa6;
+  --color-navy: #112B44;
+  --color-navy-hover: #1A3D5F;
+  --color-emerald-aa: #077A57;
+  --color-emerald-logo: #0D986E;
+  --color-canvas: #F4F7FA;
+  --color-surface: #FFFFFF;
+  --color-ink-muted: #425466;
+  --color-hairline: #DCE3EC;
+  --color-input-border: #7B8FA6;
 }
 
-:root {
-  color-scheme: light;
-  --ink: #112b44;
-  --ink-muted: #425466;
-  --ink-subtle: #64748b;
-  --brand-emerald: #0d986e;
-  --brand-emerald-aa: #077a57;
-  --surface: #ffffff;
-  --canvas: #f4f7fa;
-  --line: #dde5ee;
-  --line-input: #7b8fa6;
-  --in-oklab: ;
-}
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 17px;
+    line-height: 1.58;
+    color: #112B44;
+    background-color: #FFFFFF;
+    scrollbar-gutter: stable;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
 
-@supports (background: linear-gradient(in oklab, white, black)) {
-  :root {
-    --in-oklab: in oklab;
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: #FFFFFF;
+    color: #112B44;
+    overflow-x: clip;
+  }
+
+  /* Base-layer interaction affordances (antislop R-39) */
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  label:has(input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled)),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  /* Ensure mobile virtual keyboard never hides a focused form field */
+  input,
+  textarea,
+  select {
+    scroll-margin-bottom: 120px;
+  }
+
+  :focus-visible {
+    outline: 2.5px solid #077A57;
+    outline-offset: 2px;
+  }
+
+  .bg-\[\#112B44\] :focus-visible {
+    outline-color: #34D399;
   }
 }
 
-html {
-  /* Larger, comfortable global root font scale (17px base = ~6% larger across all rem sizes) */
-  font-size: 17px;
-}
-
-html,
-body {
-  margin: 0;
-  padding: 0;
-  background-color: var(--canvas);
-  color: var(--ink);
-  font-family: var(--font-sans);
-  line-height: 1.58;
-  -webkit-font-smoothing: antialiased;
-  overflow-x: clip;
-}
-
-.font-display {
-  font-family: var(--font-display);
+.fluid-hero-title {
+  font-size: clamp(2rem, 1.35rem + 2.4vw, 2.85rem);
+  line-height: 1.14;
   letter-spacing: -0.025em;
+}
+
+.fluid-section-title {
+  font-size: clamp(1.5rem, 1.15rem + 1.3vw, 2.05rem);
+  line-height: 1.22;
+  letter-spacing: -0.02em;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Soft Daylight Layered Elevation */
-.daylight-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow:
-    0 1px 2px rgba(17, 43, 68, 0.04),
-    0 10px 24px -12px rgba(17, 43, 68, 0.09);
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-.daylight-hero-tint {
-  background: linear-gradient(180deg var(--in-oklab), #ffffff 0%, #f8fafc 100%);
+.visually-hidden:focus {
+  position: fixed;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
 }
 
-/* Subtle living status pulse (opt-in motion per Modern Web Guidance: motion) */
-@keyframes soft-ping {
-  0% {
-    transform: scale(1);
-    opacity: 0.65;
-  }
-  75%,
-  100% {
-    transform: scale(2.2);
-    opacity: 0;
-  }
-}
-
-.live-pulse-ring {
-  opacity: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .live-pulse-ring {
-    animation: soft-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
-  }
-}
-
-/* Visually hidden utility (Modern Web Guidance: accessibility) */
-.visually-hidden:where(:not(:focus-within, :active)) {
-  position: absolute !important;
-  clip-path: inset(50%) !important;
-  overflow: hidden !important;
-  width: 1px !important;
-  height: 1px !important;
-  margin: -1px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  white-space: nowrap !important;
-}
-
-/* Visible keyboard focus (WCAG 2.4.7 & 1.4.11 >= 3:1) */
-:focus-visible {
-  outline: 2.5px solid var(--ink);
-  outline-offset: 2px;
-}
-
-/* Scrollable containers with layout stability (Modern Web Guidance: css-layout) */
 .stable-scroll {
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-gutter: stable;
-  overscroll-behavior: contain;
 }
 
-/* Clean custom <select> without duplicate native browser arrow */
-select.civic-select {
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  appearance: none;
-  background-image: none;
-}
-
-/* Coarse pointer touch target elevation */
-@media (pointer: coarse) {
-  .civic-control {
-    min-block-size: 48px;
-    font-size: max(1rem, 1em);
-  }
-}
-
-/* Native <dialog> — Modern Web Guidance: dialog */
-dialog.pastara-dialog {
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 0;
-  margin: auto;
-  max-width: min(580px, calc(100% - 2rem));
-  width: 100%;
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow:
-    0 24px 48px -12px rgba(17, 43, 68, 0.2),
-    0 4px 12px -2px rgba(17, 43, 68, 0.08);
-}
-
-dialog.pastara-dialog:modal {
-  overscroll-behavior: contain;
-}
-
-dialog.pastara-dialog::backdrop {
-  background: rgba(17, 43, 68, 0.42);
-  backdrop-filter: blur(3px);
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-
-/* Accessible Single-Row Tabs */
-.mwg-tablist {
-  display: flex;
-  overflow-x: auto;
-  scrollbar-width: none;
-  scroll-snap-type: inline proximity;
-  gap: 4px;
-}
-.mwg-tablist::-webkit-scrollbar {
-  display: none;
-}
-
-.mwg-tab {
-  position: relative;
-  flex: none;
-  scroll-snap-align: start;
-  white-space: nowrap;
-  color: var(--ink-muted);
-  transition: color 150ms ease;
-}
-
-.mwg-tab:hover {
-  color: var(--ink);
-}
-
-.mwg-tab[aria-selected='true'] {
-  color: var(--ink);
-}
-
-/* Responsive @container Data Table */
-.table-wrapper {
-  overflow: auto;
-  max-inline-size: 100%;
+.civic-table-wrap {
   container-type: inline-size;
-  overscroll-behavior-x: contain;
 }
 
 .civic-table {
   width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
+  border-collapse: collapse;
 }
 
-.civic-table thead {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-  background: var(--canvas);
+dialog.pastara-dialog {
+  margin: auto;
+  max-height: min(88dvh, 840px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #DCE3EC;
+  border-radius: 12px;
+  padding: 0;
+  background: #FFFFFF;
+  color: #112B44;
+  box-shadow: 0 20px 50px -16px rgba(17, 43, 68, 0.25);
 }
 
-.civic-table tbody th {
-  background: var(--surface);
-  text-align: left;
+dialog.pastara-dialog::backdrop {
+  background: rgba(17, 43, 68, 0.52);
+  backdrop-filter: blur(3px);
 }
 
-@container (width < 700px) {
-  .civic-table,
-  .civic-table thead,
-  .civic-table tbody,
-  .civic-table tr,
-  .civic-table th,
-  .civic-table td {
-    display: block;
-  }
-
-  .civic-table thead {
-    display: none;
-  }
-
-  .civic-table tbody tr {
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    margin-block-end: 12px;
-    padding: 14px;
-    background: var(--surface);
-  }
-
-  .civic-table tbody th {
-    padding: 0 0 10px 0;
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 10px;
-  }
-
-  .civic-table tbody td {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 6px 0;
-    text-align: right;
-  }
-
-  .civic-table tbody td::before {
-    content: attr(data-label);
-    color: var(--ink-subtle);
-    font-weight: 500;
-    text-align: left;
-    padding-right: 12px;
-  }
-}
-
-/* Accessible Native Range Slider Overlay for Before-After Comparison */
-.ba-range {
-  -webkit-appearance: none;
-  appearance: none;
-  background: transparent;
-  cursor: ew-resize;
-  touch-action: pan-y;
-}
-
-.ba-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 48px;
-  height: 48px;
-  background: transparent;
-  border: 0;
-}
-
-.pju-after-photo {
-  filter: brightness(1.65) contrast(1.06) saturate(1.1);
-}
-
-/* Leaflet map refinements */
 .leaflet-container {
   font-family: var(--font-sans);
-  background: #dce7ee;
+  z-index: 1;
 }
 
-.leaflet-tile-pane {
-  filter: saturate(0.72) contrast(0.98) brightness(1.02);
+.marker-cluster-small,
+.marker-cluster-medium,
+.marker-cluster-large {
+  background-color: rgba(17, 43, 68, 0.16);
 }
 
-.pastara-cluster {
-  background: rgba(17, 43, 68, 0.94);
-  color: #ffffff;
-  border: 2px solid #ffffff;
-  border-radius: 9999px;
+.marker-cluster-small div,
+.marker-cluster-medium div,
+.marker-cluster-large div {
+  background-color: #112B44;
+  color: #FFFFFF;
   font-family: var(--font-mono);
-  font-size: 12px;
   font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow:
-    0 6px 16px rgba(17, 43, 68, 0.25),
-    0 1px 3px rgba(17, 43, 68, 0.14);
+  font-size: 12px;
 }
 
-@media (forced-colors: active) {
-  .mwg-tab[aria-selected='true'] {
-    border-block-end: 2px solid Highlight;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

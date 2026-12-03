@@ -913,7 +913,7 @@ export function createInitialSeed(): PastaraStoreData {
       resolutionTrack: status === 'BUDGET_SCHEDULED' ? 'APBD' : status === 'ROUTED_TO_UNIT' || status === 'REJECTED' ? null : 'OPERATIONAL',
       status,
       currentCycle: 1,
-      title: `${tpl.title} — ${village.name}`,
+      title: `${tpl.title}, ${village.name}`,
       descriptionSanitized: `${tpl.desc} Lokasi berada di wilayah ${village.name}, Kecamatan ${district.name}.`,
       districtId: district.id,
       villageId: village.id,
@@ -1029,7 +1029,7 @@ export function createInitialSeed(): PastaraStoreData {
         actionType: 'BUDGET_SCHEDULED',
         fromStatus: 'ROUTED_TO_UNIT',
         toStatus: 'BUDGET_SCHEDULED',
-        note: `Dijadwalkan ke APBD ${r.budgetSchedule.fiscalYear} (${r.budgetSchedule.targetQuarter}) — No. RKA ${r.budgetSchedule.proposalRefNumber}.`,
+        note: `Masuk jadwal anggaran ${r.budgetSchedule.fiscalYear} (${r.budgetSchedule.targetQuarter}), nomor dokumen ${r.budgetSchedule.proposalRefNumber}.`,
         createdAt: r.budgetSchedule.scheduledAt,
       });
     } else if (r.status === 'REJECTED') {

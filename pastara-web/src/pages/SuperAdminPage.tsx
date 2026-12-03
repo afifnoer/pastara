@@ -95,7 +95,7 @@ export default function SuperAdminPage() {
       setTempCreds({
         email: res.user.email,
         tempPassword: res.tempPassword,
-        label: 'Akun baru dibuat — kata sandi sementara',
+        label: 'Akun baru dibuat (kata sandi sementara)',
       });
       setName('');
       setEmail('');
@@ -224,7 +224,7 @@ export default function SuperAdminPage() {
   const categories = data?.categories ?? [];
   const reports = data?.reports ?? [];
   const unitName = (id: string | null) =>
-    id ? (units.find((u) => u.id === id)?.name ?? '—') : '—';
+    id ? (units.find((u) => u.id === id)?.name ?? 'Tanpa unit') : 'Tanpa unit';
 
   const filteredLogs = (data?.auditLogs ?? []).filter((l) => {
     if (!auditFilter.trim()) return true;
@@ -283,35 +283,41 @@ export default function SuperAdminPage() {
       navItems={[
         {
           id: 'dashboard',
+          group: 'Ringkasan',
           label: 'Dashboard',
           icon: <LayoutDashboard className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'tickets',
+          group: 'Pemantauan',
           label: 'Semua Tiket',
           count: reports.length,
           icon: <ListChecks className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'users',
+          group: 'Pengelolaan',
           label: 'Pengguna',
           count: data?.users.length,
           icon: <Users className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'units',
+          group: 'Pengelolaan',
           label: 'Dinas / Unit',
           count: units.length,
           icon: <Building2 className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'categories',
+          group: 'Pengelolaan',
           label: 'Kategori',
           count: categories.length,
           icon: <SlidersHorizontal className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'audit',
+          group: 'Pemantauan',
           label: 'Aktivitas Sistem',
           count: data?.auditLogs.length,
           icon: <FileClock className="h-4 w-4" strokeWidth={1.75} />,

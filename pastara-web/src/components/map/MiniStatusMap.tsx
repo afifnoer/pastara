@@ -25,8 +25,8 @@ const MINI_MAP_LEGEND = [
 
 export function MiniStatusMap({
   reports,
-  title = 'Peta Sebaran Status Laporan',
-  subtitle = 'Warna titik membedakan status penanganan. Klik titik untuk melihat detail laporan.',
+  title = 'Di mana sebaran laporan saat ini?',
+  subtitle = 'Warna titik membedakan status penanganan. Klik titik untuk membuka detail laporan.',
   onSelectReport,
 }: MiniStatusMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -67,8 +67,8 @@ export function MiniStatusMap({
     if (!map || !layer) return;
 
     layer.clearLayers();
-
     const coords: [number, number][] = [];
+
     reports.forEach((report) => {
       const cfg = STATUS_CONFIG[report.status];
       const marker = L.circleMarker([report.latitude, report.longitude], {
@@ -77,12 +77,12 @@ export function MiniStatusMap({
         color: '#FFFFFF',
         weight: 2,
         opacity: 1,
-        fillOpacity: 0.92,
+        fillOpacity: 0.94,
       });
 
       marker.bindTooltip(
         `<div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;line-height:1.35;">
-          <strong>${report.ticketCode}</strong> — ${cfg.shortLabel}<br/>
+          <strong>${report.ticketCode}</strong> (${cfg.shortLabel})<br/>
           <span>${report.title}</span>
         </div>`,
         { direction: 'top', offset: [0, -6] },
@@ -103,8 +103,7 @@ export function MiniStatusMap({
     if (coords.length === 1) {
       map.setView(coords[0], 13);
     } else if (coords.length > 1) {
-      const bounds = L.latLngBounds(coords);
-      map.fitBounds(bounds, { padding: [26, 26], maxZoom: 13 });
+      map.fitBounds(L.latLngBounds(coords), { padding: [26, 26], maxZoom: 13 });
     } else {
       map.setView([CILACAP_CENTER.lat, CILACAP_CENTER.lng], 11);
     }
@@ -114,7 +113,7 @@ export function MiniStatusMap({
     <section className="flex h-full flex-col rounded-xl border border-[#DCE3EC] bg-white p-5 sm:p-6">
       <div className="mb-4">
         <h3 className="text-[18px] font-bold tracking-tight text-[#112B44]">{title}</h3>
-        <p className="mt-1 text-[14px] text-[#5B687A]">{subtitle}</p>
+        <p className="mt-1 text-[14px] text-[#425466]">{subtitle}</p>
       </div>
 
       <div
@@ -123,14 +122,14 @@ export function MiniStatusMap({
         aria-label="Peta mini sebaran laporan Kabupaten Cilacap"
       />
 
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-[#E8EDF3] pt-3">
+      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-[#DCE3EC] pt-3">
         {MINI_MAP_LEGEND.map((item) => (
           <span
             key={item.label}
-            className="inline-flex items-center gap-2 text-[13px] font-medium text-[#334155]"
+            className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#112B44]"
           >
             <span
-              className="h-3 w-3 shrink-0 rounded-full border border-white shadow-xs"
+              className="h-3 w-3 shrink-0 rounded-full border border-white shadow-2xs"
               style={{ backgroundColor: item.color }}
               aria-hidden="true"
             />
