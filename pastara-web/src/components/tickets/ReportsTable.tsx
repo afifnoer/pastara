@@ -148,7 +148,7 @@ export function ReportsTable({
                   <th scope="col" className="w-[15%] px-3.5 py-3.5">
                     Status
                   </th>
-                  <th scope="col" className="w-[18%] px-3.5 py-3.5 text-right">
+                  <th scope="col" className="w-[18%] px-3.5 py-3.5 text-center">
                     Aksi
                   </th>
                 </tr>
@@ -214,8 +214,8 @@ export function ReportsTable({
                         <StatusIndicator status={report.status} compact className="text-[13px]" />
                       </td>
 
-                      <td className="px-3.5 py-3.5 align-top text-right">
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <td className="px-3.5 py-3.5 align-middle text-center">
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
                           {renderRowAction?.(report)}
                           <Link
                             to={`/tiket/${report.ticketCode}`}

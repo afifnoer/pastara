@@ -143,16 +143,7 @@ export function WorkspaceShell<T extends string = string>({
           <span className="text-[12px] font-semibold text-[#5B687A]">Cilacap</span>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-          <div className="rounded-xl bg-[#112B44] p-4 text-white">
-            <div className="font-mono text-[12px] font-bold tracking-wider text-[#34D399] uppercase">
-              {roleBadge}
-            </div>
-            {unitLabel && (
-              <div className="mt-1 text-[16px] font-bold leading-snug text-white">{unitLabel}</div>
-            )}
-          </div>
-
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {renderNavList(false)}
         </div>
 
