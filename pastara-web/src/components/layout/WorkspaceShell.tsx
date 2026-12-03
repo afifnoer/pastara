@@ -250,38 +250,13 @@ export function WorkspaceShell<T extends string = string>({
           )}
         </div>
 
-        {/* Workspace Identity & Nav */}
+        {/* Workspace Navigation */}
         <div
           className={cn(
             'sidebar-scroll min-h-0 flex-1 overflow-y-auto',
-            collapsed ? 'space-y-3 px-2 py-3.5' : 'space-y-5 px-3 py-4',
+            collapsed ? 'px-2 py-3.5' : 'px-3 py-4',
           )}
         >
-          {collapsed ? (
-            <div
-              title={`${roleTitleCase}${unitLabel ? ` · ${unitLabel}` : ''}`}
-              className="mx-auto flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] font-mono text-[12px] font-bold text-[#112B44]"
-            >
-              {userInitials}
-            </div>
-          ) : (
-            <div className="flex items-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#112B44] font-mono text-[12px] font-bold text-white">
-                {userInitials}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-mono text-[10.5px] font-bold tracking-wider text-[#077A57] uppercase">
-                  {roleBadge}
-                </div>
-                {unitLabel && (
-                  <div className="truncate text-[13.5px] font-semibold leading-snug text-[#112B44]">
-                    {unitLabel}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
           {renderNavList(collapsed, false)}
         </div>
 
@@ -388,23 +363,7 @@ export function WorkspaceShell<T extends string = string>({
               </button>
             </div>
 
-            <div className="sidebar-scroll min-h-0 flex-1 space-y-4 overflow-y-auto p-3.5">
-              <div className="flex items-center gap-2.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-2.5">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#112B44] font-mono text-[12px] font-bold text-white">
-                  {userInitials}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-mono text-[10.5px] font-bold tracking-wider text-[#077A57] uppercase">
-                    {roleBadge}
-                  </div>
-                  {unitLabel && (
-                    <div className="truncate text-[13.5px] font-semibold text-[#112B44]">
-                      {unitLabel}
-                    </div>
-                  )}
-                </div>
-              </div>
-
+            <div className="sidebar-scroll min-h-0 flex-1 overflow-y-auto p-3.5">
               {renderNavList(false, true)}
             </div>
 
