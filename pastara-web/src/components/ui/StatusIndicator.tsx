@@ -9,18 +9,15 @@ interface StatusIndicatorProps {
   className?: string;
 }
 
-/**
- * Quiet editorial status indicator (6px dot + plain Indonesian text, WCAG 1.4.1 & NFR-014).
- */
 export function StatusIndicator({ status, compact = false, className }: StatusIndicatorProps) {
   const cfg = STATUS_CONFIG[status];
   return (
     <span
-      className={cn('inline-flex items-center gap-1.5 text-[13px] font-semibold leading-tight', className)}
+      className={cn('inline-flex items-center gap-2 text-[14px] font-semibold leading-tight', className)}
       style={{ color: cfg.textColor }}
     >
       <span
-        className="h-1.5 w-1.5 shrink-0 rounded-full"
+        className="h-2 w-2 shrink-0 rounded-full"
         style={{ backgroundColor: cfg.dotColor }}
         aria-hidden="true"
       />
@@ -38,8 +35,8 @@ export function RiskFlag({
 }) {
   if (kind === 'secret') {
     return (
-      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#112B44]">
-        <Lock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+      <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#112B44]">
+        <Lock className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
         <span>{label}</span>
       </span>
     );
@@ -51,8 +48,8 @@ export function RiskFlag({
         ? 'text-[#1E40AF]'
         : 'text-[#92400E]';
   return (
-    <span className={cn('inline-flex items-center gap-1 text-xs font-semibold', color)}>
-      <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+    <span className={cn('inline-flex items-center gap-1.5 text-[13px] font-semibold', color)}>
+      <AlertTriangle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />
       <span>{label}</span>
     </span>
   );

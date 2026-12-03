@@ -267,11 +267,11 @@ export default function TicketDetailPage() {
               </div>
 
               {report.officerLastNote && (
-                <div className="rounded-xl border border-[#DDE5EE] border-l-4 border-l-[#0D986E] bg-[#ECFDF5]/55 p-4 space-y-1">
-                  <div className="text-sm font-bold text-[#112B44]">
+                <div className="space-y-1 rounded-xl border border-[#077A57]/30 bg-[#ECFDF5] p-4">
+                  <div className="text-sm font-bold text-[#065F46]">
                     Catatan Tindakan Petugas ({unitName})
                   </div>
-                  <p className="text-sm leading-relaxed text-[#334155]">{report.officerLastNote}</p>
+                  <p className="text-sm leading-relaxed text-[#112B44]">{report.officerLastNote}</p>
                 </div>
               )}
 
@@ -290,7 +290,7 @@ export default function TicketDetailPage() {
                   <div className="inline-flex items-center gap-2 font-display text-base font-bold text-[#1E40AF]">
                     <Calendar className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                     <span>
-                      Komitmen Anggaran APBD {report.budgetSchedule.fiscalYear} — Target{' '}
+                      Komitmen Anggaran APBD {report.budgetSchedule.fiscalYear}, Target{' '}
                       {report.budgetSchedule.targetQuarter}
                     </span>
                   </div>

@@ -43,145 +43,139 @@ export default function LoginPage() {
       const user = await login(values.email, values.password);
       notify(`Selamat datang, ${user.name}.`, 'success');
       const from = (location.state as { from?: string } | null)?.from;
-      navigate(from || getDefaultRouteForRole(user.role), { replace: true });
+      navigate(from ?? getDefaultRouteForRole(user.role), { replace: true });
     } catch (err) {
-      setServerError(err instanceof PastaraApiError ? err.message : 'Email atau kata sandi salah.');
+      setServerError(
+        err instanceof PastaraApiError
+          ? err.message
+          : 'Gagal masuk. Periksa kembali email dan kata sandi Anda.',
+      );
     }
   };
 
   return (
-    <div className="flex min-h-[calc(100dvh-64px)] items-center justify-center bg-[#F4F7FA] px-4 py-12">
-      <div className="daylight-card w-full max-w-md overflow-clip rounded-2xl bg-white">
-        <div className="h-1.5 w-full bg-[#112B44]">
-          <div className="h-full w-32 bg-[#0D986E]" />
-        </div>
-
-        <div className="p-7 sm:p-9 space-y-6">
-          <div className="text-center space-y-2">
+    <div className="flex min-h-[calc(100dvh-64px)] items-center justify-center bg-[#F4F7FA] px-4 py-10 sm:px-6">
+      <div className="w-full max-w-[460px] space-y-5">
+        <div className="rounded-xl border border-[#DCE3EC] bg-white p-6 shadow-md sm:p-9">
+          <div className="mb-7 space-y-2 text-center">
             <div className="flex justify-center">
               <PastaraLogo />
             </div>
-            <h1 className="pt-2 font-display text-2xl font-extrabold tracking-tight text-[#112B44]">
+            <h1 className="pt-2 font-display text-[26px] font-extrabold tracking-tight text-[#112B44]">
               Masuk ke PASTARA
             </h1>
-            <p className="text-[15px] text-[#425466] leading-relaxed">
-              Masuk dengan akun Anda untuk membuat laporan atau memantau penanganannya.
+            <p className="m-0 text-[15px] text-[#425466]">
+              Gunakan email dan kata sandi akun Anda untuk melanjutkan.
             </p>
           </div>
 
           {serverError && (
             <div
               role="alert"
-              className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-medium text-[#991B1B]"
+              className="mb-5 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-[15px] font-medium text-[#991B1B]"
             >
               {serverError}
             </div>
           )}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
             <div>
-              <label
-                htmlFor="login-email"
-                className="mb-1.5 block text-[15px] font-semibold text-[#112B44]"
-              >
-                Email
+              <label htmlFor="login-email" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
+                Alamat Email
               </label>
               <Input
                 id="login-email"
                 type="email"
                 autoComplete="email"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                placeholder="nama@contoh.id"
-                aria-invalid={errors.email ? 'true' : undefined}
+                placeholder="nama@email.com"
                 {...register('email')}
               />
               <FieldError message={errors.email?.message} />
             </div>
 
             <div>
-              <label
-                htmlFor="login-password"
-                className="mb-1.5 block text-[15px] font-semibold text-[#112B44]"
-              >
+              <label htmlFor="login-password" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
                 Kata Sandi
               </label>
               <PasswordInput
                 id="login-password"
                 autoComplete="current-password"
                 placeholder="Masukkan kata sandi"
-                aria-invalid={errors.password ? 'true' : undefined}
                 {...register('password')}
               />
               <FieldError message={errors.password?.message} />
             </div>
 
-            <Button type="submit" size="lg" variant="primary" className="w-full" isLoading={isSubmitting}>
+            <Button type="submit" variant="primary" size="lg" className="w-full" isLoading={isSubmitting}>
               Masuk
             </Button>
           </form>
 
-          <p className="text-center text-[15px] text-[#425466]">
+          <p className="mt-6 mb-0 border-t border-[#DCE3EC] pt-5 text-center text-[15px] text-[#425466]">
             Belum punya akun warga?{' '}
-            <Link to="/daftar" className="font-bold text-[#077A57] hover:underline">
-              Daftar di sini
+            <Link to="/daftar" className="font-bold text-[#077A57] no-underline hover:underline">
+              Daftar Sekarang
             </Link>
           </p>
+        </div>
 
-          {/* Official seeded credentials guide (NO 1-Click bypass per OS-13 & SR-022) */}
-          <div className="border-t border-[#DDE5EE] pt-4">
-            <button
-              type="button"
-              onClick={() => setShowAccounts((v) => !v)}
-              aria-expanded={showAccounts}
-              className="flex min-h-[44px] w-full items-center justify-between text-left text-sm font-semibold text-[#425466] hover:text-[#112B44] cursor-pointer bg-transparent border-0 p-0"
-            >
-              <span>Daftar akun uji coba per peran</span>
-              {showAccounts ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </button>
+        <div className="rounded-xl border border-[#DCE3EC] bg-white p-4">
+          <button
+            type="button"
+            onClick={() => setShowAccounts((v) => !v)}
+            aria-expanded={showAccounts}
+            className="flex min-h-[44px] w-full items-center justify-between border-0 bg-transparent px-1 text-left text-[14px] font-semibold text-[#112B44]"
+          >
+            <span>Daftar akun uji coba per peran</span>
+            {showAccounts ? (
+              <ChevronUp className="h-4 w-4 text-[#425466]" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-[#425466]" aria-hidden="true" />
+            )}
+          </button>
 
-            {showAccounts && (
-              <div className="mt-2.5 space-y-2.5">
-                <p className="text-xs text-[#64748B] leading-relaxed">
-                  Klik akun untuk mengisi formulir, lalu tekan tombol Masuk. Kata sandi semua akun uji:{' '}
-                  <code className="font-mono font-bold text-[#112B44]">Pastara2027</code>
-                </p>
-                <div className="stable-scroll max-h-56 divide-y divide-[#DDE5EE] rounded-xl border border-[#DDE5EE]">
-                  {DEMO_ACCOUNTS_INFO.map((acc) => (
-                    <button
-                      key={acc.email}
-                      type="button"
+          {showAccounts && (
+            <div className="mt-3 space-y-2 border-t border-[#DCE3EC] pt-3">
+              <p className="m-0 text-[13px] text-[#425466]">
+                Klik tombol Isi untuk memasukkan email dan kata sandi ke kolom di atas, lalu tekan
+                tombol Masuk.
+              </p>
+              <div className="divide-y divide-[#DCE3EC] rounded-lg border border-[#DCE3EC]">
+                {DEMO_ACCOUNTS_INFO.map((acc) => (
+                  <div key={acc.email} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <div className="text-[14px] font-bold text-[#112B44]">{acc.role}</div>
+                      <div className="truncate font-mono text-[12px] text-[#425466]">{acc.email}</div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
                       onClick={() => {
                         setValue('email', acc.email, { shouldValidate: true });
                         setValue('password', acc.password, { shouldValidate: true });
+                        setServerError(null);
                       }}
-                      className="flex min-h-[48px] w-full items-center justify-between gap-2 bg-white px-3.5 py-2 text-left hover:bg-[#F4F7FA] cursor-pointer border-0"
                     >
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-[#112B44]">{acc.role}</div>
-                        <div className="truncate font-mono text-xs text-[#64748B]">{acc.email}</div>
-                      </div>
-                      <span className="shrink-0 rounded-md bg-[#ECFDF5] px-2.5 py-1 text-xs font-bold text-[#077A57]">
-                        Isi
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
+                      Isi
+                    </Button>
+                  </div>
+                ))}
+              </div>
+              <div className="pt-2">
+                <Button
+                  size="sm"
+                  variant="ghost"
                   onClick={() => {
                     resetSimulationData();
-                    notify('Data simulasi dikembalikan ke kondisi awal.', 'info');
+                    notify('Data simulasi Cilacap telah dikembalikan ke kondisi awal.', 'info');
                   }}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#112B44] cursor-pointer bg-transparent border-0"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Atur ulang data simulasi
-                </button>
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <span>Reset Data Simulasi</span>
+                </Button>
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -169,7 +169,7 @@ export const STATUS_CONFIG: Record<TicketStatus, StatusConfig> = {
     isFinal: false,
   },
   VERIFIED_CLOSED: {
-    label: 'Selesai — Disetujui Warga',
+    label: 'Selesai (Disetujui Warga)',
     shortLabel: 'Sudah Selesai',
     dotColor: '#077A57',
     textColor: '#065F46',
@@ -187,7 +187,7 @@ export const STATUS_CONFIG: Record<TicketStatus, StatusConfig> = {
     isFinal: true,
   },
   CLOSED_BY_AUDIT: {
-    label: 'Selesai — Putusan Inspektorat',
+    label: 'Selesai (Putusan Inspektorat)',
     shortLabel: 'Selesai Inspektorat',
     dotColor: '#166534',
     textColor: '#14532D',

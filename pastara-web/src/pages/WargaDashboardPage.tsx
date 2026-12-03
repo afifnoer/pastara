@@ -87,23 +87,27 @@ export default function WargaDashboardPage() {
       navItems={[
         {
           id: 'dashboard',
+          group: 'Ringkasan',
           label: 'Dashboard',
           icon: <LayoutDashboard className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'own',
+          group: 'Daftar Laporan',
           label: 'Laporan Saya',
           count: own.length,
           icon: <FileText className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'watched',
+          group: 'Daftar Laporan',
           label: 'Laporan Dipantau',
           count: watched.length,
           icon: <BookmarkCheck className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'all',
+          group: 'Daftar Laporan',
           label: 'Semua Tiket',
           count: allRelated.length,
           icon: <ListChecks className="h-4 w-4" strokeWidth={1.75} />,

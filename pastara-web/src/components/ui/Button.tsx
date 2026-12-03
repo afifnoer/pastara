@@ -1,32 +1,33 @@
 import { cva, type VariantProps } from 'class-variance-authority';
-import { Loader2 } from 'lucide-react';
 import type { ButtonHTMLAttributes } from 'react';
 import { cn } from '@/lib/cn';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-lg text-[15px] font-semibold transition-all duration-150 cursor-pointer disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors select-none active:scale-[0.99] disabled:opacity-55',
   {
     variants: {
       variant: {
-        primary: 'bg-[#112B44] text-white hover:bg-[#1A3D5F] shadow-[0_1px_2px_rgba(17,43,68,0.16)]',
-        emerald: 'bg-[#077A57] text-white hover:bg-[#066346] shadow-[0_1px_2px_rgba(7,122,87,0.18)]',
-        apbd: 'bg-[#1D4ED8] text-white hover:bg-[#1E40AF]',
-        danger: 'bg-[#B91C1C] text-white hover:bg-[#991B1B]',
-        dangerOutline: 'border border-[#DC2626] bg-white text-[#991B1B] hover:bg-[#FEF2F2]',
-        outline: 'border border-[#7B8FA6] bg-white text-[#112B44] hover:border-[#112B44] hover:bg-[#F4F7FA]',
-        subtle: 'border border-[#DDE5EE] bg-[#F4F7FA] text-[#112B44] hover:bg-[#EBF1F6]',
-        ghost: 'bg-transparent text-[#425466] hover:bg-[#EBF1F6] hover:text-[#112B44]',
+        primary: 'bg-[#112B44] text-white hover:bg-[#1A3D5F] active:bg-[#0C2034]',
+        emerald: 'bg-[#077A57] text-white hover:bg-[#065F46] active:bg-[#054E3A]',
+        apbd: 'bg-[#1E40AF] text-white hover:bg-[#1D4ED8] active:bg-[#1E3A8A]',
+        danger: 'bg-[#991B1B] text-white hover:bg-[#7F1D1D] active:bg-[#691717]',
+        dangerOutline:
+          'border border-[#B91C1C] bg-white text-[#991B1B] hover:bg-[#FEF2F2] active:bg-[#FEE2E2]',
+        outline:
+          'border border-[#7B8FA6] bg-white text-[#112B44] hover:border-[#112B44] hover:bg-[#F4F7FA] active:bg-[#E2E8F0]',
+        subtle: 'bg-[#F4F7FA] text-[#112B44] hover:bg-[#E2E8F0] active:bg-[#CBD5E1]',
+        ghost: 'bg-transparent text-[#425466] hover:bg-[#F4F7FA] hover:text-[#112B44]',
       },
       size: {
-        default: 'min-h-[46px] px-5 py-2.5',
-        lg: 'min-h-[52px] px-6 py-3 text-base',
-        sm: 'min-h-[42px] px-3.5 py-2 text-sm',
+        sm: 'min-h-[44px] px-4 text-[14px]',
+        md: 'min-h-[46px] px-5 text-[15px]',
+        lg: 'min-h-[52px] px-7 text-[16px]',
         icon: 'min-h-[44px] min-w-[44px] p-0',
       },
     },
     defaultVariants: {
       variant: 'primary',
-      size: 'default',
+      size: 'md',
     },
   },
 );
@@ -51,11 +52,11 @@ export function Button({
     <button
       type={type}
       disabled={disabled || isLoading}
+      aria-busy={isLoading || undefined}
       className={cn(buttonVariants({ variant, size }), className)}
       {...props}
     >
-      {isLoading && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} aria-hidden="true" />}
-      {children}
+      {isLoading ? 'Memproses...' : children}
     </button>
   );
 }

@@ -266,54 +266,63 @@ export default function AdminUnitPage() {
       navItems={[
         {
           id: 'dashboard',
+          group: 'Ringkasan',
           label: 'Dashboard',
           icon: <LayoutDashboard className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'all',
+          group: 'Daftar Laporan',
           label: 'Semua Tiket',
           count: allReports.length,
           icon: <ListChecks className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'verify',
+          group: 'Antrean Kerja',
           label: 'Belum Dikerjakan',
           count: countByTab('verify'),
           icon: <Inbox className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'progress',
+          group: 'Antrean Kerja',
           label: 'Sedang Dikerjakan',
           count: countByTab('progress'),
           icon: <Wrench className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'apbd',
+          group: 'Antrean Kerja',
           label: 'Masuk Anggaran',
           count: countByTab('apbd'),
           icon: <CalendarClock className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'signoff',
+          group: 'Pantauan',
           label: 'Konfirmasi Warga',
           count: countByTab('signoff'),
           icon: <Clock className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'disputed',
-          label: 'Diperiksa Inspektorat',
+          group: 'Pantauan',
+          label: 'Perlu Diperiksa',
           count: countByTab('disputed'),
           alert: true,
           icon: <Scale className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'closed',
+          group: 'Arsip',
           label: 'Sudah Selesai',
           count: countByTab('closed'),
           icon: <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'rejected',
+          group: 'Arsip',
           label: 'Ditolak',
           count: countByTab('rejected'),
           icon: <XCircle className="h-4 w-4" strokeWidth={1.75} />,
@@ -359,7 +368,7 @@ export default function AdminUnitPage() {
         />
       )}
 
-      {/* Modal Kelola Disposisi (Tanpa Tombol Tutup / Selesai — BR-001) */}
+      {/* Disposition modal: no direct Close/Selesai button per BR-001 */}
       <ModalDialog
         open={Boolean(activeReport)}
         onClose={() => setManagedReportId(null)}

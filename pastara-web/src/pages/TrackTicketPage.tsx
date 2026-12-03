@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Search, ShieldCheck } from 'lucide-react';
-import { CilacapTopoPattern } from '@/components/brand/CilacapTopoPattern';
+import { Lock, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { pastaraService } from '@/services/pastaraService';
@@ -50,35 +49,30 @@ export default function TrackTicketPage() {
 
   return (
     <div className="min-h-[calc(100dvh-64px)] bg-[#F4F7FA]">
-      <section className="relative overflow-clip border-b border-[#DCE3EC] bg-white">
-        <CilacapTopoPattern className="pointer-events-none absolute inset-0 h-full w-full opacity-55" />
-        <div className="relative mx-auto max-w-2xl px-4 py-12 text-center sm:px-6">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#DCE3EC] bg-[#F4F7FA] px-4 py-1.5 text-[13px] font-bold text-[#077A57]">
-            <ShieldCheck className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            <span>Cek Perkembangan &amp; Laporan Rahasia</span>
-          </div>
-          <h1 className="font-display text-[30px] font-extrabold tracking-tight text-[#112B44] sm:text-[36px]">
+      <section className="border-b border-[#DCE3EC] bg-white">
+        <div className="mx-auto max-w-2xl px-4 py-12 text-center sm:px-6">
+          <h1 className="fluid-section-title m-0 font-display font-extrabold text-[#112B44]">
             Lacak Laporan Anda
           </h1>
-          <p className="mt-2.5 text-[16px] leading-relaxed text-[#425466]">
-            Lihat status pengerjaan, foto bukti perbaikan, dan konfirmasi penyelesaian cukup
-            dengan kode tiket.
+          <p className="mt-2.5 mb-0 text-[16px] leading-relaxed text-[#425466]">
+            Lihat perkembangan penanganan, foto bukti perbaikan, dan lakukan konfirmasi penyelesaian
+            menggunakan kode tiket.
           </p>
         </div>
       </section>
 
       <div className="mx-auto max-w-xl px-4 py-10 sm:px-6">
-        <div className="space-y-6 rounded-2xl border border-[#DCE3EC] bg-white p-6 shadow-xs sm:p-8">
+        <div className="space-y-6 rounded-xl border border-[#DCE3EC] bg-white p-6 shadow-xs sm:p-8">
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-[15px] font-medium text-[#991B1B]"
+              className="rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-[15px] font-medium text-[#991B1B]"
             >
               {error}
             </div>
           )}
 
-          <search>
+          <div role="search" aria-label="Pencarian kode tiket">
             <form onSubmit={handleTrack} className="space-y-4">
               <div>
                 <label
@@ -104,15 +98,15 @@ export default function TrackTicketPage() {
               </div>
 
               {needsToken && (
-                <div className="space-y-3 rounded-xl border border-[#0D986E]/35 bg-[#E6F7F1]/70 p-4">
-                  <div className="inline-flex items-center gap-2 text-[15px] font-bold text-[#112B44]">
-                    <Lock className="h-4 w-4 text-[#077A57]" strokeWidth={1.85} aria-hidden="true" />
+                <div className="space-y-3 rounded-lg border border-[#077A57]/35 bg-[#ECFDF5] p-4">
+                  <div className="inline-flex items-center gap-2 text-[15px] font-bold text-[#065F46]">
+                    <Lock className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                     <span>Laporan ini menggunakan Mode Rahasia</span>
                   </div>
                   <div>
                     <label
                       htmlFor="track-token"
-                      className="mb-1.5 block text-[14px] font-medium text-[#425466]"
+                      className="mb-1.5 block text-[14px] font-semibold text-[#112B44]"
                     >
                       Masukkan Kode Rahasia
                     </label>
@@ -137,9 +131,9 @@ export default function TrackTicketPage() {
                 <span>{needsToken ? 'Buka Laporan Rahasia' : 'Lacak Laporan'}</span>
               </Button>
             </form>
-          </search>
+          </div>
 
-          <div className="space-y-3 border-t border-[#E8EDF3] pt-5 text-[14px]">
+          <div className="space-y-3 border-t border-[#DCE3EC] pt-5 text-[14px]">
             <div className="font-semibold text-[#425466]">Contoh kode laporan untuk dicoba:</div>
             <div className="flex flex-wrap gap-2">
               {[
@@ -160,9 +154,9 @@ export default function TrackTicketPage() {
                     setNeedsToken(Boolean(ex.token));
                     setError(null);
                   }}
-                  className="min-h-[42px] cursor-pointer rounded-xl border border-[#DCE3EC] bg-[#F4F7FA] px-3.5 py-2 text-[13px] font-medium text-[#112B44] transition-colors hover:border-[#077A57] hover:bg-[#E6F7F1]"
+                  className="min-h-[44px] rounded-lg border border-[#7B8FA6] bg-white px-3.5 py-2 text-[13px] font-medium text-[#112B44] transition-colors hover:border-[#077A57] hover:bg-[#ECFDF5]"
                 >
-                  <span className="font-mono font-bold">{ex.code}</span> · {ex.label}
+                  <span className="font-mono font-bold">{ex.code}</span>: {ex.label}
                 </button>
               ))}
             </div>

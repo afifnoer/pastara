@@ -1,35 +1,28 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, FileEdit, MapPin, Search, Wrench } from 'lucide-react';
-import { CilacapTopoPattern } from '@/components/brand/CilacapTopoPattern';
+import { Search } from 'lucide-react';
 import { ComplianceGauge } from '@/components/charts/ComplianceGauge';
 import { BeforeAfterSlider } from '@/components/tickets/BeforeAfterSlider';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Input';
 import { pastaraService } from '@/services/pastaraService';
 
-const THREE_STEPS = [
+const PROCESS_STEPS = [
   {
-    number: '01',
+    step: '01',
     title: 'Laporkan',
-    description:
-      'Kirim foto masalah di sekitar Anda dan tandai lokasinya di peta. Laporan langsung diteruskan ke dinas terkait.',
-    icon: FileEdit,
+    body: 'Kirim foto kondisi di lapangan dan tandai lokasinya di peta. Laporan langsung diteruskan ke dinas atau kelurahan yang berwenang.',
   },
   {
-    number: '02',
+    step: '02',
     title: 'Ditangani',
-    description:
-      'Petugas turun ke lapangan untuk memperbaiki masalah dan mengunggah foto hasil perbaikan dari lokasi.',
-    icon: Wrench,
+    body: 'Petugas turun memperbaiki masalah sesuai target waktu dan mengunggah foto hasil perbaikan dari titik lokasi yang sama.',
   },
   {
-    number: '03',
+    step: '03',
     title: 'Konfirmasi Warga',
-    description:
-      'Laporan baru dianggap selesai setelah Anda memeriksa hasilnya. Jika belum beres, Anda bisa menolaknya.',
-    icon: CheckCircle2,
+    body: 'Laporan baru ditutup setelah Anda memeriksa hasilnya. Jika pekerjaan belum beres, Anda dapat menolaknya untuk diperiksa ulang.',
   },
 ] as const;
 
@@ -75,96 +68,93 @@ export default function HomePage() {
 
   return (
     <div className="bg-white">
-      {/* 1. HERO: 1 Pesan Utama, 1 Tombol Utama, Akses Lacak Laporan, 1 Foto Bukti Nyata */}
-      <section className="relative overflow-clip border-b border-[#DCE3EC] bg-white">
-        <CilacapTopoPattern className="pointer-events-none absolute inset-0 h-full w-full opacity-55" />
-
-        <div className="relative mx-auto max-w-[1280px] px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
-          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
-            {/* Kolom Kiri — Fokus Pesan & Aksi */}
-            <div className="space-y-7 lg:col-span-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#DCE3EC] bg-[#F4F7FA] px-4 py-1.5 text-[14px] font-semibold text-[#112B44]">
-                <span className="h-2 w-2 rounded-full bg-[#0D986E]" aria-hidden="true" />
+      {/* Band 1: Pure White Hero (1 headline, 1 primary button, inline tracker, live photo proof) */}
+      <section className="border-b border-[#DCE3EC] bg-white">
+        <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+            <div className="space-y-6 lg:col-span-6">
+              <p className="m-0 text-[15px] font-bold text-[#077A57]">
                 Layanan Pengaduan Resmi Kabupaten Cilacap
-              </div>
+              </p>
 
-              <h1 className="font-display text-[36px] leading-[1.15] font-extrabold tracking-tight text-[#112B44] sm:text-[46px]">
+              <h1 className="fluid-hero-title m-0 font-display font-extrabold text-[#112B44]">
                 Laporkan masalah di sekitar Anda, pastikan benar-benar selesai.
               </h1>
 
-              <p className="max-w-xl text-[17px] leading-relaxed text-[#425466]">
-                Sampaikan keluhan jalan rusak, lampu jalan mati, atau saluran tersumbat. Anda bisa
-                memantau prosesnya dan mengonfirmasi sendiri saat perbaikan selesai.
+              <p className="m-0 max-w-xl text-[17px] leading-relaxed text-[#425466]">
+                Sampaikan keluhan jalan rusak, lampu jalan padam, atau saluran tersumbat. Anda
+                dapat memantau pengerjaan dan mengonfirmasi sendiri saat perbaikan selesai.
               </p>
 
-              {/* Satu Tombol Utama */}
               <div className="pt-1">
                 <Link
                   to="/lapor"
-                  className="inline-flex min-h-[54px] items-center justify-center gap-2.5 rounded-xl bg-[#077A57] px-8 text-[16px] font-bold text-white no-underline shadow-sm transition-colors hover:bg-[#065F46]"
+                  className="inline-flex min-h-[52px] items-center justify-center rounded-lg bg-[#077A57] px-8 text-[16px] font-bold text-white no-underline transition-colors hover:bg-[#065F46]"
                 >
-                  <span>Buat Laporan</span>
-                  <ArrowRight className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                  Buat Laporan
                 </Link>
               </div>
 
-              {/* Akses Cepat Lacak Laporan */}
-              <div className="max-w-lg border-t border-[#E8EDF3] pt-6">
-                <p className="mb-2.5 text-[14px] font-semibold text-[#334155]">
-                  Sudah pernah melapor? Cek perkembangan laporan Anda:
-                </p>
-                <search aria-label="Lacak laporan cepat">
+              <div className="max-w-lg border-t border-[#DCE3EC] pt-6">
+                <label
+                  htmlFor="home-track-input"
+                  className="mb-2.5 block text-[14px] font-semibold text-[#112B44]"
+                >
+                  Sudah melapor? Lacak perkembangan tiket Anda:
+                </label>
+                <div role="search" aria-label="Lacak laporan cepat">
                   <form onSubmit={handleTrack} className="flex flex-col gap-2.5 sm:flex-row">
                     <div className="relative flex-1">
                       <Search
-                        className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#5B687A]"
-                        strokeWidth={1.75}
+                        className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#425466]"
+                        strokeWidth={1.85}
                         aria-hidden="true"
                       />
                       <input
+                        id="home-track-input"
                         type="search"
                         value={quickCode}
                         onChange={(e) => setQuickCode(e.target.value.toUpperCase())}
-                        placeholder="Masukkan kode tiket (contoh: PST-PJU20491)"
-                        aria-label="Masukkan kode tiket laporan"
-                        className="min-h-[48px] w-full rounded-xl border border-[#CDD5E0] bg-white pr-4 pl-10 font-mono text-[15px] text-[#112B44] uppercase placeholder:font-sans placeholder:text-[#64748B] placeholder:normal-case focus:border-[#077A57] focus:outline-none"
+                        placeholder="Kode tiket (contoh: PST-PJU20491)"
+                        className="min-h-[48px] w-full rounded-lg border border-[#7B8FA6] bg-white pr-4 pl-10 font-mono text-[15px] text-[#112B44] uppercase placeholder:font-sans placeholder:text-[#5B687A] placeholder:normal-case focus:border-[#112B44] focus:outline-none"
                       />
                     </div>
                     <Button type="submit" variant="primary" size="lg" className="shrink-0">
                       Lacak Laporan
                     </Button>
                   </form>
-                </search>
+                </div>
               </div>
             </div>
 
-            {/* Kolom Kanan — 1 Contoh Bukti Sebelum & Sesudah yang Bersih */}
             <div className="lg:col-span-6">
-              <div className="overflow-hidden rounded-2xl border border-[#DCE3EC] bg-white p-4 shadow-xs sm:p-5">
+              <div className="rounded-xl border border-[#DCE3EC] bg-[#F4F7FA] p-4 sm:p-5">
                 {heroCase ? (
                   <BeforeAfterSlider
                     photos={heroCase.photos}
                     currentCycle={heroCase.currentCycle}
                     geotagToleranceMeters={heroCase.geotagToleranceMeters}
+                    priority
                   />
                 ) : (
                   <Skeleton className="aspect-[16/10] w-full rounded-xl" />
                 )}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 px-1">
+
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#DCE3EC] pt-3.5">
                   <div>
-                    <p className="text-[16px] font-bold text-[#112B44]">
-                      Perbaikan Lampu Jalan — Sidanegara
+                    <p className="m-0 text-[16px] font-bold text-[#112B44]">
+                      Perbaikan Lampu Jalan di Sidanegara
                     </p>
-                    <p className="text-[14px] text-[#5B687A]">
-                      Geser garis untuk melihat foto sebelum dan sesudah perbaikan
+                    <p className="m-0 mt-0.5 text-[14px] text-[#425466]">
+                      Geser garis untuk membandingkan foto sebelum dan sesudah perbaikan.
                     </p>
                   </div>
                   {heroCase && (
                     <Link
                       to={`/tiket/${heroCase.ticketCode}`}
-                      className="inline-flex min-h-[44px] items-center px-2 text-[14px] font-bold text-[#077A57] no-underline hover:underline"
+                      className="inline-flex min-h-[44px] items-center rounded-lg px-2 text-[15px] font-bold text-[#077A57] no-underline hover:underline"
                     >
-                      Lihat bukti &rarr;
+                      Lihat bukti
                     </Link>
                   )}
                 </div>
@@ -174,122 +164,111 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 2. CARA KERJA PASTARA — 3 Langkah Sederhana */}
-      <section className="border-b border-[#DCE3EC] bg-[#F4F7FA] py-16 sm:py-20">
+      {/* Band 2: Asymmetric Editorial Process Ledger (avoids 3 copy-paste icon cards per R-05/R-14) */}
+      <section className="border-b border-[#DCE3EC] bg-[#F4F7FA] py-14 sm:py-20">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="font-display text-[28px] font-extrabold tracking-tight text-[#112B44] sm:text-[34px]">
-              Cara Kerja PASTARA
-            </h2>
-            <p className="mt-3 text-[16px] text-[#425466]">
-              Tiga langkah sederhana dari laporan masuk sampai masalah benar-benar beres di lapangan.
-            </p>
-          </div>
+          <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+            <div className="space-y-4 lg:col-span-5">
+              <h2 className="fluid-section-title m-0 font-display font-extrabold text-[#112B44]">
+                Cara Kerja PASTARA
+              </h2>
+              <p className="m-0 text-[16px] leading-relaxed text-[#425466]">
+                Tiga tahap yang menjaga agar laporan warga tidak berhenti di meja administrasi.
+                Keputusan akhir penyelesaian tetap berada di tangan pelapor.
+              </p>
+            </div>
 
-          <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {THREE_STEPS.map((step) => {
-              const Icon = step.icon;
-              return (
-                <article
-                  key={step.number}
-                  className="rounded-2xl border border-[#DCE3EC] bg-white p-8"
+            <ol className="m-0 list-none divide-y divide-[#DCE3EC] border-y border-[#DCE3EC] bg-white p-0 lg:col-span-7">
+              {PROCESS_STEPS.map((item) => (
+                <li
+                  key={item.step}
+                  className="grid grid-cols-1 gap-2 px-6 py-6 sm:grid-cols-12 sm:gap-4 sm:px-8"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#E6F7F1] text-[#077A57]">
-                      <Icon className="h-6 w-6" strokeWidth={1.85} aria-hidden="true" />
-                    </span>
-                    <span className="font-mono text-[15px] font-bold text-[#94A3B8]">
-                      {step.number}
-                    </span>
+                  <div className="font-mono text-[15px] font-bold text-[#077A57] sm:col-span-2">
+                    {item.step}
                   </div>
-                  <h3 className="mt-6 text-[20px] font-bold text-[#112B44]">{step.title}</h3>
-                  <p className="mt-2.5 text-[15px] leading-relaxed text-[#425466]">
-                    {step.description}
-                  </p>
-                </article>
-              );
-            })}
+                  <div className="space-y-1.5 sm:col-span-10">
+                    <h3 className="m-0 text-[19px] font-bold text-[#112B44]">{item.title}</h3>
+                    <p className="m-0 text-[15px] leading-relaxed text-[#425466]">{item.body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>
 
-      {/* 3. RINGKASAN KINERJA LAYANAN — Mudah Dipahami Warga */}
-      <section className="bg-white py-16 sm:py-20">
+      {/* Band 3: High-Contrast Deep Navy Accountability Band (RHYTHM 3 contrast + real dataset metrics) */}
+      <section className="bg-[#112B44] py-14 text-white sm:py-20">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
-          <div className="rounded-2xl border border-[#DCE3EC] bg-[#F4F7FA] p-8 sm:p-12">
-            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-              <div className="space-y-4 lg:col-span-5">
-                <h2 className="font-display text-[26px] font-extrabold tracking-tight text-[#112B44] sm:text-[32px]">
-                  Kinerja Layanan Publik Cilacap
-                </h2>
-                <p className="text-[16px] leading-relaxed text-[#425466]">
-                  Semua laporan yang masuk dicatat secara terbuka. Laporan yang masih menunggu
-                  anggaran tahun depan tidak dicampur dengan laporan yang sudah selesai diperbaiki.
-                </p>
-                <div className="flex flex-wrap items-center gap-4 pt-2">
-                  <Link
-                    to="/rapor-opd"
-                    className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[#112B44] px-5 text-[15px] font-bold text-white no-underline transition-colors hover:bg-[#1A3D5F]"
-                  >
-                    <span>Lihat Rapor Lengkap Dinas</span>
-                    <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                  </Link>
-                  <Link
-                    to="/peta"
-                    className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-[#CDD5E0] bg-white px-5 text-[15px] font-semibold text-[#112B44] no-underline transition-colors hover:border-[#112B44]"
-                  >
-                    <MapPin className="h-4 w-4 text-[#077A57]" strokeWidth={1.85} aria-hidden="true" />
-                    <span>Buka Peta Laporan</span>
-                  </Link>
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+            <div className="space-y-5 lg:col-span-5">
+              <h2 className="fluid-section-title m-0 font-display font-extrabold text-white">
+                Kinerja Layanan Publik Cilacap
+              </h2>
+              <p className="m-0 text-[16px] leading-relaxed text-[#D6E4F0]">
+                Angka di samping dihitung langsung dari data laporan warga. Laporan yang masih
+                menunggu anggaran tahun depan dipisahkan dari laporan yang sudah selesai diperbaiki.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-1">
+                <Link
+                  to="/rapor-opd"
+                  className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[#077A57] px-6 text-[15px] font-bold text-white no-underline transition-colors hover:bg-[#065F46]"
+                >
+                  Lihat Rapor Lengkap Dinas
+                </Link>
+                <Link
+                  to="/peta"
+                  className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-white/35 bg-transparent px-6 text-[15px] font-semibold text-white no-underline transition-colors hover:bg-white/10"
+                >
+                  Buka Peta Laporan
+                </Link>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7">
+              {portalQuery.isLoading || !stats ? (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Skeleton className="h-44 w-full bg-white/10" />
+                  <Skeleton className="h-44 w-full bg-white/10" />
                 </div>
-              </div>
+              ) : portalQuery.isError ? (
+                <div className="rounded-xl border border-white/25 p-6 text-[15px] text-[#D6E4F0]">
+                  Gagal memuat ringkasan data layanan. Muat ulang halaman untuk mencoba lagi.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 items-center gap-6 rounded-xl border border-white/15 bg-white/5 p-6 sm:grid-cols-12 sm:p-8">
+                  <div className="sm:col-span-7">
+                    <ComplianceGauge
+                      value={avgScore}
+                      label="Rata-Rata Skor Layanan"
+                      sublabel="Nilai gabungan ketepatan waktu dan penyelesaian dari seluruh dinas aktif di Cilacap."
+                      surface="dark"
+                    />
+                  </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
-                {portalQuery.isLoading || !stats ? (
-                  <>
-                    <Skeleton className="h-44 w-full rounded-2xl" />
-                    <Skeleton className="h-44 w-full rounded-2xl" />
-                  </>
-                ) : (
-                  <>
-                    <div className="flex flex-col justify-center rounded-2xl border border-[#DCE3EC] bg-white p-6">
-                      <ComplianceGauge
-                        value={avgScore}
-                        label="Rata-Rata Skor Layanan"
-                        sublabel="Nilai gabungan ketepatan waktu dan penyelesaian dinas di Cilacap."
-                        tone="emerald"
-                      />
+                  <dl className="m-0 divide-y divide-white/15 border-t border-white/15 pt-4 sm:col-span-5 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6">
+                    <div className="flex items-baseline justify-between py-3 first:pt-0">
+                      <dt className="text-[15px] text-[#D6E4F0]">Sudah Selesai</dt>
+                      <dd className="m-0 font-mono text-[26px] font-extrabold text-[#34D399] tabular-nums">
+                        {stats.verifiedPhysical}
+                      </dd>
                     </div>
-
-                    <div className="grid grid-cols-1 gap-3">
-                      <div className="flex items-center justify-between rounded-xl border border-[#DCE3EC] bg-white px-5 py-4">
-                        <span className="text-[15px] font-medium text-[#425466]">
-                          Sudah Selesai
-                        </span>
-                        <span className="font-mono text-[26px] font-extrabold text-[#077A57] tabular-nums">
-                          {stats.verifiedPhysical}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between rounded-xl border border-[#DCE3EC] bg-white px-5 py-4">
-                        <span className="text-[15px] font-medium text-[#425466]">
-                          Sedang Ditangani
-                        </span>
-                        <span className="font-mono text-[26px] font-extrabold text-[#112B44] tabular-nums">
-                          {activeCount}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between rounded-xl border border-[#DCE3EC] bg-white px-5 py-4">
-                        <span className="text-[15px] font-medium text-[#425466]">
-                          Masuk Anggaran
-                        </span>
-                        <span className="font-mono text-[26px] font-extrabold text-[#1E40AF] tabular-nums">
-                          {stats.budgetScheduled}
-                        </span>
-                      </div>
+                    <div className="flex items-baseline justify-between py-3">
+                      <dt className="text-[15px] text-[#D6E4F0]">Sedang Ditangani</dt>
+                      <dd className="m-0 font-mono text-[26px] font-extrabold text-white tabular-nums">
+                        {activeCount}
+                      </dd>
                     </div>
-                  </>
-                )}
-              </div>
+                    <div className="flex items-baseline justify-between py-3 last:pb-0">
+                      <dt className="text-[15px] text-[#D6E4F0]">Masuk Anggaran</dt>
+                      <dd className="m-0 font-mono text-[26px] font-extrabold text-[#93C5FD] tabular-nums">
+                        {stats.budgetScheduled}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              )}
             </div>
           </div>
         </div>

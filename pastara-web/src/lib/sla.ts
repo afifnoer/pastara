@@ -48,8 +48,8 @@ export function evaluateSla(report: Report, serverTimeMs: number): SlaSummary {
       zone: 'APBD',
       remainingSeconds: 0,
       elapsedRatio: 0,
-      label: `Terjadwal APBD ${report.budgetSchedule.fiscalYear} — Target ${report.budgetSchedule.targetQuarter}`,
-      shortCountdown: `APBD ${report.budgetSchedule.fiscalYear} · ${report.budgetSchedule.targetQuarter}`,
+      label: `Masuk Anggaran ${report.budgetSchedule.fiscalYear}, Target ${report.budgetSchedule.targetQuarter}`,
+      shortCountdown: `Anggaran ${report.budgetSchedule.fiscalYear} (${report.budgetSchedule.targetQuarter})`,
     };
   }
 
@@ -78,7 +78,7 @@ export function evaluateSla(report: Report, serverTimeMs: number): SlaSummary {
       zone: 'PAUSED',
       remainingSeconds: remaining,
       elapsedRatio: 0,
-      label: `Menunggu Konfirmasi Warga — sisa waktu konfirmasi ${hoursLeft}j`,
+      label: `Menunggu Konfirmasi Warga (sisa ${hoursLeft} jam)`,
       shortCountdown: `Konfirmasi ${formatDurationSeconds(remaining)}`,
     };
   }
@@ -120,7 +120,7 @@ export function evaluateSla(report: Report, serverTimeMs: number): SlaSummary {
         zone: 'YELLOW',
         remainingSeconds,
         elapsedRatio,
-        label: `Mendekati batas waktu — sisa ${formatDurationSeconds(remainingSeconds)}`,
+        label: `Mendekati batas waktu (sisa ${formatDurationSeconds(remainingSeconds)})`,
         shortCountdown: `Sisa ${formatDurationSeconds(remainingSeconds)}`,
       };
     }
@@ -129,7 +129,7 @@ export function evaluateSla(report: Report, serverTimeMs: number): SlaSummary {
       zone: 'GREEN',
       remainingSeconds,
       elapsedRatio,
-      label: `Batas waktu berjalan — sisa ${formatDurationSeconds(remainingSeconds)}`,
+      label: `Batas waktu berjalan (sisa ${formatDurationSeconds(remainingSeconds)})`,
       shortCountdown: `Sisa ${formatDurationSeconds(remainingSeconds)}`,
     };
   }

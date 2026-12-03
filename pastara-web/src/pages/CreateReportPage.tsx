@@ -92,7 +92,7 @@ export default function CreateReportPage() {
   const selectedDistrict = districts.find((d) => d.id === districtId);
 
   const autoRoutedUnitName = useMemo(() => {
-    if (!selectedCategory) return '—';
+    if (!selectedCategory) return 'Belum dipilih';
     const unitId =
       selectedCategory.code === 'CAT-05'
         ? (selectedVillage?.opdUnitId ?? 'unit-desa-umum')
@@ -616,8 +616,7 @@ export default function CreateReportPage() {
                 <div className="inline-flex items-center gap-2 text-xs font-bold text-[#92400E]">
                   <ShieldAlert className="h-4 w-4 shrink-0" strokeWidth={1.75} />
                   <span>
-                    Kategori ini sensitif — Mode Rahasia sangat disarankan untuk melindungi identitas
-                    Anda.
+                    Kategori ini sensitif. Mode Rahasia disarankan untuk melindungi identitas Anda.
                   </span>
                 </div>
               )}
