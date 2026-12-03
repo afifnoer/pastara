@@ -2,6 +2,12 @@ import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import { MapPin, Search } from 'lucide-react';
+import {
+  CilacapTopoPattern,
+  ClosingCtaOrnament,
+  FieldProofBandOrnament,
+  ProcessBandOrnament,
+} from '@/components/brand/CilacapTopoPattern';
 import { ComplianceGauge } from '@/components/charts/ComplianceGauge';
 import { MiniStatusMap } from '@/components/map/MiniStatusMap';
 import { BeforeAfterSlider } from '@/components/tickets/BeforeAfterSlider';
@@ -97,9 +103,10 @@ export default function HomePage() {
 
   return (
     <div className="bg-white">
-      {/* Band 1: Pure White Hero (1 core message, 1 primary button, tracker, 2-case live photo proof) */}
-      <section className="border-b border-[#DCE3EC] bg-white">
-        <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+      {/* Band 1: Pure White Hero with Cilacap Cartographic Backdrop (1 core message, 1 primary button, tracker, 2-case live photo proof) */}
+      <section className="relative overflow-hidden border-b border-[#DCE3EC] bg-white">
+        <CilacapTopoPattern surface="light" className="absolute inset-0 h-full w-full" />
+        <div className="relative z-10 mx-auto max-w-[1280px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="flex flex-col gap-6 lg:col-span-5">
               <div className="inline-flex items-center gap-2.5">
@@ -167,8 +174,16 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="lg:col-span-7">
-              <div className="rounded-xl border border-[#DCE3EC] bg-[#F4F7FA] p-4 sm:p-5">
+            <div className="relative lg:col-span-7">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-2.5 -right-2.5 hidden h-24 w-24 rounded-tr-2xl border-t-2 border-r-2 border-[#0D986E]/35 sm:block"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-2.5 -left-2.5 hidden h-20 w-20 rounded-bl-2xl border-b-2 border-l-2 border-[#112B44]/15 sm:block"
+              />
+              <div className="relative rounded-xl border border-[#DCE3EC] bg-white/95 p-4 shadow-[0_20px_50px_-24px_rgba(17,43,68,0.18)] backdrop-blur-[2px] sm:p-5">
                 {activeHeroCase ? (
                   <BeforeAfterSlider
                     key={activeHeroCase.id}
@@ -242,10 +257,17 @@ export default function HomePage() {
       </section>
 
       {/* Band 2: Cool Mist Asymmetric Editorial Process Ledger */}
-      <section className="border-b border-[#DCE3EC] bg-[#F4F7FA] py-14 sm:py-20">
-        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden border-b border-[#DCE3EC] bg-[#F4F7FA] py-14 sm:py-20">
+        <ProcessBandOrnament className="absolute inset-0 h-full w-full" />
+        <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="flex flex-col gap-4 lg:col-span-5">
+              <div className="inline-flex items-center gap-2.5">
+                <span className="h-4 w-1 shrink-0 rounded-full bg-[#077A57]" aria-hidden="true" />
+                <p className="text-[12.5px] font-bold tracking-[0.06em] text-[#077A57] uppercase">
+                  Alur Penanganan
+                </p>
+              </div>
               <h2 className="fluid-section-title font-display font-extrabold text-[#112B44]">
                 Cara Kerja <span className="text-[#077A57]">PASTARA</span>
               </h2>
@@ -255,14 +277,16 @@ export default function HomePage() {
               </p>
             </div>
 
-            <ol className="list-none divide-y divide-[#DCE3EC] border-y border-[#DCE3EC] bg-white p-0 lg:col-span-7">
+            <ol className="list-none divide-y divide-[#DCE3EC] overflow-hidden rounded-xl border border-[#DCE3EC] bg-white/95 p-0 shadow-[0_14px_36px_-22px_rgba(17,43,68,0.16)] backdrop-blur-[2px] lg:col-span-7">
               {PROCESS_STEPS.map((item) => (
                 <li
                   key={item.step}
-                  className="grid grid-cols-1 gap-2 px-6 py-6 sm:grid-cols-12 sm:gap-4 sm:px-8"
+                  className="grid grid-cols-1 gap-3 px-6 py-6 sm:grid-cols-12 sm:items-start sm:gap-4 sm:px-8"
                 >
-                  <div className="font-mono text-[15px] font-bold text-[#077A57] sm:col-span-2">
-                    {item.step}
+                  <div className="sm:col-span-2">
+                    <span className="inline-flex h-8 w-10 items-center justify-center rounded-lg bg-[#ECFDF5] font-mono text-[14px] font-bold text-[#077A57] ring-1 ring-[#077A57]/20">
+                      {item.step}
+                    </span>
                   </div>
                   <div className="flex flex-col gap-1.5 sm:col-span-10">
                     <h3 className="text-[19px] font-bold text-[#112B44]">{item.title}</h3>
@@ -276,10 +300,17 @@ export default function HomePage() {
       </section>
 
       {/* Band 3: Pure White Asymmetric Real-Field Cases Spotlight (real Cilacap dataset proof) */}
-      <section className="border-b border-[#DCE3EC] bg-white py-14 sm:py-20">
-        <div className="mx-auto max-w-[1280px] space-y-8 px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden border-b border-[#DCE3EC] bg-white py-14 sm:py-20">
+        <FieldProofBandOrnament className="absolute inset-0 h-full w-full" />
+        <div className="relative z-10 mx-auto max-w-[1280px] space-y-8 px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex max-w-2xl flex-col gap-2.5">
+              <div className="inline-flex items-center gap-2.5">
+                <span className="h-4 w-1 shrink-0 rounded-full bg-[#077A57]" aria-hidden="true" />
+                <p className="text-[12.5px] font-bold tracking-[0.06em] text-[#077A57] uppercase">
+                  Transparansi Lapangan
+                </p>
+              </div>
               <h2 className="fluid-section-title font-display font-extrabold text-[#112B44]">
                 Bukti Penanganan Nyata di <span className="text-[#077A57]">Cilacap</span>
               </h2>
@@ -291,7 +322,7 @@ export default function HomePage() {
             </div>
             <Link
               to="/peta"
-              className="inline-flex min-h-[44px] items-center rounded-lg border border-[#7B8FA6] bg-white px-5 text-[15px] font-semibold text-[#112B44] no-underline transition-colors hover:border-[#112B44] hover:bg-[#F4F7FA]"
+              className="inline-flex min-h-[44px] items-center rounded-lg border border-[#7B8FA6] bg-white/95 px-5 text-[15px] font-semibold text-[#112B44] no-underline shadow-2xs transition-colors hover:border-[#112B44] hover:bg-[#F4F7FA]"
             >
               Jelajahi Semua Laporan
             </Link>
@@ -305,7 +336,7 @@ export default function HomePage() {
           ) : (
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
               {completedCase && (
-                <article className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-[#F4F7FA] lg:col-span-7">
+                <article className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-[#F4F7FA] shadow-[0_16px_40px_-24px_rgba(17,43,68,0.16)] lg:col-span-7">
                   <img
                     src={
                       completedCase.photos.find((p) => p.type === 'AFTER')?.url ??
@@ -399,11 +430,18 @@ export default function HomePage() {
       </section>
 
       {/* Band 4: Civic Deep Navy Accountability Summary + Live Interactive Mini Map */}
-      <section className="bg-[#112B44] py-14 text-white sm:py-20">
-        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden bg-[#112B44] py-14 text-white sm:py-20">
+        <CilacapTopoPattern surface="dark" className="absolute inset-0 h-full w-full" />
+        <div className="relative z-10 mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="flex flex-col gap-6 lg:col-span-5">
               <div className="flex flex-col gap-3">
+                <div className="inline-flex items-center gap-2.5">
+                  <span className="h-4 w-1 shrink-0 rounded-full bg-[#34D399]" aria-hidden="true" />
+                  <p className="text-[12.5px] font-bold tracking-[0.06em] text-[#34D399] uppercase">
+                    Ringkasan Terbuka
+                  </p>
+                </div>
                 <h2 className="fluid-section-title font-display font-extrabold text-white">
                   Kinerja Layanan Publik <span className="text-[#34D399]">Cilacap</span>
                 </h2>
@@ -475,31 +513,36 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Band 5: Crisp Closing Call to Action */}
-      <section className="border-t border-[#DCE3EC] bg-[#F4F7FA] py-12 sm:py-14">
-        <div className="mx-auto flex max-w-[1280px] flex-col items-start justify-between gap-6 px-4 sm:px-6 md:flex-row md:items-center lg:px-8">
-          <div className="flex max-w-2xl flex-col gap-2">
-            <h2 className="font-display text-[22px] font-extrabold text-[#112B44] sm:text-[26px]">
-              Menemukan fasilitas umum yang rusak di sekitar Anda?
-            </h2>
-            <p className="text-[16px] text-[#425466]">
-              Kirim foto dan tandai lokasi dalam hitungan menit, lalu pantau sampai benar-benar
-              selesai diperbaiki.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            <Link
-              to="/lapor"
-              className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[#077A57] px-6 text-[15px] font-bold text-white no-underline transition-colors hover:bg-[#065F46]"
-            >
-              Buat Laporan
-            </Link>
-            <Link
-              to="/lacak"
-              className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-[#7B8FA6] bg-white px-6 text-[15px] font-semibold text-[#112B44] no-underline transition-colors hover:border-[#112B44]"
-            >
-              Lacak Laporan
-            </Link>
+      {/* Band 5: Crisp Framed Closing Call to Action with Cartographic Backdrop */}
+      <section className="border-t border-[#DCE3EC] bg-[#F4F7FA] py-12 sm:py-16">
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
+          <div className="relative overflow-hidden rounded-2xl border border-[#DCE3EC] border-l-4 border-l-[#077A57] bg-white px-6 py-8 shadow-[0_18px_44px_-24px_rgba(17,43,68,0.16)] sm:px-10 sm:py-10">
+            <ClosingCtaOrnament className="absolute inset-0 h-full w-full" />
+            <div className="relative z-10 flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+              <div className="flex max-w-2xl flex-col gap-2">
+                <h2 className="font-display text-[22px] font-extrabold text-[#112B44] sm:text-[26px]">
+                  Menemukan fasilitas umum yang rusak di sekitar Anda?
+                </h2>
+                <p className="text-[16px] text-[#425466]">
+                  Kirim foto dan tandai lokasi dalam hitungan menit, lalu pantau sampai benar-benar
+                  selesai diperbaiki.
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-3">
+                <Link
+                  to="/lapor"
+                  className="inline-flex min-h-[48px] items-center justify-center rounded-lg bg-[#077A57] px-6 text-[15px] font-bold text-white no-underline shadow-[0_8px_20px_-8px_rgba(7,122,87,0.45)] transition-colors hover:bg-[#065F46]"
+                >
+                  Buat Laporan
+                </Link>
+                <Link
+                  to="/lacak"
+                  className="inline-flex min-h-[48px] items-center justify-center rounded-lg border border-[#7B8FA6] bg-white/95 px-6 text-[15px] font-semibold text-[#112B44] no-underline transition-colors hover:border-[#112B44]"
+                >
+                  Lacak Laporan
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       </section>
