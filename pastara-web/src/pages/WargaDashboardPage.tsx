@@ -1,54 +1,95 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
-import { BookmarkCheck, EyeOff, FileText, Plus, ShieldCheck } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import {
+  BookmarkCheck,
+  EyeOff,
+  FileText,
+  LayoutDashboard,
+  ListChecks,
+  Plus,
+  ShieldCheck,
+} from 'lucide-react';
+import { RoleDashboardOverview } from '@/components/dashboard/RoleDashboardOverview';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
-import { SlaCountdown } from '@/components/tickets/SlaCountdown';
+import { ReportsTable } from '@/components/tickets/ReportsTable';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Input';
-import { RiskFlag, StatusIndicator } from '@/components/ui/StatusIndicator';
-import { EmptyState } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { pastaraService } from '@/services/pastaraService';
+
+type WargaTab = 'dashboard' | 'own' | 'watched' | 'all';
 
 export default function WargaDashboardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { notify } = useToast();
-  const [tab, setTab] = useState<'own' | 'watched'>('own');
+  const [tab, setTab] = useState<WargaTab>('dashboard');
 
   const query = useQuery({
     queryKey: ['warga-dashboard'],
     queryFn: () => pastaraService.getWargaDashboard(),
   });
 
+  const masterQuery = useQuery({
+    queryKey: ['master-data'],
+    queryFn: () => pastaraService.getMasterData(),
+  });
+
   const unwatchMut = useMutation({
     mutationFn: (reportId: string) => pastaraService.toggleWatchReport(reportId),
     onSuccess: () => {
-      notify('Anda berhenti memantau tiket ini (dukungan tetap tercatat).', 'info');
+      notify('Anda berhenti memantau laporan ini.', 'info');
       void queryClient.invalidateQueries({ queryKey: ['warga-dashboard'] });
     },
   });
 
-  const own = query.data?.own ?? [];
-  const watched = query.data?.watched ?? [];
-  const serverTime = query.data?.serverTime ?? new Date().toISOString();
-  const activeList = tab === 'own' ? own : watched;
+  const own = useMemo(() => query.data?.own ?? [], [query.data?.own]);
+  const watched = useMemo(() => query.data?.watched ?? [], [query.data?.watched]);
+  const allRelated = useMemo(() => {
+    const map = new Map<string, (typeof own)[number]>();
+    own.forEach((r) => map.set(r.id, r));
+    watched.forEach((r) => map.set(r.id, r));
+    return Array.from(map.values()).sort(
+      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+    );
+  }, [own, watched]);
+
+  const categories = masterQuery.data?.categories ?? [];
+  const districts = masterQuery.data?.districts ?? [];
+  const villages = masterQuery.data?.villages ?? [];
+  const units = masterQuery.data?.units ?? [];
 
   const pendingSignOffTickets = own.filter((r) => r.status === 'PENDING_CITIZEN_SIGN_OFF');
+
+  const activeList = tab === 'own' ? own : tab === 'watched' ? watched : allRelated;
+
+  const pageTitle =
+    tab === 'dashboard'
+      ? 'Dashboard Warga'
+      : tab === 'own'
+        ? 'Laporan Saya'
+        : tab === 'watched'
+          ? 'Laporan Dipantau'
+          : 'Semua Tiket Saya';
 
   return (
     <WorkspaceShell
       roleBadge="WARGA PELAPOR"
       unitLabel={user?.name ?? 'Akun Warga'}
-      workspaceTitle={tab === 'own' ? 'Laporan Saya' : 'Laporan yang Saya Pantau'}
-      workspaceSubtitle="Pantau perkembangan laporan Anda, tinjau foto Before–After sebelum mengesahkan tuntas, dan kelola laporan warga yang Anda dukung."
-      escrowNotice="Hanya Anda sebagai pelapor yang dapat menyetujui penutupan tiket Tuntas Fisik atau mengajukan hak veto ke Inspektorat."
+      workspaceTitle={pageTitle}
+      workspaceSubtitle="Pantau laporan yang Anda kirim, cek peta statusnya, dan konfirmasi saat perbaikan sudah selesai."
+      escrowNotice="Hanya Anda sebagai pelapor yang dapat menyetujui penyelesaian laporan atau meminta perbaikan ulang."
       activeNav={tab}
       onSelectNav={setTab}
       navItems={[
+        {
+          id: 'dashboard',
+          label: 'Dashboard',
+          icon: <LayoutDashboard className="h-4 w-4" strokeWidth={1.75} />,
+        },
         {
           id: 'own',
           label: 'Laporan Saya',
@@ -61,28 +102,33 @@ export default function WargaDashboardPage() {
           count: watched.length,
           icon: <BookmarkCheck className="h-4 w-4" strokeWidth={1.75} />,
         },
+        {
+          id: 'all',
+          label: 'Semua Tiket',
+          count: allRelated.length,
+          icon: <ListChecks className="h-4 w-4" strokeWidth={1.75} />,
+        },
       ]}
       headerAction={
         <Button variant="primary" onClick={() => navigate('/lapor')}>
           <Plus className="h-4 w-4" strokeWidth={2} />
-          <span>Buat Laporan Baru</span>
+          <span>Buat Laporan</span>
         </Button>
       }
     >
-      <div className="mx-auto max-w-5xl space-y-6">
-        {/* Priority Escrow Confirmation Banner */}
+      <div className="space-y-6">
         {pendingSignOffTickets.length > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-[#D97706] bg-[#FFFBEB] p-5">
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#92400E]">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FEF3C7] text-[#92400E]">
                 <ShieldCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               </div>
-              <div className="space-y-0.5">
-                <div className="font-display text-base font-bold text-[#92400E]">
-                  {pendingSignOffTickets.length} laporan menunggu keputusan konfirmasi Anda
+              <div className="space-y-1">
+                <div className="font-display text-[17px] font-bold text-[#92400E]">
+                  {pendingSignOffTickets.length} laporan menunggu konfirmasi Anda
                 </div>
-                <p className="text-sm text-[#78350F]">
-                  Periksa bukti foto perbaikan sebelum batas waktu Escrow 72 jam berakhir.
+                <p className="text-[15px] text-[#78350F]">
+                  Periksa foto hasil perbaikan dalam 72 jam sebelum laporan selesai otomatis.
                 </p>
               </div>
             </div>
@@ -90,101 +136,66 @@ export default function WargaDashboardPage() {
               variant="emerald"
               onClick={() => navigate(`/tiket/${pendingSignOffTickets[0].ticketCode}`)}
             >
-              Periksa Bukti Sekarang
+              Periksa Sekarang
             </Button>
           </div>
         )}
 
         {query.isLoading ? (
-          <div className="space-y-3">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-28 w-full" />
-            ))}
+          <div className="space-y-4">
+            <Skeleton className="h-32 w-full rounded-xl" />
+            <Skeleton className="h-80 w-full rounded-xl" />
           </div>
-        ) : activeList.length === 0 ? (
-          <div className="rounded-2xl border border-[#DDE5EE] bg-white">
-            <EmptyState
-              icon={<FileText className="h-5 w-5" />}
-              title={tab === 'own' ? 'Belum ada laporan dibuat' : 'Belum ada laporan yang dipantau'}
-              description={
-                tab === 'own'
-                  ? 'Laporkan kerusakan fasilitas umum atau kendala layanan publik di Kabupaten Cilacap.'
-                  : 'Dukung laporan warga lain di Peta Cilacap (+1 Dukung) untuk otomatis memantau progresnya di sini.'
-              }
-              action={
-                <Button variant="primary" onClick={() => navigate(tab === 'own' ? '/lapor' : '/peta')}>
-                  {tab === 'own' ? 'Buat Laporan Pertama' : 'Jelajahi Peta Cilacap'}
-                </Button>
-              }
-            />
-          </div>
+        ) : tab === 'dashboard' ? (
+          <RoleDashboardOverview
+            reports={allRelated}
+            categories={categories}
+            heading="Ringkasan Laporan Anda"
+            subheading="Grafik jumlah laporan berdasarkan kategori dan peta titik status laporan Anda."
+            actionSlot={
+              <Button variant="outline" onClick={() => setTab('all')}>
+                Lihat Semua Tiket
+              </Button>
+            }
+          />
         ) : (
-          <div className="divide-y divide-[#DDE5EE] overflow-clip rounded-2xl border border-[#DDE5EE] bg-white">
-            {activeList.map((report) => {
-              const thumb =
-                report.photos.find((p) => p.type === 'BEFORE')?.url ?? '/images/road-sadabumi.jpg';
-              const awaitingSignOff =
-                tab === 'own' && report.status === 'PENDING_CITIZEN_SIGN_OFF';
-              return (
-                <div
-                  key={report.id}
-                  className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center hover:bg-[#F4F7FA]/70 transition-colors"
-                >
-                  <div className="flex min-w-0 gap-4">
-                    <img
-                      src={thumb}
-                      alt={report.title}
-                      className="block h-20 w-26 shrink-0 rounded-xl border border-[#DDE5EE] object-cover"
-                    />
-                    <div className="min-w-0 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <span className="font-mono text-xs font-bold text-[#475569]">
-                          {report.ticketCode}
-                        </span>
-                        <StatusIndicator status={report.status} compact />
-                        {report.isSecret && <RiskFlag kind="secret" label="Rahasia" />}
-                      </div>
-                      <Link
-                        to={`/tiket/${report.ticketCode}`}
-                        className="block truncate font-display text-base font-bold text-[#112B44] hover:text-[#077A57] no-underline transition-colors"
-                      >
-                        {report.title}
-                      </Link>
-                      <SlaCountdown report={report} serverTime={serverTime} compact />
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-2">
-                    {awaitingSignOff ? (
-                      <Button
-                        variant="emerald"
-                        onClick={() => navigate(`/tiket/${report.ticketCode}`)}
-                      >
-                        Konfirmasi Penyelesaian
-                      </Button>
-                    ) : (
-                      <Link
-                        to={`/tiket/${report.ticketCode}`}
-                        className="inline-flex min-h-[42px] items-center rounded-lg border border-[#7B8FA6] bg-white px-4 text-sm font-semibold text-[#112B44] hover:bg-[#F4F7FA] no-underline"
-                      >
-                        Lihat Detail
-                      </Link>
-                    )}
-                    {tab === 'watched' && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => unwatchMut.mutate(report.id)}
-                      >
-                        <EyeOff className="h-4 w-4" />
-                        <span>Berhenti Pantau</span>
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <ReportsTable
+            reports={activeList}
+            categories={categories}
+            districts={districts}
+            villages={villages}
+            units={units}
+            showUnitColumn
+            emptyMessage={
+              tab === 'own'
+                ? 'Anda belum membuat laporan. Klik "Buat Laporan" untuk mulai melapor.'
+                : 'Belum ada laporan yang Anda pantau.'
+            }
+            renderRowAction={(report) => (
+              <>
+                {report.status === 'PENDING_CITIZEN_SIGN_OFF' &&
+                  report.reporterId === user?.id && (
+                    <Button
+                      size="sm"
+                      variant="emerald"
+                      onClick={() => navigate(`/tiket/${report.ticketCode}`)}
+                    >
+                      Konfirmasi
+                    </Button>
+                  )}
+                {tab === 'watched' && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => unwatchMut.mutate(report.id)}
+                  >
+                    <EyeOff className="h-4 w-4" />
+                    <span>Berhenti</span>
+                  </Button>
+                )}
+              </>
+            )}
+          />
         )}
       </div>
     </WorkspaceShell>

@@ -41,6 +41,11 @@
   }
 }
 
+html {
+  /* Larger, comfortable global root font scale (17px base = ~6% larger across all rem sizes) */
+  font-size: 17px;
+}
+
 html,
 body {
   margin: 0;
@@ -48,28 +53,27 @@ body {
   background-color: var(--canvas);
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 1.5;
+  line-height: 1.58;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
 }
 
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.03em;
+  letter-spacing: -0.025em;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Soft Daylight Layered Elevation — crisp without heavy shadows */
+/* Soft Daylight Layered Elevation */
 .daylight-card {
   background: var(--surface);
   border: 1px solid var(--line);
   box-shadow:
     0 1px 2px rgba(17, 43, 68, 0.04),
-    0 12px 28px -12px rgba(17, 43, 68, 0.1);
+    0 10px 24px -12px rgba(17, 43, 68, 0.09);
 }
 
 .daylight-hero-tint {
@@ -133,7 +137,7 @@ select.civic-select {
   background-image: none;
 }
 
-/* Coarse pointer touch target elevation (Modern Web Guidance: forms & accessibility) */
+/* Coarse pointer touch target elevation */
 @media (pointer: coarse) {
   .civic-control {
     min-block-size: 48px;
@@ -147,7 +151,7 @@ dialog.pastara-dialog {
   border-radius: 16px;
   padding: 0;
   margin: auto;
-  max-width: min(560px, calc(100% - 2rem));
+  max-width: min(580px, calc(100% - 2rem));
   width: 100%;
   background: var(--surface);
   color: var(--ink);
@@ -167,7 +171,7 @@ dialog.pastara-dialog::backdrop {
   overscroll-behavior: contain;
 }
 
-/* Accessible Single-Row Tabs — Modern Web Guidance: tabs (WCAG 1.4.1) */
+/* Accessible Single-Row Tabs */
 .mwg-tablist {
   display: flex;
   overflow-x: auto;
@@ -196,7 +200,7 @@ dialog.pastara-dialog::backdrop {
   color: var(--ink);
 }
 
-/* Responsive @container Data Table — Modern Web Guidance: responsive-table */
+/* Responsive @container Data Table */
 .table-wrapper {
   overflow: auto;
   max-inline-size: 100%;
@@ -218,13 +222,11 @@ dialog.pastara-dialog::backdrop {
 }
 
 .civic-table tbody th {
-  position: sticky;
-  inset-inline-start: 0;
   background: var(--surface);
   text-align: left;
 }
 
-@container (width < 680px) {
+@container (width < 700px) {
   .civic-table,
   .civic-table thead,
   .civic-table tbody,
@@ -247,7 +249,6 @@ dialog.pastara-dialog::backdrop {
   }
 
   .civic-table tbody th {
-    position: static;
     padding: 0 0 10px 0;
     border-bottom: 1px solid var(--line);
     margin-bottom: 10px;
@@ -292,14 +293,14 @@ dialog.pastara-dialog::backdrop {
   filter: brightness(1.65) contrast(1.06) saturate(1.1);
 }
 
-/* Leaflet map refinements — cool crisp daylight map tone */
+/* Leaflet map refinements */
 .leaflet-container {
   font-family: var(--font-sans);
   background: #dce7ee;
 }
 
 .leaflet-tile-pane {
-  filter: saturate(0.68) contrast(0.97) brightness(1.03);
+  filter: saturate(0.72) contrast(0.98) brightness(1.02);
 }
 
 .pastara-cluster {

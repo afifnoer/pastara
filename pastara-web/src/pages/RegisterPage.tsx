@@ -3,9 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ShieldCheck } from 'lucide-react';
-import { CilacapTopoPattern } from '@/components/brand/CilacapTopoPattern';
-import { DualTrackMotif } from '@/components/brand/DualTrackMotif';
 import { PastaraLogo } from '@/components/brand/PastaraLogo';
 import { Button } from '@/components/ui/Button';
 import { FieldError, Input, PasswordInput } from '@/components/ui/Input';
@@ -26,14 +23,14 @@ const registerSchema = z
       ),
     password: z
       .string()
-      .min(8, 'Password minimal 8 karakter.')
-      .max(72, 'Password maksimal 72 karakter.')
-      .regex(/^(?=.*[A-Za-z])(?=.*\d).+$/, 'Password wajib mengandung huruf dan angka.'),
+      .min(8, 'Kata sandi minimal 8 karakter.')
+      .max(72, 'Kata sandi maksimal 72 karakter.')
+      .regex(/^(?=.*[A-Za-z])(?=.*\d).+$/, 'Kata sandi wajib mengandung huruf dan angka.'),
     passwordConfirmation: z.string(),
   })
   .refine((d) => d.password === d.passwordConfirmation, {
     path: ['passwordConfirmation'],
-    message: 'Konfirmasi password tidak cocok.',
+    message: 'Konfirmasi kata sandi tidak cocok.',
   });
 
 type RegisterValues = z.infer<typeof registerSchema>;
@@ -69,41 +66,22 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="grid min-h-[calc(100dvh-64px)] grid-cols-1 lg:grid-cols-12">
-      <div className="relative hidden flex-col justify-between overflow-clip border-r border-[#DDE5EE] bg-[#F4F7FA] p-10 lg:col-span-5 lg:flex xl:p-14">
-        <div className="absolute inset-y-0 left-0 w-1.5 bg-[#112B44]">
-          <div className="h-32 w-full bg-[#0D986E]" />
+    <div className="flex min-h-[calc(100dvh-64px)] items-center justify-center bg-[#F4F7FA] px-4 py-12">
+      <div className="daylight-card w-full max-w-md overflow-clip rounded-2xl bg-white">
+        <div className="h-1.5 w-full bg-[#112B44]">
+          <div className="h-full w-32 bg-[#0D986E]" />
         </div>
-        <CilacapTopoPattern className="absolute inset-0 h-full w-full opacity-90" />
-        <DualTrackMotif variant="light" className="absolute -right-12 -bottom-12 h-64 w-64" />
-        <div className="relative space-y-5">
-          <PastaraLogo />
-          <h2 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-[#112B44] xl:text-4xl">
-            Suara Warga yang Terjaga Hingga Benar-Benar Tuntas.
-          </h2>
-          <p className="max-w-md text-sm leading-relaxed text-[#425466]">
-            Dengan akun warga PASTARA, Anda dapat melaporkan masalah geospasial, mendukung laporan
-            lingkungan sekitar, dan memverifikasi hasil foto perbaikan sebelum tiket ditutup.
-          </p>
-        </div>
-        <div className="relative flex items-center gap-2.5 rounded-xl bg-[#112B44] px-4 py-3.5 text-sm font-medium text-[#D6E4F0]">
-          <ShieldCheck className="h-5 w-5 shrink-0 text-[#34D399]" strokeWidth={1.75} />
-          <span>Nomor HP dan data pribadi Anda otomatis disensor dari publik.</span>
-        </div>
-      </div>
 
-      <div className="flex flex-col justify-center bg-white px-4 py-10 sm:px-8 lg:col-span-7">
-        <div className="mx-auto w-full max-w-md space-y-5">
-          <div className="space-y-1.5">
-            <div className="mb-3 lg:hidden">
+        <div className="p-7 sm:p-9 space-y-5">
+          <div className="text-center space-y-2">
+            <div className="flex justify-center">
               <PastaraLogo />
             </div>
-            <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#112B44] sm:text-3xl">
+            <h1 className="pt-2 font-display text-2xl font-extrabold tracking-tight text-[#112B44]">
               Daftar Akun Warga
             </h1>
-            <p className="text-sm text-[#425466]">
-              Buat akun resmi untuk melapor, mendukung laporan warga lain, dan memverifikasi hasil
-              perbaikan.
+            <p className="text-[15px] text-[#425466]">
+              Buat akun untuk melapor dan memantau hasil perbaikan di sekitar Anda.
             </p>
           </div>
 
@@ -118,7 +96,7 @@ export default function RegisterPage() {
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
             <div>
-              <label htmlFor="reg-name" className="mb-1.5 block text-sm font-semibold text-[#112B44]">
+              <label htmlFor="reg-name" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
                 Nama Lengkap
               </label>
               <Input id="reg-name" autoComplete="name" placeholder="Nama sesuai KTP" {...register('name')} />
@@ -126,7 +104,7 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="reg-email" className="mb-1.5 block text-sm font-semibold text-[#112B44]">
+              <label htmlFor="reg-email" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
                 Email
               </label>
               <Input
@@ -143,9 +121,8 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="reg-phone" className="mb-1.5 block text-sm font-semibold text-[#112B44]">
-                Nomor HP{' '}
-                <span className="font-normal text-[#64748B]">(opsional, tidak tampil di publik)</span>
+              <label htmlFor="reg-phone" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
+                Nomor HP <span className="font-normal text-[#64748B]">(opsional)</span>
               </label>
               <Input
                 id="reg-phone"
@@ -159,8 +136,8 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="reg-pass" className="mb-1.5 block text-sm font-semibold text-[#112B44]">
-                Password
+              <label htmlFor="reg-pass" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
+                Kata Sandi
               </label>
               <PasswordInput
                 id="reg-pass"
@@ -172,13 +149,13 @@ export default function RegisterPage() {
             </div>
 
             <div>
-              <label htmlFor="reg-confirm" className="mb-1.5 block text-sm font-semibold text-[#112B44]">
-                Konfirmasi Password
+              <label htmlFor="reg-confirm" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
+                Ulangi Kata Sandi
               </label>
               <PasswordInput
                 id="reg-confirm"
                 autoComplete="new-password"
-                placeholder="Ulangi password"
+                placeholder="Ketik ulang kata sandi"
                 {...register('passwordConfirmation')}
               />
               <FieldError message={errors.passwordConfirmation?.message} />
@@ -189,8 +166,8 @@ export default function RegisterPage() {
             </Button>
           </form>
 
-          <p className="text-center text-sm text-[#425466]">
-            Sudah memiliki akun?{' '}
+          <p className="text-center text-[15px] text-[#425466]">
+            Sudah punya akun?{' '}
             <Link to="/masuk" className="font-bold text-[#077A57] hover:underline">
               Masuk
             </Link>

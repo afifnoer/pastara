@@ -213,9 +213,9 @@ export default function TicketDetailPage() {
                 <div className="flex flex-wrap items-center gap-3">
                   <StatusIndicator status={report.status} />
                   {report.isSecret && <RiskFlag kind="secret" label="Mode Rahasia" />}
-                  {report.isSlaOverdue && <RiskFlag kind="overdue" label="Melewati SLA" />}
+                  {report.isSlaOverdue && <RiskFlag kind="overdue" label="Melewati Batas Waktu" />}
                   {report.isMilestoneOverdue && (
-                    <RiskFlag kind="milestone" label="Milestone APBD Terlambat" />
+                    <RiskFlag kind="milestone" label="Progres Anggaran Terlambat" />
                   )}
                 </div>
                 {!report.isSecret && user?.role === 'WARGA' && user.id !== report.reporterId && (
@@ -307,7 +307,7 @@ export default function TicketDetailPage() {
                 {report.budgetSchedule.milestones.length > 0 && (
                   <div className="space-y-2.5 border-t border-[#BFDBFE] pt-3.5">
                     <div className="text-xs font-bold uppercase tracking-wider text-[#1E3A8A]">
-                      Riwayat Pembaruan Milestone
+                      Riwayat Perkembangan Anggaran
                     </div>
                     {report.budgetSchedule.milestones.map((ms) => (
                       <div key={ms.id} className="rounded-xl bg-white p-3.5 text-sm">
@@ -332,23 +332,23 @@ export default function TicketDetailPage() {
                   <div className="space-y-1">
                     <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#077A57]">
                       <ShieldCheck className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                      <span>Kunci Escrow Menunggu Keputusan Anda</span>
+                      <span>Menunggu Konfirmasi Anda</span>
                     </div>
                     <h2 className="font-display text-lg font-bold text-[#112B44]">
-                      Konfirmasi Hasil Perbaikan Fisik
+                      Apakah Masalah Sudah Selesai Diperbaiki?
                     </h2>
                     <p className="text-sm text-[#475569]">
-                      Tiket terkunci di Escrow hingga Anda menyetujui, menolak disertai foto bukti,
-                      atau batas 72 jam berakhir.
+                      Laporan baru dinyatakan selesai setelah Anda menyetujui, menolak disertai
+                      foto bukti, atau batas waktu 72 jam berakhir.
                     </p>
                   </div>
                   <div className="flex flex-col gap-2.5 sm:flex-row shrink-0">
                     <Button variant="dangerOutline" onClick={() => setVetoOpen((v) => !v)}>
-                      Tolak, Belum Tuntas
+                      Tolak, Belum Beres
                     </Button>
                     <Button variant="emerald" onClick={() => setConfirmApproveOpen(true)}>
                       <Check className="h-4 w-4" strokeWidth={2.2} />
-                      <span>Setuju, Sudah Tuntas</span>
+                      <span>Setuju, Sudah Selesai</span>
                     </Button>
                   </div>
                 </div>
@@ -356,7 +356,7 @@ export default function TicketDetailPage() {
                 {vetoOpen && (
                   <div className="space-y-3.5 rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] p-4">
                     <div className="text-sm font-bold text-[#991B1B]">
-                      Sanggah Klaim Penyelesaian (diteruskan ke Sidang Audit Inspektorat)
+                      Tolak Hasil Perbaikan (akan diperiksa ulang oleh Inspektorat)
                     </div>
                     {vetoError && (
                       <p role="alert" className="text-sm font-semibold text-[#991B1B]">
@@ -465,7 +465,7 @@ export default function TicketDetailPage() {
             <div className="rounded-2xl border border-[#DDE5EE] bg-white p-5 space-y-4">
               <div className="border-b border-[#DDE5EE] pb-3.5">
                 <div className="text-xs font-bold uppercase tracking-wider text-[#64748B] mb-1.5">
-                  Status Batas Waktu SLA
+                  Batas Waktu Penanganan
                 </div>
                 <SlaCountdown report={report} serverTime={serverTime} />
               </div>

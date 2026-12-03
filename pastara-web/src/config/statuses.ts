@@ -19,14 +19,86 @@ export interface StatusConfig {
   isFinal: boolean;
 }
 
+export type StatusGroupKey =
+  | 'ALL'
+  | 'NOT_STARTED'
+  | 'IN_PROGRESS'
+  | 'WAITING_CONFIRM'
+  | 'BUDGET'
+  | 'DISPUTED'
+  | 'DONE'
+  | 'REJECTED';
+
+export interface StatusGroupMeta {
+  key: StatusGroupKey;
+  label: string;
+  dotColor: string;
+  statuses: TicketStatus[];
+}
+
+/**
+ * Unified plain-language grouping for tables, filters, and mini-map legends.
+ */
+export const STATUS_FILTER_GROUPS: StatusGroupMeta[] = [
+  { key: 'ALL', label: 'Semua Status', dotColor: '#112B44', statuses: [] },
+  {
+    key: 'NOT_STARTED',
+    label: 'Belum Dikerjakan',
+    dotColor: '#64748B',
+    statuses: ['SUBMITTED', 'ROUTED_TO_UNIT'],
+  },
+  {
+    key: 'IN_PROGRESS',
+    label: 'Sedang Dikerjakan',
+    dotColor: '#EA580C',
+    statuses: ['IN_PROGRESS', 'REOPENED_BY_AUDIT'],
+  },
+  {
+    key: 'WAITING_CONFIRM',
+    label: 'Menunggu Konfirmasi',
+    dotColor: '#D97706',
+    statuses: ['PENDING_CITIZEN_SIGN_OFF'],
+  },
+  {
+    key: 'BUDGET',
+    label: 'Masuk Anggaran',
+    dotColor: '#2563EB',
+    statuses: ['BUDGET_SCHEDULED'],
+  },
+  {
+    key: 'DISPUTED',
+    label: 'Perlu Diperiksa',
+    dotColor: '#DC2626',
+    statuses: ['DISPUTED'],
+  },
+  {
+    key: 'DONE',
+    label: 'Sudah Selesai',
+    dotColor: '#077A57',
+    statuses: ['VERIFIED_CLOSED', 'AUTO_VERIFIED_CLOSED', 'CLOSED_BY_AUDIT'],
+  },
+  {
+    key: 'REJECTED',
+    label: 'Ditolak',
+    dotColor: '#334155',
+    statuses: ['REJECTED'],
+  },
+];
+
+export function matchesStatusGroup(status: TicketStatus, group: StatusGroupKey): boolean {
+  if (group === 'ALL') return true;
+  const meta = STATUS_FILTER_GROUPS.find((g) => g.key === group);
+  return meta ? meta.statuses.includes(status) : true;
+}
+
 /**
  * Single source of truth for all 11 ticket statuses (PRD_Pastara.pdf Bab 4.4).
- * All labels use plain non-bureaucratic Indonesian (NFR-014) and WCAG 2.1 AA text colors.
+ * All labels use plain everyday Indonesian (NFR-014) and WCAG 2.1 AA text colors.
  */
 export const STATUS_CONFIG: Record<TicketStatus, StatusConfig> = {
   SUBMITTED: {
-    label: 'Terkirim',
-    shortLabel: 'Terkirim',
+    label: 'Laporan Masuk',
+    shortLabel: 'Masuk',
     dotColor: '#64748B',
     textColor: '#334155',
     pinColor: '#64748B',
@@ -34,8 +106,8 @@ export const STATUS_CONFIG: Record<TicketStatus, StatusConfig> = {
     isFinal: false,
   },
   ROUTED_TO_UNIT: {
-    label: 'Menunggu Verifikasi',
-    shortLabel: 'Verifikasi',
+    label: 'Belum Dikerjakan',
+    shortLabel: 'Belum Dikerjakan',
     dotColor: '#64748B',
     textColor: '#334155',
     pinColor: '#64748B',
@@ -52,8 +124,8 @@ export const STATUS_CONFIG: Record<TicketStatus, StatusConfig> = {
     isFinal: true,
   },
   BUDGET_SCHEDULED: {
-    label: 'Terjadwal Anggaran (APBD)',
-    shortLabel: 'Terjadwal APBD',
+    label: 'Masuk Anggaran (APBD)',
+    shortLabel: 'Masuk Anggaran',
     dotColor: '#2563EB',
     textColor: '#1E40AF',
     pinColor: '#2563EB',
@@ -61,7 +133,7 @@ export const STATUS_CONFIG: Record<TicketStatus, StatusConfig> = {
     isFinal: false,
   },
   IN_PROGRESS: {
-    label: 'Dalam Pengerjaan',
+    label: 'Sedang Dikerjakan',
     shortLabel: 'Dikerjakan',
     dotColor: '#EA580C',
     textColor: '#9A3412',
@@ -79,8 +151,8 @@ export const STATUS_CONFIG: Record<TicketStatus, StatusConfig> = {
     isFinal: false,
   },
   DISPUTED: {
-    label: 'Sengketa — Ditinjau Inspektorat',
-    shortLabel: 'Sengketa',
+    label: 'Diperiksa Inspektorat',
+    shortLabel: 'Diperiksa',
     dotColor: '#DC2626',
     textColor: '#991B1B',
     pinColor: '#DC2626',
@@ -88,7 +160,7 @@ export const STATUS_CONFIG: Record<TicketStatus, StatusConfig> = {
     isFinal: false,
   },
   REOPENED_BY_AUDIT: {
-    label: 'Dikerjakan Ulang (Putusan Audit)',
+    label: 'Dikerjakan Ulang',
     shortLabel: 'Kerjakan Ulang',
     dotColor: '#C2410C',
     textColor: '#9A3412',
@@ -97,8 +169,8 @@ export const STATUS_CONFIG: Record<TicketStatus, StatusConfig> = {
     isFinal: false,
   },
   VERIFIED_CLOSED: {
-    label: 'Tuntas — Dikonfirmasi Warga',
-    shortLabel: 'Tuntas Fisik',
+    label: 'Selesai — Disetujui Warga',
+    shortLabel: 'Sudah Selesai',
     dotColor: '#077A57',
     textColor: '#065F46',
     pinColor: '#077A57',
@@ -106,8 +178,8 @@ export const STATUS_CONFIG: Record<TicketStatus, StatusConfig> = {
     isFinal: true,
   },
   AUTO_VERIFIED_CLOSED: {
-    label: 'Tuntas — Otomatis (72 Jam)',
-    shortLabel: 'Tuntas Otomatis',
+    label: 'Selesai Otomatis (72 Jam)',
+    shortLabel: 'Selesai Otomatis',
     dotColor: '#15803D',
     textColor: '#166534',
     pinColor: '#15803D',
@@ -115,8 +187,8 @@ export const STATUS_CONFIG: Record<TicketStatus, StatusConfig> = {
     isFinal: true,
   },
   CLOSED_BY_AUDIT: {
-    label: 'Tuntas — Putusan Inspektorat',
-    shortLabel: 'Ditutup Audit',
+    label: 'Selesai — Putusan Inspektorat',
+    shortLabel: 'Selesai Inspektorat',
     dotColor: '#166534',
     textColor: '#14532D',
     pinColor: '#166534',

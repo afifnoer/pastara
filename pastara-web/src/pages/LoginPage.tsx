@@ -3,9 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CheckCircle2, ChevronDown, ChevronUp, RotateCcw, ShieldCheck } from 'lucide-react';
-import { CilacapTopoPattern } from '@/components/brand/CilacapTopoPattern';
-import { DualTrackMotif } from '@/components/brand/DualTrackMotif';
+import { ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
 import { PastaraLogo } from '@/components/brand/PastaraLogo';
 import { Button } from '@/components/ui/Button';
 import { FieldError, Input, PasswordInput } from '@/components/ui/Input';
@@ -16,8 +14,8 @@ import { resetSimulationData } from '@/services/pastaraService';
 import { PastaraApiError } from '@/types/pastara';
 
 const loginSchema = z.object({
-  email: z.string().email('Masukkan alamat email yang valid.'),
-  password: z.string().min(1, 'Password wajib diisi.'),
+  email: z.string().email('Masukkan alamat email yang benar.'),
+  password: z.string().min(1, 'Kata sandi wajib diisi.'),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
@@ -47,75 +45,27 @@ export default function LoginPage() {
       const from = (location.state as { from?: string } | null)?.from;
       navigate(from || getDefaultRouteForRole(user.role), { replace: true });
     } catch (err) {
-      setServerError(err instanceof PastaraApiError ? err.message : 'Email atau password salah.');
+      setServerError(err instanceof PastaraApiError ? err.message : 'Email atau kata sandi salah.');
     }
   };
 
   return (
-    <div className="grid min-h-[calc(100dvh-64px)] grid-cols-1 lg:grid-cols-12">
-      {/* Left Crisp Cool-Mist Architectural Panel with Navy-Emerald Dual-Track Brand Accent */}
-      <div className="relative hidden flex-col justify-between overflow-clip border-r border-[#DDE5EE] bg-[#F4F7FA] p-10 lg:col-span-5 lg:flex xl:p-14">
-        <div className="absolute inset-y-0 left-0 w-1.5 bg-[#112B44]">
-          <div className="h-32 w-full bg-[#0D986E]" />
-        </div>
-        <CilacapTopoPattern className="absolute inset-0 h-full w-full opacity-90" />
-        <DualTrackMotif variant="light" className="absolute -right-12 -bottom-12 h-64 w-64" />
-
-        <div className="relative space-y-6">
-          <PastaraLogo />
-          <div className="space-y-3">
-            <h2 className="font-display text-3xl font-extrabold leading-tight tracking-tight text-[#112B44] xl:text-4xl">
-              Satu Gerbang Resmi untuk Warga, OPD, dan Auditor.
-            </h2>
-            <p className="max-w-md text-sm leading-relaxed text-[#425466]">
-              Setiap peran bekerja pada kewenangan yang terukur tanpa jalan pintas: pelapor memegang
-              hak konfirmasi penutupan, petugas mengunggah bukti ber-geotag, dan Inspektorat
-              memutus sengketa secara objektif.
-            </p>
-          </div>
-
-          <div className="relative max-w-sm overflow-clip rounded-2xl bg-[#112B44] p-4.5 text-white shadow-md">
-            <div className="absolute inset-x-0 top-0 h-1 bg-[#0D986E]" aria-hidden="true" />
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#34D399]">
-              <ShieldCheck className="h-4 w-4" strokeWidth={2} />
-              <span>Escrow Citizen Sign-Off Aktif</span>
-            </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#D6E4F0]">
-              Seluruh 52 tiket simulasi di 24 kecamatan Cilacap menerapkan pemisahan jujur Tuntas
-              Fisik vs Terjadwal APBD.
-            </p>
-          </div>
+    <div className="flex min-h-[calc(100dvh-64px)] items-center justify-center bg-[#F4F7FA] px-4 py-12">
+      <div className="daylight-card w-full max-w-md overflow-clip rounded-2xl bg-white">
+        <div className="h-1.5 w-full bg-[#112B44]">
+          <div className="h-full w-32 bg-[#0D986E]" />
         </div>
 
-        <ul className="relative space-y-2.5 border-t border-[#DDE5EE] pt-6 text-sm text-[#425466]">
-          <li className="flex items-center gap-2.5">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#077A57]" strokeWidth={2} />
-            <span>Validasi geotag Haversine otomatis pada bukti foto</span>
-          </li>
-          <li className="flex items-center gap-2.5">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#077A57]" strokeWidth={2} />
-            <span>Perlindungan identitas pelapor pada Mode Rahasia</span>
-          </li>
-          <li className="flex items-center gap-2.5">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#077A57]" strokeWidth={2} />
-            <span>Jejak audit permanen lintas seluruh unit kerja</span>
-          </li>
-        </ul>
-      </div>
-
-      {/* Right Clean White Login Surface */}
-      <div className="flex flex-col justify-center bg-white px-4 py-10 sm:px-8 lg:col-span-7">
-        <div className="mx-auto w-full max-w-md space-y-6">
-          <div className="space-y-1.5">
-            <div className="mb-3 lg:hidden">
+        <div className="p-7 sm:p-9 space-y-6">
+          <div className="text-center space-y-2">
+            <div className="flex justify-center">
               <PastaraLogo />
             </div>
-            <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#112B44] sm:text-3xl">
+            <h1 className="pt-2 font-display text-2xl font-extrabold tracking-tight text-[#112B44]">
               Masuk ke PASTARA
             </h1>
-            <p className="text-sm text-[#425466] leading-relaxed">
-              Gunakan akun terdaftar Anda untuk melapor, memantau dukungan, atau mengelola tindak
-              lanjut unit kerja.
+            <p className="text-[15px] text-[#425466] leading-relaxed">
+              Masuk dengan akun Anda untuk membuat laporan atau memantau penanganannya.
             </p>
           </div>
 
@@ -132,7 +82,7 @@ export default function LoginPage() {
             <div>
               <label
                 htmlFor="login-email"
-                className="mb-1.5 block text-sm font-semibold text-[#112B44]"
+                className="mb-1.5 block text-[15px] font-semibold text-[#112B44]"
               >
                 Email
               </label>
@@ -153,14 +103,14 @@ export default function LoginPage() {
             <div>
               <label
                 htmlFor="login-password"
-                className="mb-1.5 block text-sm font-semibold text-[#112B44]"
+                className="mb-1.5 block text-[15px] font-semibold text-[#112B44]"
               >
-                Password
+                Kata Sandi
               </label>
               <PasswordInput
                 id="login-password"
                 autoComplete="current-password"
-                placeholder="Masukkan password"
+                placeholder="Masukkan kata sandi"
                 aria-invalid={errors.password ? 'true' : undefined}
                 {...register('password')}
               />
@@ -172,14 +122,14 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          <p className="text-center text-sm text-[#425466]">
+          <p className="text-center text-[15px] text-[#425466]">
             Belum punya akun warga?{' '}
             <Link to="/daftar" className="font-bold text-[#077A57] hover:underline">
               Daftar di sini
             </Link>
           </p>
 
-          {/* Official seeded credentials guide (NO bypass/switcher per OS-13 & SR-022) */}
+          {/* Official seeded credentials guide (NO 1-Click bypass per OS-13 & SR-022) */}
           <div className="border-t border-[#DDE5EE] pt-4">
             <button
               type="button"
@@ -187,15 +137,14 @@ export default function LoginPage() {
               aria-expanded={showAccounts}
               className="flex min-h-[44px] w-full items-center justify-between text-left text-sm font-semibold text-[#425466] hover:text-[#112B44] cursor-pointer bg-transparent border-0 p-0"
             >
-              <span>Daftar akun uji simulasi Cilacap</span>
+              <span>Daftar akun uji coba per peran</span>
               {showAccounts ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
 
             {showAccounts && (
               <div className="mt-2.5 space-y-2.5">
                 <p className="text-xs text-[#64748B] leading-relaxed">
-                  Klik baris akun untuk mengisi formulir, lalu tekan tombol Masuk secara resmi.
-                  Password seluruh akun uji:{' '}
+                  Klik akun untuk mengisi formulir, lalu tekan tombol Masuk. Kata sandi semua akun uji:{' '}
                   <code className="font-mono font-bold text-[#112B44]">Pastara2027</code>
                 </p>
                 <div className="stable-scroll max-h-56 divide-y divide-[#DDE5EE] rounded-xl border border-[#DDE5EE]">
@@ -223,12 +172,12 @@ export default function LoginPage() {
                   type="button"
                   onClick={() => {
                     resetSimulationData();
-                    notify('Data simulasi Cilacap telah dikembalikan ke kondisi awal.', 'info');
+                    notify('Data simulasi dikembalikan ke kondisi awal.', 'info');
                   }}
                   className="inline-flex min-h-[38px] items-center gap-1.5 text-xs font-semibold text-[#64748B] hover:text-[#112B44] cursor-pointer bg-transparent border-0"
                 >
                   <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  Reset data simulasi lokal
+                  Atur ulang data simulasi
                 </button>
               </div>
             )}

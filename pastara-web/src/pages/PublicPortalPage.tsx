@@ -303,7 +303,7 @@ export default function PublicPortalPage() {
                   onChange={(e) => setOverdueOnly(e.target.checked)}
                   className="h-4 w-4 accent-[#112B44]"
                 />
-                <span>Terlambat SLA</span>
+                <span>Melewati Batas Waktu</span>
               </label>
             </div>
           )}
@@ -315,19 +315,19 @@ export default function PublicPortalPage() {
             <div className="font-display text-base font-extrabold text-[#077A57]">
               {stats ? stats.verifiedPhysical : '—'}
             </div>
-            <div className="text-xs font-medium text-[#425466]">Tuntas Fisik</div>
+            <div className="text-xs font-medium text-[#425466]">Sudah Selesai</div>
           </div>
           <div>
             <div className="font-display text-base font-extrabold text-[#1E40AF]">
               {stats ? stats.budgetScheduled : '—'}
             </div>
-            <div className="text-xs font-medium text-[#425466]">Terjadwal APBD</div>
+            <div className="text-xs font-medium text-[#425466]">Masuk Anggaran</div>
           </div>
           <div>
             <div className="font-display text-base font-extrabold text-[#92400E]">
               {stats ? stats.pendingSignOff : '—'}
             </div>
-            <div className="text-xs font-medium text-[#425466]">Escrow Warga</div>
+            <div className="text-xs font-medium text-[#425466]">Konfirmasi Warga</div>
           </div>
         </div>
 
@@ -406,7 +406,7 @@ export default function PublicPortalPage() {
                     </div>
                     {(report.isSlaOverdue || report.geotagWarning) && (
                       <div className="flex flex-wrap gap-3 pt-0.5">
-                        {report.isSlaOverdue && <RiskFlag kind="overdue" label="Melewati batas SLA" />}
+                        {report.isSlaOverdue && <RiskFlag kind="overdue" label="Melewati batas waktu" />}
                         {report.geotagWarning && <RiskFlag kind="geotag" label="Peringatan lokasi foto" />}
                       </div>
                     )}

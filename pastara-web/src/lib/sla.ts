@@ -88,7 +88,7 @@ export function evaluateSla(report: Report, serverTimeMs: number): SlaSummary {
       zone: 'PAUSED',
       remainingSeconds: 0,
       elapsedRatio: 0,
-      label: 'SLA dijeda — Sidang audit Inspektorat',
+      label: 'Sedang diperiksa Inspektorat',
       shortCountdown: 'Ditinjau Inspektorat',
     };
   }

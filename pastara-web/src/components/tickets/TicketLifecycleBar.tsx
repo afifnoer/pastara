@@ -4,10 +4,10 @@ import { cn } from '@/lib/cn';
 
 const STAGES = [
   { key: 'received', label: 'Diterima' },
-  { key: 'verified', label: 'Verifikasi' },
-  { key: 'progress', label: 'Pengerjaan' },
-  { key: 'escrow', label: 'Escrow 72j' },
-  { key: 'closed', label: 'Tuntas Fisik' },
+  { key: 'verified', label: 'Diperiksa' },
+  { key: 'progress', label: 'Ditangani' },
+  { key: 'escrow', label: 'Konfirmasi' },
+  { key: 'closed', label: 'Selesai' },
 ] as const;
 
 function getStageIndex(status: Report['status']): number {
@@ -48,18 +48,18 @@ export function TicketLifecycleBar({ report }: { report: Report }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="font-mono font-bold uppercase tracking-wider text-[#112B44]">
-          Alur Resolusi Tiket
+          Tahapan Penanganan Laporan
         </span>
         {isApbd && (
           <span className="inline-flex items-center gap-1.5 rounded-md bg-[#EFF6FF] px-2.5 py-1 font-semibold text-[#1E40AF] ring-1 ring-[#BFDBFE]">
             <CalendarClock className="h-3.5 w-3.5" strokeWidth={2} />
-            Jalur 2 · Terjadwal APBD {report.budgetSchedule?.fiscalYear ?? ''}
+            Masuk Anggaran {report.budgetSchedule?.fiscalYear ?? ''}
           </span>
         )}
         {isDisputed && (
           <span className="inline-flex items-center gap-1.5 rounded-md bg-[#FEF2F2] px-2.5 py-1 font-semibold text-[#991B1B] ring-1 ring-[#FCA5A5]">
             <Scale className="h-3.5 w-3.5" strokeWidth={2} />
-            Sengketa · Sidang Inspektorat
+            Diperiksa Inspektorat
           </span>
         )}
         {isReopened && (

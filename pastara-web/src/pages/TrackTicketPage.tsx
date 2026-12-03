@@ -41,7 +41,7 @@ export default function TrackTicketPage() {
       setError(
         err instanceof PastaraApiError
           ? err.message
-          : 'Tiket tidak ditemukan atau token tidak valid.',
+          : 'Laporan tidak ditemukan atau kode rahasia tidak cocok.',
       );
     } finally {
       setLoading(false);
@@ -49,30 +49,30 @@ export default function TrackTicketPage() {
   };
 
   return (
-    <div className="bg-[#F4F7FA]">
-      <section className="relative overflow-clip border-b border-[#DDE5EE] bg-white">
-        <CilacapTopoPattern className="absolute inset-0 h-full w-full opacity-75" />
+    <div className="min-h-[calc(100dvh-64px)] bg-[#F4F7FA]">
+      <section className="relative overflow-clip border-b border-[#DCE3EC] bg-white">
+        <CilacapTopoPattern className="pointer-events-none absolute inset-0 h-full w-full opacity-55" />
         <div className="relative mx-auto max-w-2xl px-4 py-12 text-center sm:px-6">
-          <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-[#DDE5EE] bg-[#F4F7FA] px-3.5 py-1 font-mono text-xs font-bold text-[#077A57]">
-            <ShieldCheck className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-            <span>Pelacakan Terbuka &amp; Akses Mode Rahasia Ber-Token</span>
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#DCE3EC] bg-[#F4F7FA] px-4 py-1.5 text-[13px] font-bold text-[#077A57]">
+            <ShieldCheck className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            <span>Cek Perkembangan &amp; Laporan Rahasia</span>
           </div>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight text-[#112B44] sm:text-4xl">
-            Lacak Status Tiket Laporan
+          <h1 className="font-display text-[30px] font-extrabold tracking-tight text-[#112B44] sm:text-[36px]">
+            Lacak Laporan Anda
           </h1>
-          <p className="mt-2.5 text-sm leading-relaxed text-[#425466] sm:text-base">
-            Pantau jejak audit, bukti foto perbaikan, hingga melakukan konfirmasi penyelesaian
-            langsung menggunakan kode tiket Anda.
+          <p className="mt-2.5 text-[16px] leading-relaxed text-[#425466]">
+            Lihat status pengerjaan, foto bukti perbaikan, dan konfirmasi penyelesaian cukup
+            dengan kode tiket.
           </p>
         </div>
       </section>
 
       <div className="mx-auto max-w-xl px-4 py-10 sm:px-6">
-        <div className="daylight-card rounded-2xl p-6 sm:p-8 space-y-6">
+        <div className="space-y-6 rounded-2xl border border-[#DCE3EC] bg-white p-6 shadow-xs sm:p-8">
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-medium text-[#991B1B]"
+              className="rounded-xl border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-[15px] font-medium text-[#991B1B]"
             >
               {error}
             </div>
@@ -83,7 +83,7 @@ export default function TrackTicketPage() {
               <div>
                 <label
                   htmlFor="track-code"
-                  className="mb-1.5 block text-sm font-semibold text-[#112B44]"
+                  className="mb-1.5 block text-[15px] font-semibold text-[#112B44]"
                 >
                   Kode Tiket
                 </label>
@@ -104,17 +104,17 @@ export default function TrackTicketPage() {
               </div>
 
               {needsToken && (
-                <div className="rounded-xl border border-[#0D986E]/30 bg-[#ECFDF5]/60 p-4 space-y-3">
-                  <div className="inline-flex items-center gap-2 text-sm font-bold text-[#112B44]">
-                    <Lock className="h-4 w-4 text-[#077A57]" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Tiket ini dilindungi Mode Rahasia</span>
+                <div className="space-y-3 rounded-xl border border-[#0D986E]/35 bg-[#E6F7F1]/70 p-4">
+                  <div className="inline-flex items-center gap-2 text-[15px] font-bold text-[#112B44]">
+                    <Lock className="h-4 w-4 text-[#077A57]" strokeWidth={1.85} aria-hidden="true" />
+                    <span>Laporan ini menggunakan Mode Rahasia</span>
                   </div>
                   <div>
                     <label
                       htmlFor="track-token"
-                      className="mb-1.5 block text-sm font-medium text-[#425466]"
+                      className="mb-1.5 block text-[14px] font-medium text-[#425466]"
                     >
-                      Masukkan Token Rahasia
+                      Masukkan Kode Rahasia
                     </label>
                     <Input
                       id="track-token"
@@ -134,17 +134,17 @@ export default function TrackTicketPage() {
 
               <Button type="submit" size="lg" variant="primary" className="w-full" isLoading={loading}>
                 <Search className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                <span>{needsToken ? 'Verifikasi Token & Buka Tiket' : 'Lacak Tiket'}</span>
+                <span>{needsToken ? 'Buka Laporan Rahasia' : 'Lacak Laporan'}</span>
               </Button>
             </form>
           </search>
 
-          <div className="border-t border-[#DDE5EE] pt-5 space-y-2.5 text-sm">
-            <div className="font-semibold text-[#425466]">Contoh kode simulasi Cilacap:</div>
+          <div className="space-y-3 border-t border-[#E8EDF3] pt-5 text-[14px]">
+            <div className="font-semibold text-[#425466]">Contoh kode laporan untuk dicoba:</div>
             <div className="flex flex-wrap gap-2">
               {[
-                { code: 'PST-PJU20491', label: 'Lampu PJU (Escrow)' },
-                { code: 'PST-SD851313', label: 'Jalan Sadabumi (APBD)' },
+                { code: 'PST-PJU20491', label: 'Lampu Jalan (Menunggu Konfirmasi)' },
+                { code: 'PST-SD851313', label: 'Jalan Sadabumi (Masuk Anggaran)' },
                 {
                   code: 'PST-PRD17943',
                   token: 'TKN-PRW7-9431',
@@ -160,7 +160,7 @@ export default function TrackTicketPage() {
                     setNeedsToken(Boolean(ex.token));
                     setError(null);
                   }}
-                  className="min-h-[40px] rounded-lg border border-[#DDE5EE] bg-[#F4F7FA] px-3 py-1.5 text-xs font-medium text-[#112B44] hover:border-[#0D986E] hover:bg-[#ECFDF5] cursor-pointer transition-colors"
+                  className="min-h-[42px] cursor-pointer rounded-xl border border-[#DCE3EC] bg-[#F4F7FA] px-3.5 py-2 text-[13px] font-medium text-[#112B44] transition-colors hover:border-[#077A57] hover:bg-[#E6F7F1]"
                 >
                   <span className="font-mono font-bold">{ex.code}</span> · {ex.label}
                 </button>

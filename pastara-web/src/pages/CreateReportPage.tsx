@@ -100,6 +100,16 @@ export default function CreateReportPage() {
     return units.find((u) => u.id === unitId)?.name ?? 'Unit Kerja';
   }, [selectedCategory, selectedVillage, units]);
 
+  const autoTitlePreview = useMemo(() => {
+    if (!selectedCategory) return 'Laporan Warga Cilacap';
+    const place =
+      addressHint.trim() ||
+      `${selectedVillage?.name ?? 'Cilacap'}${selectedDistrict ? `, Kec. ${selectedDistrict.name}` : ''}`;
+    return `${selectedCategory.shortName} di ${place}`.slice(0, 120);
+  }, [selectedCategory, addressHint, selectedVillage, selectedDistrict]);
+
+  const effectiveTitle = title.trim() || autoTitlePreview;
+
   const sanitizedPreview = useMemo(() => sanitizePublicText(description), [description]);
   const hasCensoredPii = sanitizedPreview !== description;
 
@@ -214,8 +224,8 @@ export default function CreateReportPage() {
         setFormError('Wajib mengunggah minimal 1 foto kondisi lapangan.');
         return;
       }
-      if (title.trim().length < 10 || title.trim().length > 120) {
-        setFormError('Judul laporan harus antara 10 hingga 120 karakter.');
+      if (title.trim().length > 120) {
+        setFormError('Judul laporan maksimal 120 karakter.');
         return;
       }
       if (description.trim().length < 20 || description.trim().length > 2000) {
@@ -411,7 +421,7 @@ export default function CreateReportPage() {
                       </div>
                     </div>
                     <div className="flex items-center justify-between border-t border-[#DDE5EE] pt-2.5 text-xs font-semibold text-[#475569] tabular-nums">
-                      <span>Standar SLA: {cat.slaHours} jam</span>
+                      <span>Target penanganan: {cat.slaHours} jam</span>
                       {cat.recommendSecret && (
                         <span className="inline-flex items-center gap-1 text-[#112B44]">
                           <Lock className="h-3.5 w-3.5 text-[#077A57]" /> Rahasia disarankan
@@ -567,16 +577,20 @@ export default function CreateReportPage() {
             </div>
 
             <div>
-              <label htmlFor="rep-title" className="mb-1.5 block text-sm font-semibold text-[#112B44]">
-                Judul Laporan (10–120 karakter)
+              <label htmlFor="rep-title" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
+                Judul Singkat <span className="font-normal text-[#5B687A]">(opsional)</span>
               </label>
               <Input
                 id="rep-title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 maxLength={120}
-                placeholder="Contoh: Lampu PJU mati di perempatan Jl. Gatot Subroto"
+                placeholder={autoTitlePreview}
               />
+              <p className="mt-1.5 text-[13px] text-[#5B687A]">
+                Boleh dikosongkan. Jika kosong, sistem otomatis mengisi:{' '}
+                <strong className="text-[#112B44]">{autoTitlePreview}</strong>
+              </p>
             </div>
 
             <div>
@@ -628,9 +642,9 @@ export default function CreateReportPage() {
 
         {/* STEP 4: Ringkasan */}
         {step === 3 && (
-          <div className="rounded-xl border border-[#DDE5EE] bg-[#F4F7FA] p-5 space-y-4 text-sm">
+          <div className="space-y-4 rounded-xl border border-[#DDE5EE] bg-[#F4F7FA] p-5 text-[15px]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DDE5EE] pb-3.5">
-              <span className="font-display text-lg font-bold text-[#112B44]">{title}</span>
+              <span className="font-display text-lg font-bold text-[#112B44]">{effectiveTitle}</span>
               {isSecret && (
                 <span className="inline-flex items-center gap-1.5 font-semibold text-[#112B44]">
                   <Lock className="h-4 w-4 text-[#077A57]" /> Mode Rahasia Aktif
@@ -639,23 +653,23 @@ export default function CreateReportPage() {
             </div>
             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <dt className="text-xs text-[#64748B]">Kategori</dt>
+                <dt className="text-[13px] text-[#5B687A]">Kategori</dt>
                 <dd className="font-semibold text-[#112B44]">{selectedCategory?.name}</dd>
               </div>
               <div>
-                <dt className="text-xs text-[#64748B]">Unit Tujuan (Auto-Routing)</dt>
+                <dt className="text-[13px] text-[#5B687A]">Dinas Tujuan</dt>
                 <dd className="font-semibold text-[#112B44]">{autoRoutedUnitName}</dd>
               </div>
               <div>
-                <dt className="text-xs text-[#64748B]">Wilayah &amp; Koordinat</dt>
+                <dt className="text-[13px] text-[#5B687A]">Wilayah &amp; Koordinat</dt>
                 <dd className="font-semibold text-[#112B44]">
                   {selectedVillage?.name}, Kec. {selectedDistrict?.name} ({coords.lat}, {coords.lng})
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-[#64748B]">Standar Waktu Penanganan</dt>
+                <dt className="text-[13px] text-[#5B687A]">Target Penanganan</dt>
                 <dd className="font-semibold text-[#112B44]">
-                  {selectedCategory?.slaHours} jam (Jalur 1)
+                  Maksimal {selectedCategory?.slaHours} jam untuk perbaikan rutin
                 </dd>
               </div>
             </dl>

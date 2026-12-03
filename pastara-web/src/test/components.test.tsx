@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { ComplianceGauge } from '@/components/charts/ComplianceGauge';
 import { BeforeAfterSlider } from '@/components/tickets/BeforeAfterSlider';
+import { ReportsTable } from '@/components/tickets/ReportsTable';
 import { TicketLifecycleBar } from '@/components/tickets/TicketLifecycleBar';
 import { ToastProvider } from '@/components/ui/Toast';
 import { AuthProvider } from '@/context/AuthContext';
@@ -50,37 +51,37 @@ describe('BeforeAfterSlider (FR-028, NFR-013)', () => {
   });
 });
 
-describe('ComplianceGauge & TicketLifecycleBar (Visual Brand Components)', () => {
+describe('ComplianceGauge & TicketLifecycleBar', () => {
   it('renders accessible radial gauge with exact score and label', () => {
     render(
       <ComplianceGauge
         value={91}
-        label="Rata-rata Skor Kabupaten"
-        sublabel="Lintas 8 unit OPD"
+        label="Rata-Rata Skor Layanan"
+        sublabel="Lintas 8 unit dinas"
         tone="emerald"
       />,
     );
     expect(
-      screen.getByRole('img', { name: /Rata-rata Skor Kabupaten: 91 dari 100/i }),
+      screen.getByRole('img', { name: /Rata-Rata Skor Layanan: 91 dari 100/i }),
     ).toBeInTheDocument();
     expect(screen.getByText('91')).toBeInTheDocument();
   });
 
-  it('renders lifecycle stages accurately for Escrow, APBD, and Disputed reports', () => {
+  it('renders lifecycle stages accurately for APBD and Disputed reports', () => {
     const seed = createInitialSeed();
     const apbdReport = seed.reports.find((r) => r.status === 'BUDGET_SCHEDULED')!;
     const disputedReport = seed.reports.find((r) => r.status === 'DISPUTED')!;
 
     const { rerender } = render(<TicketLifecycleBar report={apbdReport} />);
-    expect(screen.getByText(/Jalur 2 · Terjadwal APBD/i)).toBeInTheDocument();
+    expect(screen.getByText(/Masuk Anggaran/i)).toBeInTheDocument();
 
     rerender(<TicketLifecycleBar report={disputedReport} />);
-    expect(screen.getByText(/Sengketa · Sidang Inspektorat/i)).toBeInTheDocument();
+    expect(screen.getByText(/Diperiksa Inspektorat/i)).toBeInTheDocument();
   });
 });
 
-describe('HomePage Crisp Civic Daylight + 60-30-10 Beranda', () => {
-  it('renders hero proof switcher, 3-step Escrow simulator, district hotspots, and quick tracker', async () => {
+describe('HomePage Simplified Citizen Experience', () => {
+  it('renders focused hero, single Buat Laporan CTA, tracking input, 3 steps, and average service score', async () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     render(
@@ -94,44 +95,95 @@ describe('HomePage Crisp Civic Daylight + 60-30-10 Beranda', () => {
     );
 
     expect(
-      await screen.findByRole('heading', { name: /Laporan Warga.*Tidak Pernah.*Ditutup Sepihak/i }),
+      await screen.findByRole('heading', {
+        name: /Laporkan masalah di sekitar Anda, pastikan benar-benar selesai/i,
+      }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Buat Laporan/i })).toBeInTheDocument();
     expect(screen.getByRole('searchbox', { name: /Masukkan kode tiket/i })).toBeInTheDocument();
     expect(
       await screen.findByRole('slider', { name: /membandingkan foto sebelum dan sesudah/i }),
     ).toBeInTheDocument();
 
-    // Interactive Hero Proof Switcher
-    const drainSwitchBtn = screen.getByRole('button', { name: /Drainase Pasar Sidareja/i });
-    fireEvent.click(drainSwitchBtn);
-    expect((await screen.findAllByText('PST-DRN44821')).length).toBeGreaterThanOrEqual(2);
+    // 3 simple steps
+    expect(screen.getByRole('heading', { name: 'Laporkan' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ditangani' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Konfirmasi Warga' })).toBeInTheDocument();
 
-    // Interactive 3-Step Escrow Walkthrough
-    const step3Btn = screen.getByRole('button', { name: /Persetujuan atau Hak Veto Warga/i });
-    fireEvent.click(step3Btn);
-    expect(await screen.findByText(/Kunci Penutupan Ada di Tangan Pelapor/i)).toBeInTheDocument();
+    // Citizen-friendly average score summary
+    expect(await screen.findByText(/Rata-Rata Skor Layanan/i)).toBeInTheDocument();
+  });
+});
 
-    // District Hotspots rendered
-    expect(await screen.findByText(/Hotspot Kecamatan Teraktif/i)).toBeInTheDocument();
+describe('ReportsTable Unified Search & Status Filter', () => {
+  it('filters tickets by search text and status group cleanly', () => {
+    const seed = createInitialSeed();
+    render(
+      <MemoryRouter>
+        <ReportsTable
+          reports={seed.reports}
+          categories={seed.categories}
+          districts={seed.districts}
+          villages={seed.villages}
+          units={seed.units}
+          showUnitColumn
+        />
+      </MemoryRouter>,
+    );
+
+    const statusSelect = screen.getByRole('combobox', {
+      name: /Filter berdasarkan status laporan/i,
+    });
+    fireEvent.change(statusSelect, { target: { value: 'DONE' } });
+    const table = screen.getByRole('table');
+    expect(within(table).queryByText('Belum Dikerjakan')).not.toBeInTheDocument();
+
+    fireEvent.change(statusSelect, { target: { value: 'ALL' } });
+    const searchInput = screen.getByRole('searchbox', { name: /Cari laporan/i });
+    fireEvent.change(searchInput, { target: { value: 'PST-PJU20491' } });
+    expect(within(screen.getByRole('table')).getByText('PST-PJU20491')).toBeInTheDocument();
+  });
+});
+
+describe('Optional Report Title Auto-Generation', () => {
+  it('auto-generates clean title from category and location when title is omitted', async () => {
+    await pastaraService.login('warga@cilacap.demo', 'Pastara2027');
+    const res = await pastaraService.createReport({
+      categoryId: 'cat-02',
+      districtId: 'kec-cilacap-tengah',
+      villageId: 'kel-sidanegara',
+      latitude: -7.7165,
+      longitude: 109.0154,
+      addressHint: 'Jl. Gatot Subroto Depan SMPN 1',
+      title: '',
+      description: 'Lampu penerangan jalan padam sejak dua malam lalu dan membahayakan pengendara.',
+      isSecret: false,
+      photoDataUrls: ['/images/pju-cilacap.jpg'],
+    });
+    expect(res.report.title).toContain('Lampu & Lalu Lintas');
+    expect(res.report.title).toContain('Jl. Gatot Subroto');
   });
 });
 
 describe('AdminUnitPage Escrow Guard UI (FR-024, BR-001)', () => {
-  it('never renders a direct Close / Selesai button for Admin Unit', async () => {
+  it('never renders a direct Close / Selesai button for Admin Unit and displays Logout button', async () => {
     await pastaraService.login('admin.dpupr@cilacap.demo', 'Pastara2027');
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
     render(
       <QueryClientProvider client={qc}>
-        <ToastProvider>
-          <MemoryRouter>
-            <AdminUnitPage />
-          </MemoryRouter>
-        </ToastProvider>
+        <AuthProvider>
+          <ToastProvider>
+            <MemoryRouter>
+              <AdminUnitPage />
+            </MemoryRouter>
+          </ToastProvider>
+        </AuthProvider>
       </QueryClientProvider>,
     );
 
     await screen.findByText(/Kotak Masuk DPUPR Kab\. Cilacap/i);
     expect(screen.queryByRole('button', { name: /tutup tiket|tandai selesai/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Keluar/i }).length).toBeGreaterThanOrEqual(1);
   });
 });

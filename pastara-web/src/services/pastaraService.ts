@@ -366,7 +366,7 @@ export const pastaraService = {
     latitude: number;
     longitude: number;
     addressHint: string;
-    title: string;
+    title?: string;
     description: string;
     isSecret: boolean;
     photoDataUrls: string[];
@@ -380,6 +380,7 @@ export const pastaraService = {
       throw new PastaraApiError(422, 'OUT_OF_BOUNDS', 'Lokasi berada di luar wilayah Kabupaten Cilacap.');
     }
     const cat = store.categories.find((c) => c.id === input.categoryId);
+    const district = store.districts.find((d) => d.id === input.districtId);
     const village = store.villages.find(
       (v) => v.id === input.villageId && v.districtId === input.districtId,
     );
@@ -398,6 +399,10 @@ export const pastaraService = {
     const id = `rep-${Date.now()}`;
     const ticketCode = generateTicketCode(store.reports);
     const plainSecretToken = input.isSecret ? generateSecretToken() : undefined;
+    const placeLabel =
+      input.addressHint.trim() ||
+      `${village.name}${district ? `, Kec. ${district.name}` : ''}`;
+    const rawTitle = input.title?.trim() || `${cat.shortName} di ${placeLabel}`;
 
     const report: Report = {
       id,
@@ -416,7 +421,7 @@ export const pastaraService = {
       resolutionTrack: null,
       status: 'ROUTED_TO_UNIT',
       currentCycle: 1,
-      title: sanitizePublicText(input.title.trim()),
+      title: sanitizePublicText(rawTitle.slice(0, 120)),
       descriptionSanitized: sanitizePublicText(input.description.trim()),
       districtId: input.districtId,
       villageId: input.villageId,
@@ -1110,25 +1115,29 @@ export const pastaraService = {
   },
 
   /* ==================== PETUGAS LAPANGAN (M05) ==================== */
-  async getPetugasTasks(): Promise<{ reports: Report[]; serverTime: string }> {
+  async getPetugasTasks(): Promise<{
+    reports: Report[];
+    allAssignedReports: Report[];
+    serverTime: string;
+  }> {
     const store = loadStore();
     const me = requireAuth(store);
     if (me.role !== 'PETUGAS') {
       throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Hanya Petugas Lapangan yang dapat mengakses halaman ini.');
     }
-    const tasks = store.reports
-      .filter(
-        (r) =>
-          r.assignedOfficerId === me.id &&
-          (r.status === 'IN_PROGRESS' || r.status === 'REOPENED_BY_AUDIT'),
-      )
+    const allAssigned = store.reports
+      .filter((r) => r.assignedOfficerId === me.id)
       .map((r) => serializeReportForUser(r, me))
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
+    const tasks = allAssigned
+      .filter((r) => r.status === 'IN_PROGRESS' || r.status === 'REOPENED_BY_AUDIT')
       .sort((a, b) => {
         const aEnd = a.slaDeadlineAt ? new Date(a.slaDeadlineAt).getTime() : Number.MAX_SAFE_INTEGER;
         const bEnd = b.slaDeadlineAt ? new Date(b.slaDeadlineAt).getTime() : Number.MAX_SAFE_INTEGER;
         return aEnd - bEnd;
       });
-    return { reports: tasks, serverTime: getServerTimeIso() };
+    return { reports: tasks, allAssignedReports: allAssigned, serverTime: getServerTimeIso() };
   },
 
   async petugasAddProgress(input: {
@@ -1384,7 +1393,9 @@ export const pastaraService = {
     categories: Category[];
     districts: District[];
     villages: Village[];
+    reports: Report[];
     auditLogs: AuditLog[];
+    serverTime: string;
   }> {
     const store = loadStore();
     const me = requireAuth(store);
@@ -1397,7 +1408,11 @@ export const pastaraService = {
       categories: store.categories,
       districts: store.districts,
       villages: store.villages,
+      reports: store.reports
+        .map((r) => serializeReportForUser(r, me))
+        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()),
       auditLogs: store.auditLogs,
+      serverTime: getServerTimeIso(),
     };
   },
 
@@ -1441,6 +1456,73 @@ export const pastaraService = {
     return { user, tempPassword };
   },
 
+  async superAdminUpdateUser(input: {
+    userId: string;
+    name: string;
+    role: 'WARGA' | 'ADMIN_UNIT' | 'PETUGAS' | 'INSPEKTORAT';
+    opdUnitId: string | null;
+  }): Promise<User> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
+    const target = store.users.find((u) => u.id === input.userId);
+    if (!target) throw new PastaraApiError(404, 'NOT_FOUND', 'Pengguna tidak ditemukan.');
+    if (target.id === me.id) {
+      throw new PastaraApiError(409, 'SELF_EDIT_FORBIDDEN', 'Tidak dapat mengubah peran akun Super Admin yang sedang dipakai.');
+    }
+    if ((input.role === 'ADMIN_UNIT' || input.role === 'PETUGAS') && !input.opdUnitId) {
+      throw new PastaraApiError(422, 'UNIT_REQUIRED', 'Admin Unit dan Petugas wajib terikat pada satu unit kerja.');
+    }
+    if (target.role === 'PETUGAS' && input.role !== 'PETUGAS') {
+      const hasActiveTasks = store.reports.some(
+        (r) =>
+          r.assignedOfficerId === target.id &&
+          (r.status === 'IN_PROGRESS' || r.status === 'REOPENED_BY_AUDIT'),
+      );
+      if (hasActiveTasks) {
+        throw new PastaraApiError(
+          409,
+          'ACTIVE_TASKS_EXIST',
+          'Petugas masih memiliki tugas aktif. Alihkan tugas terlebih dahulu sebelum mengubah perannya.',
+        );
+      }
+    }
+    target.name = input.name.trim() || target.name;
+    target.role = input.role;
+    target.opdUnitId =
+      input.role === 'ADMIN_UNIT' || input.role === 'PETUGAS' ? input.opdUnitId : null;
+    addAudit(store, {
+      reportId: null,
+      actorId: me.id,
+      actorRole: 'SUPER_ADMIN',
+      actorLabel: 'Super Admin',
+      actionType: 'USER_UPDATED',
+      note: `Memperbarui data akun ${target.name} (${target.role}).`,
+    });
+    saveStore(store);
+    return { ...target };
+  },
+
+  async superAdminResetPassword(userId: string): Promise<{ user: User; tempPassword: string }> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
+    const target = store.users.find((u) => u.id === userId);
+    if (!target) throw new PastaraApiError(404, 'NOT_FOUND', 'Pengguna tidak ditemukan.');
+    const tempPassword = `Pst${Math.random().toString(36).slice(2, 8)}8`;
+    store.passwords[target.email.toLowerCase()] = tempPassword;
+    addAudit(store, {
+      reportId: null,
+      actorId: me.id,
+      actorRole: 'SUPER_ADMIN',
+      actorLabel: 'Super Admin',
+      actionType: 'USER_UPDATED',
+      note: `Mereset kata sandi sementara untuk akun ${target.name} (${target.email}).`,
+    });
+    saveStore(store);
+    return { user: { ...target }, tempPassword };
+  },
+
   async superAdminToggleUserActive(userId: string): Promise<User> {
     const store = loadStore();
     const me = requireAuth(store);
@@ -1478,6 +1560,50 @@ export const pastaraService = {
     return { ...target };
   },
 
+  async superAdminCreateCategory(input: {
+    name: string;
+    shortName: string;
+    description: string;
+    defaultUnitId: string;
+    slaHours: 24 | 48 | 72;
+    issueType: Category['issueType'];
+    duplicateRadiusMeters: number;
+    geotagToleranceMeters: number;
+    recommendSecret: boolean;
+  }): Promise<Category> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
+    if (input.duplicateRadiusMeters < 50 || input.duplicateRadiusMeters > 999) {
+      throw new PastaraApiError(422, 'INVALID_RADIUS', 'Radius duplikat harus antara 50–999 meter.');
+    }
+    const nextNum = String(store.categories.length + 1).padStart(2, '0');
+    const cat: Category = {
+      id: `cat-${Date.now()}`,
+      code: `CAT-${nextNum}`,
+      name: input.name.trim(),
+      shortName: input.shortName.trim() || input.name.trim(),
+      description: input.description.trim(),
+      defaultUnitId: input.defaultUnitId,
+      slaHours: input.slaHours,
+      issueType: input.issueType,
+      duplicateRadiusMeters: input.duplicateRadiusMeters,
+      geotagToleranceMeters: input.geotagToleranceMeters,
+      recommendSecret: input.recommendSecret,
+    };
+    store.categories.push(cat);
+    addAudit(store, {
+      reportId: null,
+      actorId: me.id,
+      actorRole: 'SUPER_ADMIN',
+      actorLabel: 'Super Admin',
+      actionType: 'CATEGORY_UPDATED',
+      note: `Menambahkan kategori baru ${cat.name} (target ${cat.slaHours} jam).`,
+    });
+    saveStore(store);
+    return { ...cat };
+  },
+
   async superAdminUpdateCategory(input: {
     id: string;
     defaultUnitId: string;
@@ -1505,10 +1631,68 @@ export const pastaraService = {
       actorRole: 'SUPER_ADMIN',
       actorLabel: 'Super Admin',
       actionType: 'CATEGORY_UPDATED',
-      note: `Memperbarui parameter kategori ${cat.name} (SLA ${cat.slaHours}j, radius ${cat.duplicateRadiusMeters} m). Berlaku untuk tiket baru.`,
+      note: `Memperbarui parameter kategori ${cat.name} (target ${cat.slaHours}j, radius ${cat.duplicateRadiusMeters} m). Berlaku untuk tiket baru.`,
     });
     saveStore(store);
     return { ...cat };
+  },
+
+  async superAdminCreateUnit(input: {
+    name: string;
+    code: string;
+    level: OpdUnit['level'];
+  }): Promise<OpdUnit> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
+    const normalizedCode = input.code.trim().toUpperCase();
+    if (store.units.some((u) => u.code.toUpperCase() === normalizedCode)) {
+      throw new PastaraApiError(422, 'DUPLICATE_UNIT', 'Kode unit kerja sudah terdaftar.');
+    }
+    const unit: OpdUnit = {
+      id: `unit-${Date.now()}`,
+      code: normalizedCode,
+      name: input.name.trim(),
+      level: input.level,
+      isActive: true,
+    };
+    store.units.push(unit);
+    addAudit(store, {
+      reportId: null,
+      actorId: me.id,
+      actorRole: 'SUPER_ADMIN',
+      actorLabel: 'Super Admin',
+      actionType: 'UNIT_UPDATED',
+      note: `Menambahkan unit kerja baru ${unit.name} (${unit.code}).`,
+    });
+    saveStore(store);
+    return { ...unit };
+  },
+
+  async superAdminUpdateUnit(input: {
+    id: string;
+    name: string;
+    code: string;
+    level: OpdUnit['level'];
+  }): Promise<OpdUnit> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
+    const unit = store.units.find((u) => u.id === input.id);
+    if (!unit) throw new PastaraApiError(404, 'NOT_FOUND', 'Unit kerja tidak ditemukan.');
+    unit.name = input.name.trim() || unit.name;
+    unit.code = input.code.trim().toUpperCase() || unit.code;
+    unit.level = input.level;
+    addAudit(store, {
+      reportId: null,
+      actorId: me.id,
+      actorRole: 'SUPER_ADMIN',
+      actorLabel: 'Super Admin',
+      actionType: 'UNIT_UPDATED',
+      note: `Memperbarui unit kerja ${unit.name} (${unit.code}).`,
+    });
+    saveStore(store);
+    return { ...unit };
   },
 
   async superAdminToggleUnitActive(unitId: string): Promise<OpdUnit> {
