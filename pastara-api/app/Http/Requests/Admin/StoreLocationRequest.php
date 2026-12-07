@@ -39,10 +39,14 @@ class StoreLocationRequest extends FormRequest
      */
     public function rules(): array
     {
+        $bounds = config('pastara.cilacap');
+
         return [
             'type' => ['required', 'string', Rule::in(['district', 'village'])],
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'code' => ['required_if:type,district', 'nullable', 'string', 'max:20', 'unique:districts,code'],
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', "between:{$bounds['min_lat']},{$bounds['max_lat']}"],
+            'longitude' => ['nullable', 'required_with:latitude', 'numeric', "between:{$bounds['min_lng']},{$bounds['max_lng']}"],
             'district_id' => ['required_if:type,village', 'nullable', 'bail', 'integer', 'min:1', 'exists:districts,id'],
             'opd_unit_id' => [
                 'nullable',

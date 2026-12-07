@@ -12,7 +12,17 @@ class District extends Model
     protected $fillable = [
         'code',
         'name',
+        'latitude',
+        'longitude',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'latitude' => 'float',
+            'longitude' => 'float',
+        ];
+    }
 
     public function villages(): HasMany
     {

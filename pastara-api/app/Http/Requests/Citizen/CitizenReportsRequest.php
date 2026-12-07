@@ -23,9 +23,11 @@ class CitizenReportsRequest extends FormRequest
         return [
             'tab' => ['nullable', 'string', 'in:mine,watching'],
             'status' => ['nullable', 'string', Rule::enum(ReportStatus::class)],
+            'status_group' => ['nullable', 'string', Rule::in(ReportStatus::groupNames())],
             'q' => ['nullable', 'string', 'max:100'],
             'sort' => ['nullable', 'string', 'in:latest,oldest'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'between:5,50'],
         ];
     }
 }

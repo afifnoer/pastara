@@ -37,12 +37,14 @@ class AdminReportIndexRequest extends FormRequest
         return [
             'q' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string', Rule::enum(ReportStatus::class)],
+            'status_group' => ['nullable', 'string', Rule::in(ReportStatus::groupNames())],
             'category_id' => ['bail', 'nullable', 'integer', 'min:1', 'exists:categories,id'],
             'opd_unit_id' => ['bail', 'nullable', 'integer', 'min:1', 'exists:opd_units,id'],
             'district_id' => ['bail', 'nullable', 'integer', 'min:1', 'exists:districts,id'],
             'overdue_only' => ['nullable', 'boolean'],
             'sort' => ['nullable', 'string', 'in:latest,oldest,sla'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'between:5,50'],
         ];
     }
 }

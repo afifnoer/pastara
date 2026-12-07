@@ -27,7 +27,7 @@ class InspectorateService
         'district',
         'village',
         'photos',
-        'budgetSchedule.milestones',
+        'budgetSchedule.milestones.updater',
         'disputes',
         'rating',
         'auditLogs',
@@ -107,7 +107,9 @@ class InspectorateService
             };
         }
 
-        return $query->paginate(20);
+        $perPage = max(5, min(50, (int) ($filters['per_page'] ?? 20)));
+
+        return $query->paginate($perPage);
     }
 
     /**
@@ -168,6 +170,10 @@ class InspectorateService
             ->first();
 
         $units = $this->scorecardCalculator->calculateAllUnits($month, $year);
+        $scoredUnits = $units->filter(static fn (array $u): bool => $u['compliance_score'] !== null);
+        $avgComplianceScore = $scoredUnits->isNotEmpty()
+            ? round((float) $scoredUnits->avg('compliance_score'), 2)
+            : null;
 
         $sortedUnits = match ($sort ?? 'compliance_asc') {
             'compliance_desc' => $units->sortByDesc(static fn (array $u): float => (float) ($u['compliance_score'] ?? -1)),
@@ -197,6 +203,7 @@ class InspectorateService
                 'disputed_reports' => (int) ($summaryRow->disputed_reports ?? 0),
                 'sla_overdue_reports' => (int) ($summaryRow->sla_overdue_reports ?? 0),
                 'milestone_overdue_reports' => (int) ($summaryRow->milestone_overdue_reports ?? 0),
+                'avg_compliance_score' => $avgComplianceScore,
             ],
             'opd_scorecard' => $sortedUnits->values()->all(),
         ];

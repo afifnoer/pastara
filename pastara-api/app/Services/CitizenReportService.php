@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\AuditActionType;
+use App\Enums\ReportStatus;
 use App\Enums\UserRole;
 use App\Exceptions\DuplicateUpvoteException;
 use App\Exceptions\InvalidStateTransitionException;
@@ -33,7 +34,7 @@ class CitizenReportService
         'district',
         'village',
         'photos',
-        'budgetSchedule.milestones',
+        'budgetSchedule.milestones.updater',
         'disputes',
         'rating',
         'auditLogs',
@@ -207,6 +208,11 @@ class CitizenReportService
 
         if (isset($filters['status'])) {
             $query->where('status', (string) $filters['status']);
+        } elseif (! empty($filters['status_group'])) {
+            $groupStatuses = ReportStatus::statusesForGroup((string) $filters['status_group']);
+            if ($groupStatuses !== []) {
+                $query->whereIn('status', $groupStatuses);
+            }
         }
 
         $search = trim((string) ($filters['q'] ?? ''));
@@ -221,11 +227,12 @@ class CitizenReportService
             });
         }
 
+        $perPage = max(5, min(50, (int) ($filters['per_page'] ?? 20)));
         $sort = (string) ($filters['sort'] ?? 'latest');
         if ($sort === 'oldest') {
-            return $query->orderBy('created_at')->orderBy('id')->paginate(20);
+            return $query->orderBy('created_at')->orderBy('id')->paginate($perPage);
         }
 
-        return $query->orderByDesc('created_at')->orderByDesc('id')->paginate(20);
+        return $query->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage);
     }
 }

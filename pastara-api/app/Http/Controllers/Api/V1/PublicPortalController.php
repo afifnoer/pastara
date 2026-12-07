@@ -91,6 +91,7 @@ class PublicPortalController extends Controller
             $this->portalService->getPublicScorecard(
                 isset($validated['month']) ? (int) $validated['month'] : null,
                 isset($validated['year']) ? (int) $validated['year'] : null,
+                $validated['sort'] ?? null,
             )
         );
     }

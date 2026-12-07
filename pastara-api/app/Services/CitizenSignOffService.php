@@ -32,7 +32,7 @@ class CitizenSignOffService
         'district',
         'village',
         'photos',
-        'budgetSchedule.milestones',
+        'budgetSchedule.milestones.updater',
         'disputes',
         'rating',
         'auditLogs',

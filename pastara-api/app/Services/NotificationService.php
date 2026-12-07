@@ -27,7 +27,8 @@ class NotificationService
             $query->whereNull('read_at');
         }
 
-        $paginator = $query->orderByDesc('created_at')->orderByDesc('id')->paginate(20);
+        $perPage = max(5, min(50, (int) ($filters['per_page'] ?? 20)));
+        $paginator = $query->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage);
 
         $unreadCount = Notification::query()
             ->where('user_id', $user->id)

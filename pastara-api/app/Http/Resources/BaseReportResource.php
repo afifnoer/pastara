@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
+use App\Enums\AuditActionType;
 use App\Enums\PhotoType;
+use App\Enums\ReportStatus;
 use App\Models\AuditLog;
 use App\Models\BudgetMilestone;
 use App\Models\Dispute;
 use App\Models\Report;
 use App\Models\ReportPhoto;
+use App\Models\User;
 use App\Services\SlaEngineService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -34,6 +38,10 @@ abstract class BaseReportResource extends JsonResource
         $district = $report->relationLoaded('district') ? $report->district : null;
         $village = $report->relationLoaded('village') ? $report->village : null;
 
+        $viewer = $request->user('sanctum') ?? $request->user();
+        $hasUpvoted = $this->resolveHasUpvoted($request, $report);
+        $isOwnReport = $viewer !== null && (int) $viewer->id === (int) $report->reporter_id;
+
         return [
             'id' => $report->id,
             'ticket_code' => $report->ticket_code,
@@ -46,11 +54,14 @@ abstract class BaseReportResource extends JsonResource
             'current_cycle' => $report->current_cycle,
             'is_secret' => $report->is_secret,
             'upvote_count' => $report->upvote_count,
-            'has_upvoted' => $this->resolveHasUpvoted($request, $report),
+            'has_upvoted' => $hasUpvoted,
+            'is_own_report' => $isOwnReport,
+            'permissions' => $this->resolvePermissions($viewer, $report, $hasUpvoted),
             'category' => $category !== null ? [
                 'id' => $category->id,
                 'code' => $category->code,
                 'name' => $category->name,
+                'short_name' => $category->short_name ?? $category->name,
                 'issue_type' => $category->issue_type->value,
             ] : null,
             'opd_unit' => $opdUnit !== null ? [
@@ -183,12 +194,13 @@ abstract class BaseReportResource extends JsonResource
             $logs = $logs->filter(static fn (AuditLog $log): bool => $log->is_public_visible);
         }
 
-        return $logs->values()->map(function (AuditLog $log) use ($includeMetadata): array {
+        return $logs->values()->map(function (AuditLog $log) use ($report, $includeMetadata): array {
             $item = [
                 'id' => $log->id,
                 'action_type' => $log->action_type->value,
                 'actor_role' => $log->actor_role,
                 'actor_unit_name' => $log->actor_unit_name,
+                'actor_label' => $this->formatAuditActorLabel($log, $report),
                 'from_status' => $log->from_status?->value,
                 'to_status' => $log->to_status?->value,
                 'note' => $log->note,
@@ -257,17 +269,30 @@ abstract class BaseReportResource extends JsonResource
         }
 
         $schedule = $report->budgetSchedule;
+        $unitLabel = $report->relationLoaded('opdUnit') && $report->opdUnit !== null
+            ? $report->opdUnit->name
+            : 'Unit Kerja';
+
         $milestones = $schedule->relationLoaded('milestones')
             ? $schedule->milestones->sortBy([
                 ['created_at', 'desc'],
                 ['id', 'desc'],
-            ])->values()->map(static fn (BudgetMilestone $m): array => [
-                'id' => $m->id,
-                'quarter_label' => $m->quarter_label,
-                'progress_note' => $m->progress_note,
-                'attachment_url' => $m->attachment_path !== null ? Storage::disk('public')->url($m->attachment_path) : null,
-                'created_at' => $m->created_at?->toIso8601ZuluString(),
-            ])->all()
+            ])->values()->map(static function (BudgetMilestone $m) use ($unitLabel): array {
+                $actorLabel = "Admin Unit · {$unitLabel}";
+                if ($m->relationLoaded('updater') && $m->updater !== null) {
+                    $actorLabel = "{$m->updater->name} · {$unitLabel}";
+                }
+
+                return [
+                    'id' => $m->id,
+                    'quarter_label' => $m->quarter_label,
+                    'progress_note' => $m->progress_note,
+                    'attachment_name' => $m->attachment_path !== null ? basename($m->attachment_path) : null,
+                    'attachment_url' => $m->attachment_path !== null ? Storage::disk('public')->url($m->attachment_path) : null,
+                    'actor_label' => $actorLabel,
+                    'created_at' => $m->created_at?->toIso8601ZuluString(),
+                ];
+            })->all()
             : [];
 
         return [
@@ -275,6 +300,10 @@ abstract class BaseReportResource extends JsonResource
             'proposal_ref_number' => $schedule->proposal_ref_number,
             'target_quarter' => $schedule->target_quarter,
             'estimated_budget' => $schedule->estimated_budget,
+            'estimated_budget_numeric' => $schedule->estimated_budget !== null ? (float) $schedule->estimated_budget : null,
+            'document_proof_name' => $schedule->document_proof_path !== null
+                ? basename($schedule->document_proof_path)
+                : null,
             'document_proof_url' => $schedule->document_proof_path !== null
                 ? Storage::disk('public')->url($schedule->document_proof_path)
                 : null,
@@ -336,5 +365,57 @@ abstract class BaseReportResource extends JsonResource
         }
 
         return $report->upvotes->contains('user_id', $user->id);
+    }
+
+    /**
+     * Compute viewer action permissions consistent with ReportPolicy without extra queries.
+     *
+     * @return array{can_upvote: bool, can_sign_off: bool, can_rate: bool}
+     */
+    private function resolvePermissions(?User $viewer, Report $report, bool $hasUpvoted): array
+    {
+        $byToken = (bool) ($report->getAttribute('authenticated_by_secret_token') ?? false);
+
+        $canUpvote = $viewer !== null
+            && ! $hasUpvoted
+            && Gate::forUser($viewer)->allows('upvote', $report);
+
+        $withinSignOffWindow = $report->status === ReportStatus::PENDING_CITIZEN_SIGN_OFF
+            && $report->signoff_deadline_at !== null
+            && now('UTC')->lte($report->signoff_deadline_at);
+
+        $canSignOff = $withinSignOffWindow && (
+            $byToken
+            || ($viewer !== null && Gate::forUser($viewer)->allows('signOff', [$report, null]))
+        );
+
+        $hasRating = $report->relationLoaded('rating') && $report->rating !== null;
+        $canRate = $report->status === ReportStatus::VERIFIED_CLOSED
+            && ! $hasRating
+            && (
+                $byToken
+                || ($viewer !== null && Gate::forUser($viewer)->allows('rate', [$report, null]))
+            );
+
+        return [
+            'can_upvote' => $canUpvote,
+            'can_sign_off' => $canSignOff,
+            'can_rate' => $canRate,
+        ];
+    }
+
+    private function formatAuditActorLabel(AuditLog $log, Report $report): string
+    {
+        return match ($log->actor_role) {
+            'SYSTEM' => 'Sistem PASTARA',
+            'WARGA' => $report->is_secret
+                ? 'Pelapor Rahasia'
+                : ($log->action_type === AuditActionType::UPVOTED ? 'Warga Pendukung' : 'Warga Pelapor'),
+            'ADMIN_UNIT' => 'Admin Unit'.($log->actor_unit_name ? " · {$log->actor_unit_name}" : ''),
+            'PETUGAS' => 'Petugas Lapangan'.($log->actor_unit_name ? " · {$log->actor_unit_name}" : ''),
+            'INSPEKTORAT' => 'Auditor · '.($log->actor_unit_name ?: 'Inspektorat Daerah'),
+            'SUPER_ADMIN' => 'Super Admin',
+            default => $log->actor_unit_name ?: $log->actor_role,
+        };
     }
 }

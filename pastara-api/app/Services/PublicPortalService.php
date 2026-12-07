@@ -31,7 +31,7 @@ class PublicPortalService
         'district',
         'village',
         'photos',
-        'budgetSchedule.milestones',
+        'budgetSchedule.milestones.updater',
         'disputes',
         'rating',
         'auditLogs',
@@ -56,6 +56,7 @@ class PublicPortalService
                 'id',
                 'code',
                 'name',
+                'short_name',
                 'description',
                 'default_opd_unit_id',
                 'route_by_village',
@@ -64,7 +65,23 @@ class PublicPortalService
                 'duplicate_radius_m',
                 'geotag_tolerance_m',
                 'recommend_secret',
-            ]);
+            ])
+            ->map(static fn (Category $cat): array => [
+                'id' => $cat->id,
+                'code' => $cat->code,
+                'name' => $cat->name,
+                'short_name' => $cat->short_name ?? $cat->name,
+                'description' => $cat->description,
+                'default_opd_unit_id' => $cat->default_opd_unit_id,
+                'route_by_village' => $cat->route_by_village,
+                'default_sla_hours' => $cat->default_sla_hours,
+                'issue_type' => $cat->issue_type->value,
+                'duplicate_radius_m' => $cat->duplicate_radius_m,
+                'geotag_tolerance_m' => $cat->geotag_tolerance_m,
+                'recommend_secret' => $cat->recommend_secret,
+            ])
+            ->values()
+            ->all();
 
         $opdUnits = OpdUnit::query()
             ->active()
@@ -73,7 +90,7 @@ class PublicPortalService
 
         $districts = District::query()
             ->orderBy('name')
-            ->get(['id', 'code', 'name']);
+            ->get(['id', 'code', 'name', 'latitude', 'longitude']);
 
         $villages = Village::query()
             ->orderBy('name')
@@ -122,8 +139,8 @@ class PublicPortalService
                 'opdUnit:id,code,name',
                 'district:id,name',
                 'photos' => static fn ($q) => $q
-                    ->where('photo_type', PhotoType::BEFORE)
-                    ->select(['id', 'report_id', 'photo_type', 'cycle', 'sequence', 'thumbnail_path']),
+                    ->whereIn('photo_type', [PhotoType::BEFORE->value, PhotoType::AFTER->value])
+                    ->select(['id', 'report_id', 'photo_type', 'cycle', 'sequence', 'file_path', 'thumbnail_path']),
             ])
             ->where('is_secret', false);
 
@@ -210,8 +227,8 @@ class PublicPortalService
                 'district',
                 'village',
                 'photos' => static fn ($q) => $q
-                    ->where('photo_type', PhotoType::BEFORE)
-                    ->select(['id', 'report_id', 'photo_type', 'cycle', 'sequence', 'thumbnail_path']),
+                    ->whereIn('photo_type', [PhotoType::BEFORE->value, PhotoType::AFTER->value])
+                    ->select(['id', 'report_id', 'photo_type', 'cycle', 'sequence', 'file_path', 'thumbnail_path']),
             ])
             ->where('is_secret', false);
 
@@ -237,7 +254,9 @@ class PublicPortalService
             default => $query->orderByDesc('created_at')->orderByDesc('id'),
         };
 
-        return $query->paginate(20);
+        $perPage = max(1, min(50, (int) ($filters['per_page'] ?? 20)));
+
+        return $query->paginate($perPage);
     }
 
     /**
@@ -293,6 +312,8 @@ class PublicPortalService
             if (! $report->verifySecretToken($token)) {
                 return null;
             }
+
+            $report->setAttribute('authenticated_by_secret_token', true);
         }
 
         $this->loadDetailRelations($report, $viewerId);
@@ -309,7 +330,7 @@ class PublicPortalService
      *
      * @return array<string, mixed>
      */
-    public function getPublicScorecard(?int $month, ?int $year): array
+    public function getPublicScorecard(?int $month, ?int $year, ?string $sort = null): array
     {
         [$startUtc, $endUtc] = $this->scorecardCalculator->resolvePeriodBounds($month, $year);
 
@@ -357,15 +378,31 @@ class PublicPortalService
             ])
             ->first();
 
-        $opdScorecard = $this->scorecardCalculator
+        $unitCollection = $this->scorecardCalculator
             ->calculateAllUnits($month, $year)
             ->map(static function (array $unit): array {
                 unset($unit['secret_count']);
 
                 return $unit;
-            })
-            ->values()
-            ->all();
+            });
+
+        $scoredUnits = $unitCollection->filter(static fn (array $u): bool => $u['compliance_score'] !== null);
+        $avgComplianceScore = $scoredUnits->isNotEmpty()
+            ? round((float) $scoredUnits->avg('compliance_score'), 2)
+            : null;
+
+        if ($sort !== null && $sort !== '') {
+            $unitCollection = match ($sort) {
+                'compliance_desc' => $unitCollection->sortByDesc(static fn (array $u): float => (float) ($u['compliance_score'] ?? -1)),
+                'compliance_asc' => $unitCollection->sortBy(static fn (array $u): float => (float) ($u['compliance_score'] ?? 999)),
+                'overdue_desc' => $unitCollection->sortByDesc(static fn (array $u): int => (int) ($u['overdue_count'] ?? 0)),
+                'dispute_desc' => $unitCollection->sortByDesc(static fn (array $u): float => (float) ($u['dispute_rate'] ?? -1)),
+                'name_asc' => $unitCollection->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE),
+                default => $unitCollection,
+            };
+        }
+
+        $opdScorecard = $unitCollection->values()->all();
 
         $resolvedYear = $year ?? ($month !== null ? CarbonImmutable::now('Asia/Jakarta')->year : null);
 
@@ -388,6 +425,7 @@ class PublicPortalService
                 'in_progress' => (int) ($summaryRow->in_progress ?? 0),
                 'pending_sign_off' => (int) ($summaryRow->pending_sign_off ?? 0),
                 'disputed' => (int) ($summaryRow->disputed ?? 0),
+                'avg_compliance_score' => $avgComplianceScore,
             ],
             'opd_scorecard' => $opdScorecard,
         ];
@@ -406,6 +444,15 @@ class PublicPortalService
 
         if (isset($filters['status'])) {
             $query->where('status', (string) $filters['status']);
+        } elseif (! empty($filters['status_group'])) {
+            $groupStatuses = ReportStatus::statusesForGroup((string) $filters['status_group']);
+            if ($groupStatuses !== []) {
+                $query->whereIn('status', $groupStatuses);
+            }
+        }
+
+        if (filter_var($filters['has_after_photo'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $query->whereHas('photos', static fn (Builder $photoQuery): Builder => $photoQuery->where('photo_type', PhotoType::AFTER->value));
         }
 
         if (isset($filters['opd_unit_id'])) {

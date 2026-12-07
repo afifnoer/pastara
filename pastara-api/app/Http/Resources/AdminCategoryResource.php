@@ -24,6 +24,7 @@ class AdminCategoryResource extends JsonResource
             'id' => $this->id,
             'code' => $this->code,
             'name' => $this->name,
+            'short_name' => $this->short_name ?? $this->name,
             'description' => $this->description,
             'default_opd_unit_id' => $this->default_opd_unit_id,
             'default_opd_unit' => $unit !== null ? [

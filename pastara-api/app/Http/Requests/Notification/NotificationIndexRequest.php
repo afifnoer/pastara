@@ -36,6 +36,7 @@ class NotificationIndexRequest extends FormRequest
         return [
             'unread_only' => ['nullable', 'boolean'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'between:5,50'],
         ];
     }
 }

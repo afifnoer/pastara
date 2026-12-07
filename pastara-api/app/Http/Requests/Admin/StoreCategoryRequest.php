@@ -28,6 +28,11 @@ class StoreCategoryRequest extends FormRequest
             $this->merge(['name' => trim($this->input('name'))]);
         }
 
+        if (is_string($this->input('short_name'))) {
+            $trimmed = trim($this->input('short_name'));
+            $this->merge(['short_name' => $trimmed !== '' ? $trimmed : null]);
+        }
+
         if (is_string($this->input('description'))) {
             $this->merge(['description' => trim($this->input('description'))]);
         }
@@ -52,6 +57,7 @@ class StoreCategoryRequest extends FormRequest
                 'unique:categories,code',
             ],
             'name' => ['required', 'string', 'min:2', 'max:120'],
+            'short_name' => ['nullable', 'string', 'min:2', 'max:60'],
             'description' => ['nullable', 'string', 'max:1000'],
             'default_opd_unit_id' => [
                 'nullable',
