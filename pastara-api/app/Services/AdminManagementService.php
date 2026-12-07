@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Enums\AuditActionType;
 use App\Enums\IssueType;
+use App\Enums\PhotoType;
 use App\Enums\ReportStatus;
 use App\Enums\UnitLevel;
 use App\Enums\UserRole;
@@ -175,7 +176,26 @@ class AdminManagementService
                 array_key_exists('opd_unit_id', $data)
                 && in_array($lockedTarget->role, [UserRole::ADMIN_UNIT, UserRole::PETUGAS, UserRole::INSPEKTORAT], true)
             ) {
-                $lockedTarget->opd_unit_id = $data['opd_unit_id'] !== null ? (int) $data['opd_unit_id'] : null;
+                $newUnitId = $data['opd_unit_id'] !== null ? (int) $data['opd_unit_id'] : null;
+
+                if (
+                    $lockedTarget->role === UserRole::PETUGAS
+                    && $newUnitId !== ($lockedTarget->opd_unit_id !== null ? (int) $lockedTarget->opd_unit_id : null)
+                ) {
+                    $hasActiveTasks = Report::query()
+                        ->where('assigned_officer_id', $lockedTarget->id)
+                        ->whereIn('status', self::ACTIVE_OFFICER_STATUSES)
+                        ->lockForUpdate()
+                        ->exists();
+
+                    if ($hasActiveTasks) {
+                        throw new InvalidStateTransitionException(
+                            'Petugas tidak dapat dipindahkan ke unit kerja lain karena masih memiliki tugas lapangan aktif. Silakan alihkan tugas ke petugas lain terlebih dahulu.'
+                        );
+                    }
+                }
+
+                $lockedTarget->opd_unit_id = $newUnitId;
                 $changes['opd_unit_id'] = $lockedTarget->opd_unit_id;
             }
 
@@ -356,6 +376,148 @@ class AdminManagementService
             ->with('defaultOpdUnit')
             ->orderBy('code')
             ->get();
+    }
+
+    /**
+     * Create a new problem category and record CATEGORY_UPDATED audit entry.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function createCategory(User $actor, array $data): Category
+    {
+        return DB::transaction(function () use ($actor, $data): Category {
+            $code = isset($data['code']) && is_string($data['code']) && trim($data['code']) !== ''
+                ? strtoupper(trim($data['code']))
+                : $this->generateNextCategoryCode();
+
+            $routeByVillage = (bool) ($data['route_by_village'] ?? false);
+
+            $category = Category::create([
+                'code' => $code,
+                'name' => trim((string) $data['name']),
+                'description' => isset($data['description']) && trim((string) $data['description']) !== ''
+                    ? trim((string) $data['description'])
+                    : null,
+                'default_opd_unit_id' => isset($data['default_opd_unit_id'])
+                    ? (int) $data['default_opd_unit_id']
+                    : null,
+                'route_by_village' => $routeByVillage,
+                'default_sla_hours' => (int) $data['default_sla_hours'],
+                'issue_type' => IssueType::from((string) $data['issue_type']),
+                'duplicate_radius_m' => (int) $data['duplicate_radius_m'],
+                'geotag_tolerance_m' => (int) $data['geotag_tolerance_m'],
+                'recommend_secret' => (bool) ($data['recommend_secret'] ?? false),
+                'is_active' => (bool) ($data['is_active'] ?? true),
+            ]);
+
+            $this->auditLogger->log(
+                actionType: AuditActionType::CATEGORY_UPDATED,
+                actor: $actor,
+                note: sprintf(
+                    'Menambahkan kategori baru %s (%s) dengan target SLA %d jam.',
+                    $category->name,
+                    $category->code,
+                    $category->default_sla_hours
+                ),
+                metadata: [
+                    'action' => 'created',
+                    'category_id' => $category->id,
+                    'code' => $category->code,
+                    'default_opd_unit_id' => $category->default_opd_unit_id,
+                    'default_sla_hours' => $category->default_sla_hours,
+                    'issue_type' => $category->issue_type->value,
+                    'duplicate_radius_m' => $category->duplicate_radius_m,
+                    'geotag_tolerance_m' => $category->geotag_tolerance_m,
+                ],
+            );
+
+            return $category->load('defaultOpdUnit');
+        });
+    }
+
+    /**
+     * Read-only paginated list of all system reports (including secret tickets without reporter PII) for Super Admin.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    public function listAdminReports(array $filters): LengthAwarePaginator
+    {
+        $query = Report::query()
+            ->with([
+                'category',
+                'opdUnit',
+                'district',
+                'village',
+                'photos' => static fn ($q) => $q
+                    ->where('photo_type', PhotoType::BEFORE)
+                    ->select(['id', 'report_id', 'photo_type', 'cycle', 'sequence', 'thumbnail_path']),
+            ]);
+
+        if (! empty($filters['status'])) {
+            $query->where('status', (string) $filters['status']);
+        }
+
+        if (isset($filters['category_id'])) {
+            $query->where('category_id', (int) $filters['category_id']);
+        }
+
+        if (isset($filters['opd_unit_id'])) {
+            $query->where('opd_unit_id', (int) $filters['opd_unit_id']);
+        }
+
+        if (isset($filters['district_id'])) {
+            $query->where('district_id', (int) $filters['district_id']);
+        }
+
+        if (filter_var($filters['overdue_only'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $query->whereNotIn('status', self::FINAL_REPORT_STATUSES)
+                ->where(static function (Builder $sub): void {
+                    $sub->where('is_sla_overdue', true)
+                        ->orWhere('is_milestone_overdue', true);
+                });
+        }
+
+        $search = trim((string) ($filters['q'] ?? ''));
+        if ($search !== '') {
+            $escaped = addcslashes($search, '%_\\');
+            $pattern = '%'.$escaped.'%';
+            $query->where(static function (Builder $sub) use ($pattern): void {
+                $sub->where('ticket_code', 'ilike', $pattern)
+                    ->orWhere('title', 'ilike', $pattern)
+                    ->orWhere('description_sanitized', 'ilike', $pattern)
+                    ->orWhere('address_detail', 'ilike', $pattern);
+            });
+        }
+
+        $sort = (string) ($filters['sort'] ?? 'latest');
+        match ($sort) {
+            'oldest' => $query->orderBy('created_at')->orderBy('id'),
+            'sla' => $query->orderByRaw(
+                'CASE WHEN status IN (?, ?) THEN 0 ELSE 1 END ASC',
+                [ReportStatus::IN_PROGRESS->value, ReportStatus::REOPENED_BY_AUDIT->value]
+            )
+                ->orderByDesc('is_sla_overdue')
+                ->orderByRaw('sla_deadline_at IS NULL ASC')
+                ->orderBy('sla_deadline_at')
+                ->orderByDesc('created_at'),
+            default => $query->orderByDesc('created_at')->orderByDesc('id'),
+        };
+
+        return $query->paginate(20);
+    }
+
+    /**
+     * Generate the next unique sequential CAT-XX code when omitted on creation.
+     */
+    private function generateNextCategoryCode(): string
+    {
+        $seq = Category::query()->count() + 1;
+        do {
+            $candidate = sprintf('CAT-%02d', $seq);
+            $seq++;
+        } while (Category::query()->where('code', $candidate)->exists());
+
+        return $candidate;
     }
 
     /**
@@ -675,6 +837,23 @@ class AdminManagementService
 
         if (! empty($filters['action_type'])) {
             $query->where('action_type', (string) $filters['action_type']);
+        }
+
+        $search = trim((string) ($filters['q'] ?? ''));
+        if ($search !== '') {
+            $escaped = addcslashes($search, '%_\\');
+            $pattern = '%'.$escaped.'%';
+            $query->where(static function (Builder $sub) use ($pattern): void {
+                $sub->where('note', 'ilike', $pattern)
+                    ->orWhere('actor_unit_name', 'ilike', $pattern)
+                    ->orWhereHas('report', static function (Builder $reportQuery) use ($pattern): void {
+                        $reportQuery->where('ticket_code', 'ilike', $pattern)
+                            ->orWhere('title', 'ilike', $pattern);
+                    })
+                    ->orWhereHas('actor', static function (Builder $actorQuery) use ($pattern): void {
+                        $actorQuery->where('name', 'ilike', $pattern);
+                    });
+            });
         }
 
         if (! empty($filters['from'])) {

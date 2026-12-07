@@ -36,6 +36,7 @@ class AuditLogIndexRequest extends FormRequest
                 ]),
             ],
             'action_type' => ['nullable', 'string', Rule::enum(AuditActionType::class)],
+            'q' => ['nullable', 'string', 'max:100'],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'page' => ['nullable', 'integer', 'min:1'],

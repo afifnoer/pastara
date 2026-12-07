@@ -135,6 +135,14 @@ class ScorecardCalculatorService
                 ReportStatus::AUTO_VERIFIED_CLOSED->value,
             ])
             ->selectRaw('COUNT(*) FILTER (WHERE status = ?) AS closed_by_audit_count', [ReportStatus::CLOSED_BY_AUDIT->value])
+            ->selectRaw('COUNT(*) FILTER (WHERE status IN (?, ?, ?, ?, ?)) AS active_count', [
+                ReportStatus::SUBMITTED->value,
+                ReportStatus::ROUTED_TO_UNIT->value,
+                ReportStatus::IN_PROGRESS->value,
+                ReportStatus::PENDING_CITIZEN_SIGN_OFF->value,
+                ReportStatus::REOPENED_BY_AUDIT->value,
+            ])
+            ->selectRaw('COUNT(*) FILTER (WHERE status = ?) AS disputed_count', [ReportStatus::DISPUTED->value])
             ->selectRaw('COUNT(*) FILTER (WHERE status IN (?, ?, ?) AND sla_started_at IS NOT NULL) AS final_op_total', [
                 ReportStatus::VERIFIED_CLOSED->value,
                 ReportStatus::AUTO_VERIFIED_CLOSED->value,
@@ -222,6 +230,8 @@ class ScorecardCalculatorService
                     'budget_scheduled_count' => 0,
                     'physical_closed_count' => 0,
                     'closed_by_audit_count' => 0,
+                    'active_count' => 0,
+                    'disputed_count' => 0,
                     'overdue_count' => 0,
                     'reopened_count' => 0,
                     'secret_count' => 0,
@@ -236,6 +246,8 @@ class ScorecardCalculatorService
             $budgetScheduledCount = (int) ($row->budget_scheduled_count ?? 0);
             $physicalClosedCount = (int) ($row->physical_closed_count ?? 0);
             $closedByAuditCount = (int) ($row->closed_by_audit_count ?? 0);
+            $activeCount = (int) ($row->active_count ?? 0);
+            $disputedCount = (int) ($row->disputed_count ?? 0);
             $finalOpTotal = (int) ($row->final_op_total ?? 0);
             $finalOpOnTime = (int) ($row->final_op_ontime ?? 0);
             $activeSlaOverdueCount = (int) ($row->active_sla_overdue_count ?? 0);
@@ -272,6 +284,8 @@ class ScorecardCalculatorService
                 'budget_scheduled_count' => $budgetScheduledCount,
                 'physical_closed_count' => $physicalClosedCount,
                 'closed_by_audit_count' => $closedByAuditCount,
+                'active_count' => $activeCount,
+                'disputed_count' => $disputedCount,
                 'overdue_count' => $overdueCount,
                 'reopened_count' => $reopenedCount,
                 'secret_count' => $secretCount,

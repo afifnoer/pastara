@@ -22,6 +22,8 @@ class InspectorateReportsRequest extends FormRequest
             'tab' => ['nullable', 'string', 'in:sla_overdue,milestone_overdue,disputed,all'],
             'opd_unit_id' => ['bail', 'nullable', 'integer', 'min:1', 'exists:opd_units,id'],
             'category_id' => ['bail', 'nullable', 'integer', 'min:1', 'exists:categories,id'],
+            'q' => ['nullable', 'string', 'max:100'],
+            'sort' => ['nullable', 'string', 'in:latest,oldest,sla'],
             'page' => ['nullable', 'integer', 'min:1'],
         ];
     }

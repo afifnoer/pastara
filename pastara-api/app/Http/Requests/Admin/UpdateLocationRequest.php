@@ -40,13 +40,13 @@ class UpdateLocationRequest extends FormRequest
 
         if ($type === 'district') {
             return [
-                'name' => ['sometimes', 'required', 'string', 'min:2', 'max:120'],
+                'name' => ['sometimes', 'required', 'string', 'min:2', 'max:100'],
                 'code' => ['sometimes', 'required', 'string', 'max:20', Rule::unique('districts', 'code')->ignore($id)],
             ];
         }
 
         return [
-            'name' => ['sometimes', 'required', 'string', 'min:2', 'max:120'],
+            'name' => ['sometimes', 'required', 'string', 'min:2', 'max:100'],
             'district_id' => ['sometimes', 'required', 'bail', 'integer', 'min:1', 'exists:districts,id'],
             'opd_unit_id' => [
                 'sometimes',

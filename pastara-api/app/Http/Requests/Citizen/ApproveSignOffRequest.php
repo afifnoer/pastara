@@ -13,6 +13,16 @@ use Illuminate\Support\Facades\Gate;
 
 class ApproveSignOffRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('secret_token'))) {
+            $normalized = strtoupper(trim($this->input('secret_token')));
+            $this->merge([
+                'secret_token' => $normalized !== '' ? $normalized : null,
+            ]);
+        }
+    }
+
     public function authorize(): Response|bool
     {
         $report = $this->route('report');

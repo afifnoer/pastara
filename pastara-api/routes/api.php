@@ -6,15 +6,18 @@ use App\Http\Controllers\Api\V1\Admin\AuditLogAdminController;
 use App\Http\Controllers\Api\V1\Admin\CategoryAdminController;
 use App\Http\Controllers\Api\V1\Admin\LocationAdminController;
 use App\Http\Controllers\Api\V1\Admin\OpdUnitAdminController;
+use App\Http\Controllers\Api\V1\Admin\ReportAdminController;
 use App\Http\Controllers\Api\V1\Admin\UserAdminController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CitizenReportController;
 use App\Http\Controllers\Api\V1\CitizenSignOffController;
+use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\InspectorateController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OfficerTaskController;
 use App\Http\Controllers\Api\V1\PublicPortalController;
+use App\Http\Controllers\Api\V1\ReportDetailController;
 use App\Http\Controllers\Api\V1\UnitReportController;
 use Illuminate\Support\Facades\Route;
 
@@ -62,6 +65,13 @@ Route::prefix('v1')->group(function (): void {
 
         Route::post('/reports', [CitizenReportController::class, 'store'])
             ->middleware('throttle:create-report');
+    });
+
+    // Unified Authenticated Report Detail & Role Dashboard Overview (Semua Role Aktif)
+    Route::middleware(['auth:sanctum', 'role', 'throttle:api'])->group(function (): void {
+        Route::get('/reports/{report:ticket_code}', [ReportDetailController::class, 'show'])
+            ->where('report', '^(?!nearby$)[A-Za-z0-9-]+$');
+        Route::get('/dashboard/overview', [DashboardController::class, 'overview']);
     });
 
     // M06 — Escrow Citizen Sign-Off & Micro-Rating (Opsional auth:sanctum / secret_token)
@@ -119,7 +129,10 @@ Route::prefix('v1')->group(function (): void {
         Route::patch('/opd-units/{opdUnit}', [OpdUnitAdminController::class, 'update'])->whereNumber('opdUnit');
 
         Route::get('/categories', [CategoryAdminController::class, 'index']);
+        Route::post('/categories', [CategoryAdminController::class, 'store']);
         Route::patch('/categories/{category}', [CategoryAdminController::class, 'update'])->whereNumber('category');
+
+        Route::get('/reports', [ReportAdminController::class, 'index']);
 
         Route::get('/locations', [LocationAdminController::class, 'index']);
         Route::post('/locations', [LocationAdminController::class, 'store']);

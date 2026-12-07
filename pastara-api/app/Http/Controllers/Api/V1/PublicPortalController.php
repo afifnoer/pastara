@@ -30,12 +30,14 @@ class PublicPortalController extends Controller
 
     public function mapMarkers(MapMarkersRequest $request): JsonResponse
     {
-        return ApiResponse::success($this->portalService->getMapMarkers($request->validated()));
+        return ApiResponse::success(
+            $this->portalService->getMapMarkers($request->validated(), $request->user('sanctum')?->id)
+        );
     }
 
     public function reports(BrowseReportsRequest $request): JsonResponse
     {
-        $paginator = $this->portalService->browseReports($request->validated());
+        $paginator = $this->portalService->browseReports($request->validated(), $request->user('sanctum')?->id);
 
         return ApiResponse::success(
             PublicReportCardResource::collection($paginator->getCollection())->resolve($request),

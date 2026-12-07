@@ -137,6 +137,12 @@ class ReportStateMachineService
                     ? mb_substr($this->sanitizer->sanitize($rawAddress), 0, 255)
                     : null;
 
+                $rawTitle = isset($payload['title']) ? trim((string) $payload['title']) : '';
+                if ($rawTitle === '') {
+                    $placeLabel = $rawAddress !== '' ? $rawAddress : $village->name;
+                    $rawTitle = sprintf('%s di %s', $category->name, $placeLabel);
+                }
+
                 $report = Report::create([
                     'ticket_code' => $this->generateUniqueTicketCode(),
                     'reporter_id' => $reporter->id,
@@ -144,7 +150,7 @@ class ReportStateMachineService
                     'opd_unit_id' => $targetUnit->id,
                     'district_id' => (int) $payload['district_id'],
                     'village_id' => $village->id,
-                    'title' => mb_substr($this->sanitizer->sanitize((string) $payload['title']), 0, 120),
+                    'title' => mb_substr($this->sanitizer->sanitize($rawTitle), 0, 120),
                     'description_sanitized' => $this->sanitizer->sanitize((string) $payload['description']),
                     'latitude' => $lat,
                     'longitude' => $lng,

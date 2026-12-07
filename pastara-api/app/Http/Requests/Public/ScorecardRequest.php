@@ -20,7 +20,7 @@ class ScorecardRequest extends FormRequest
     {
         return [
             'month' => ['nullable', 'integer', 'between:1,12'],
-            'year' => ['nullable', 'integer', 'between:2025,2030'],
+            'year' => ['nullable', 'integer', 'between:2025,2035'],
         ];
     }
 }

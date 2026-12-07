@@ -106,6 +106,15 @@ class Report extends Model
         ];
     }
 
+    public function resolveRouteBinding($value, $field = null): ?Model
+    {
+        if ($field === 'ticket_code') {
+            return $this->where('ticket_code', strtoupper(trim((string) $value)))->first();
+        }
+
+        return parent::resolveRouteBinding($value, $field);
+    }
+
     public static function hashSecretToken(string $plainToken): string
     {
         $key = (string) config('app.key');
@@ -113,7 +122,7 @@ class Report extends Model
             throw new RuntimeException('APP_KEY wajib dikonfigurasi sebelum memproses token rahasia.');
         }
 
-        return hash_hmac('sha256', trim($plainToken), $key);
+        return hash_hmac('sha256', strtoupper(trim($plainToken)), $key);
     }
 
     public function verifySecretToken(?string $plainToken): bool

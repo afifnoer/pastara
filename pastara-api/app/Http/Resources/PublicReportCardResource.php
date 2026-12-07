@@ -42,6 +42,10 @@ class PublicReportCardResource extends JsonResource
             }
         }
 
+        $viewer = $request->user('sanctum') ?? $request->user();
+        $hasUpvoted = (bool) ($report->getAttribute('has_upvoted') ?? false);
+        $isOwnReport = $viewer !== null && (int) $viewer->id === (int) $report->reporter_id;
+
         return [
             'id' => $report->id,
             'ticket_code' => $report->ticket_code,
@@ -53,6 +57,8 @@ class PublicReportCardResource extends JsonResource
             'current_cycle' => $report->current_cycle,
             'is_secret' => $report->is_secret,
             'upvote_count' => $report->upvote_count,
+            'has_upvoted' => $hasUpvoted,
+            'is_own_report' => $isOwnReport,
             'thumbnail_url' => $thumbnailUrl,
             'category' => $category !== null ? [
                 'id' => $category->id,

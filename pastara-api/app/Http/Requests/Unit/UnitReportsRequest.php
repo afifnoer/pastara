@@ -35,6 +35,8 @@ class UnitReportsRequest extends FormRequest
             'tab' => ['nullable', 'string', 'in:verification,in_progress,apbd,sign_off,disputed,closed,rejected'],
             'category_id' => ['bail', 'nullable', 'integer', 'min:1', 'exists:categories,id'],
             'overdue_only' => ['nullable', 'boolean'],
+            'q' => ['nullable', 'string', 'max:100'],
+            'sort' => ['nullable', 'string', 'in:latest,oldest,sla'],
             'page' => ['nullable', 'integer', 'min:1'],
         ];
     }
