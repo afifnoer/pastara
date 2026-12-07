@@ -38,7 +38,7 @@ class StoreUserRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'email' => ['required', 'string', 'email', 'max:150', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:25'],
+            'phone' => ['nullable', 'string', 'max:25', 'regex:/^(?:\+62|62|0)8[1-9][0-9]{7,11}$/'],
             'password' => ['required', 'string', 'min:8', 'max:128', 'regex:/[A-Za-z]/', 'regex:/\d/'],
             'role' => [
                 'required',
@@ -67,6 +67,7 @@ class StoreUserRequest extends FormRequest
     {
         return [
             'email.unique' => 'Alamat email sudah terdaftar pada sistem.',
+            'phone.regex' => 'Format nomor HP tidak valid. Gunakan format Indonesia (contoh: 081234567890 atau +6281234567890).',
             'password.regex' => 'Kata sandi harus mengandung minimal satu huruf dan satu angka.',
             'role.in' => 'Peran yang diizinkan hanya ADMIN_UNIT, PETUGAS, atau INSPEKTORAT.',
             'opd_unit_id.required_if' => 'Unit kerja wajib dipilih untuk akun Admin Unit dan Petugas.',

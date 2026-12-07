@@ -36,6 +36,7 @@ class MapMarkersRequest extends FormRequest
         return [
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'status' => ['nullable', 'string', Rule::enum(ReportStatus::class)],
+            'status_group' => ['nullable', 'string', Rule::in(ReportStatus::groupNames())],
             'opd_unit_id' => ['nullable', 'integer', 'exists:opd_units,id'],
             'district_id' => ['nullable', 'integer', 'exists:districts,id'],
             'overdue_only' => ['nullable', 'boolean'],

@@ -38,6 +38,7 @@ class UserIndexRequest extends FormRequest
             'is_active' => ['nullable', 'boolean'],
             'q' => ['nullable', 'string', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'between:5,50'],
         ];
     }
 }

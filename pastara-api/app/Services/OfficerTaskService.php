@@ -37,7 +37,7 @@ class OfficerTaskService
         'district',
         'village',
         'photos',
-        'budgetSchedule.milestones',
+        'budgetSchedule.milestones.updater',
         'disputes',
         'rating',
         'auditLogs',
@@ -99,7 +99,9 @@ class OfficerTaskService
                 ->orderBy('id');
         }
 
-        return $query->paginate(20);
+        $perPage = max(5, min(50, (int) ($filters['per_page'] ?? 20)));
+
+        return $query->paginate($perPage);
     }
 
     /**

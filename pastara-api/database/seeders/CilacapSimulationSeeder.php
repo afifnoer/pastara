@@ -193,6 +193,7 @@ class CilacapSimulationSeeder extends Seeder
             [
                 'code' => 'CAT-01',
                 'name' => 'Jalan & Jembatan Rusak',
+                'short_name' => 'Jalan & Jembatan',
                 'description' => 'Jalan berlubang, amblas, jembatan rusak, dan kerusakan konstruksi ruas jalan.',
                 'default_opd_unit_id' => $this->units['DPUPR']->id,
                 'route_by_village' => false,
@@ -205,6 +206,7 @@ class CilacapSimulationSeeder extends Seeder
             [
                 'code' => 'CAT-02',
                 'name' => 'Lampu Jalan, Rambu & Lalu Lintas',
+                'short_name' => 'Lampu & Lalu Lintas',
                 'description' => 'Lampu PJU padam, tiang miring, rambu rusak, dan lampu lalu lintas bermasalah.',
                 'default_opd_unit_id' => $this->units['DISHUB']->id,
                 'route_by_village' => false,
@@ -217,6 +219,7 @@ class CilacapSimulationSeeder extends Seeder
             [
                 'code' => 'CAT-03',
                 'name' => 'Sampah & Pohon',
+                'short_name' => 'Sampah & Pohon',
                 'description' => 'Tumpukan sampah liar, TPS meluber, dahan membahayakan, dan pohon tumbang.',
                 'default_opd_unit_id' => $this->units['DLH']->id,
                 'route_by_village' => false,
@@ -229,6 +232,7 @@ class CilacapSimulationSeeder extends Seeder
             [
                 'code' => 'CAT-04',
                 'name' => 'Saluran/Drainase & Banjir Lingkungan',
+                'short_name' => 'Drainase & Banjir',
                 'description' => 'Drainase tersumbat, gorong-gorong pecah, dan genangan banjir pada ruas jalan.',
                 'default_opd_unit_id' => $this->units['DPUPR']->id,
                 'route_by_village' => false,
@@ -241,6 +245,7 @@ class CilacapSimulationSeeder extends Seeder
             [
                 'code' => 'CAT-05',
                 'name' => 'Fasilitas Lingkungan RT/RW (gang, got kecil)',
+                'short_name' => 'Fasilitas RT/RW',
                 'description' => 'Jalan lingkungan/gang, saluran RT/RW, dan fasilitas umum skala desa/kelurahan.',
                 'default_opd_unit_id' => null,
                 'route_by_village' => true,
@@ -253,6 +258,7 @@ class CilacapSimulationSeeder extends Seeder
             [
                 'code' => 'CAT-06',
                 'name' => 'Sekolah & Pendidikan',
+                'short_name' => 'Sekolah & Pendidikan',
                 'description' => 'Keamanan lingkungan sekolah, ruang kelas rusak, dan layanan pendidikan dasar.',
                 'default_opd_unit_id' => $this->units['DISDIKBUD']->id,
                 'route_by_village' => false,
@@ -265,6 +271,7 @@ class CilacapSimulationSeeder extends Seeder
             [
                 'code' => 'CAT-07',
                 'name' => 'Pungli / Maladministrasi Layanan',
+                'short_name' => 'Pungli & Maladministrasi',
                 'description' => 'Indikasi pungutan liar, penundaan berlarut, atau penyalahgunaan wewenang layanan.',
                 'default_opd_unit_id' => $this->units['INSPEKTORAT']->id,
                 'route_by_village' => false,
@@ -285,34 +292,39 @@ class CilacapSimulationSeeder extends Seeder
     private function seedLocations(): void
     {
         $districtList = [
-            ['33.01.01', 'Kedungreja', [['Kedungreja', 'DESA', null], ['Tambaksari', 'DESA', null]]],
-            ['33.01.02', 'Kesugihan', [['Kesugihan', 'DESA', null], ['Planjan', 'DESA', null]]],
-            ['33.01.03', 'Adipala', [['Adipala', 'DESA', null], ['Bunton', 'DESA', null]]],
-            ['33.01.04', 'Binangun', [['Binangun', 'DESA', null], ['Widara Payung', 'DESA', null]]],
-            ['33.01.05', 'Nusawungu', [['Nusawungu', 'DESA', null], ['Jetis', 'DESA', null]]],
-            ['33.01.06', 'Kroya', [['Kroya', 'DESA', null], ['Bajing', 'DESA', null]]],
-            ['33.01.07', 'Maos', [['Maos Kidul', 'DESA', null], ['Maos Lor', 'DESA', null]]],
-            ['33.01.08', 'Jeruklegi', [['Jeruklegi Kulon', 'DESA', null], ['Jeruklegi Wetan', 'DESA', null]]],
-            ['33.01.09', 'Kawunganten', [['Kawunganten', 'DESA', null], ['Bojong', 'DESA', null]]],
-            ['33.01.10', 'Gandrungmangu', [['Gandrungmangu', 'DESA', null], ['Sidaurip', 'DESA', null]]],
-            ['33.01.11', 'Sidareja', [['Sidareja', 'DESA', null], ['Tinggarjaya', 'DESA', null]]],
-            ['33.01.12', 'Karangpucung', [['Karangpucung', 'DESA', null], ['Ciporos', 'DESA', null]]],
-            ['33.01.13', 'Cimanggu', [['Cimanggu', 'DESA', null], ['Cibalung', 'DESA', null]]],
-            ['33.01.14', 'Majenang', [['Sadabumi', 'DESA', 'DESA_SADABUMI'], ['Ujungbarang', 'DESA', null], ['Jenang', 'DESA', null]]],
-            ['33.01.15', 'Wanareja', [['Wanareja', 'DESA', null], ['Bantar', 'DESA', null]]],
-            ['33.01.16', 'Dayeuhluhur', [['Dayeuhluhur', 'DESA', null], ['Matenggeng', 'DESA', null]]],
-            ['33.01.17', 'Sampang', [['Sampang', 'DESA', null], ['Karangtengah', 'DESA', null]]],
-            ['33.01.18', 'Cipari', [['Cipari', 'DESA', null], ['Segaralangu', 'DESA', null]]],
-            ['33.01.19', 'Patimuan', [['Purwodadi', 'DESA', 'DESA_PURWODADI'], ['Patimuan', 'DESA', null]]],
-            ['33.01.20', 'Bantarsari', [['Bantarsari', 'DESA', null], ['Kamulyan', 'DESA', null]]],
-            ['33.01.21', 'Cilacap Selatan', [['Tambakreja', 'KELURAHAN', null], ['Sidakaya', 'KELURAHAN', null]]],
-            ['33.01.22', 'Cilacap Tengah', [['Sidanegara', 'KELURAHAN', null], ['Donan', 'KELURAHAN', null], ['Gunungsimping', 'KELURAHAN', null]]],
-            ['33.01.23', 'Cilacap Utara', [['Gumilir', 'KELURAHAN', null], ['Tritih Kulon', 'KELURAHAN', null]]],
-            ['33.01.24', 'Kampung Laut', [['Ujung Alang', 'DESA', null], ['Klaces', 'DESA', null]]],
+            ['33.01.01', 'Kedungreja', -7.5152, 108.7654, [['Kedungreja', 'DESA', null], ['Tambaksari', 'DESA', null]]],
+            ['33.01.02', 'Kesugihan', -7.6264, 109.1021, [['Kesugihan', 'DESA', null], ['Planjan', 'DESA', null]]],
+            ['33.01.03', 'Adipala', -7.6745, 109.1704, [['Adipala', 'DESA', null], ['Bunton', 'DESA', null]]],
+            ['33.01.04', 'Binangun', -7.6842, 109.2661, [['Binangun', 'DESA', null], ['Widara Payung', 'DESA', null]]],
+            ['33.01.05', 'Nusawungu', -7.6851, 109.3422, [['Nusawungu', 'DESA', null], ['Jetis', 'DESA', null]]],
+            ['33.01.06', 'Kroya', -7.6328, 109.2471, [['Kroya', 'DESA', null], ['Bajing', 'DESA', null]]],
+            ['33.01.07', 'Maos', -7.6194, 109.1468, [['Maos Kidul', 'DESA', null], ['Maos Lor', 'DESA', null]]],
+            ['33.01.08', 'Jeruklegi', -7.6145, 109.0195, [['Jeruklegi Kulon', 'DESA', null], ['Jeruklegi Wetan', 'DESA', null]]],
+            ['33.01.09', 'Kawunganten', -7.5812, 108.9125, [['Kawunganten', 'DESA', null], ['Bojong', 'DESA', null]]],
+            ['33.01.10', 'Gandrungmangu', -7.5295, 108.8594, [['Gandrungmangu', 'DESA', null], ['Sidaurip', 'DESA', null]]],
+            ['33.01.11', 'Sidareja', -7.4842, 108.7924, [['Sidareja', 'DESA', null], ['Tinggarjaya', 'DESA', null]]],
+            ['33.01.12', 'Karangpucung', -7.4104, 108.8982, [['Karangpucung', 'DESA', null], ['Ciporos', 'DESA', null]]],
+            ['33.01.13', 'Cimanggu', -7.3502, 108.8415, [['Cimanggu', 'DESA', null], ['Cibalung', 'DESA', null]]],
+            ['33.01.14', 'Majenang', -7.2995, 108.7634, [['Sadabumi', 'DESA', 'DESA_SADABUMI'], ['Ujungbarang', 'DESA', null], ['Jenang', 'DESA', null]]],
+            ['33.01.15', 'Wanareja', -7.3264, 108.6789, [['Wanareja', 'DESA', null], ['Bantar', 'DESA', null]]],
+            ['33.01.16', 'Dayeuhluhur', -7.2591, 108.6184, [['Dayeuhluhur', 'DESA', null], ['Matenggeng', 'DESA', null]]],
+            ['33.01.17', 'Sampang', -7.5681, 109.2054, [['Sampang', 'DESA', null], ['Karangtengah', 'DESA', null]]],
+            ['33.01.18', 'Cipari', -7.4412, 108.7845, [['Cipari', 'DESA', null], ['Segaralangu', 'DESA', null]]],
+            ['33.01.19', 'Patimuan', -7.5865, 108.7712, [['Purwodadi', 'DESA', 'DESA_PURWODADI'], ['Patimuan', 'DESA', null]]],
+            ['33.01.20', 'Bantarsari', -7.5418, 108.8902, [['Bantarsari', 'DESA', null], ['Kamulyan', 'DESA', null]]],
+            ['33.01.21', 'Cilacap Selatan', -7.7376, 109.0078, [['Tambakreja', 'KELURAHAN', null], ['Sidakaya', 'KELURAHAN', null]]],
+            ['33.01.22', 'Cilacap Tengah', -7.7165, 109.0154, [['Sidanegara', 'KELURAHAN', null], ['Donan', 'KELURAHAN', null], ['Gunungsimping', 'KELURAHAN', null]]],
+            ['33.01.23', 'Cilacap Utara', -7.6845, 109.0352, [['Gumilir', 'KELURAHAN', null], ['Tritih Kulon', 'KELURAHAN', null]]],
+            ['33.01.24', 'Kampung Laut', -7.6945, 108.8562, [['Ujung Alang', 'DESA', null], ['Klaces', 'DESA', null]]],
         ];
 
-        foreach ($districtList as [$code, $name, $villages]) {
-            $district = District::create(['code' => $code, 'name' => $name]);
+        foreach ($districtList as [$code, $name, $lat, $lng, $villages]) {
+            $district = District::create([
+                'code' => $code,
+                'name' => $name,
+                'latitude' => $lat,
+                'longitude' => $lng,
+            ]);
             $this->districts[$name] = $district;
 
             foreach ($villages as [$vName, $vType, $unitCode]) {

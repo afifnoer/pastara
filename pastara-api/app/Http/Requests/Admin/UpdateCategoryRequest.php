@@ -18,12 +18,21 @@ class UpdateCategoryRequest extends FormRequest
         return $this->user()?->role === UserRole::SUPER_ADMIN;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('short_name'))) {
+            $trimmed = trim($this->input('short_name'));
+            $this->merge(['short_name' => $trimmed !== '' ? $trimmed : null]);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
+            'short_name' => ['sometimes', 'nullable', 'string', 'min:2', 'max:60'],
             'default_opd_unit_id' => [
                 'sometimes',
                 'nullable',

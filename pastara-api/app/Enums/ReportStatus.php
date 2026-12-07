@@ -71,4 +71,59 @@ enum ReportStatus: string
             self::CLOSED_BY_AUDIT => 'emerald',
         };
     }
+
+    /**
+     * Supported frontend status filter group keys.
+     *
+     * @return list<string>
+     */
+    public static function groupNames(): array
+    {
+        return [
+            'not_started',
+            'in_progress',
+            'waiting_confirm',
+            'budget',
+            'disputed',
+            'done',
+            'rejected',
+        ];
+    }
+
+    /**
+     * Resolve status values belonging to a frontend status filter group.
+     *
+     * @return list<string>
+     */
+    public static function statusesForGroup(string $group): array
+    {
+        return match (strtolower(trim($group))) {
+            'not_started' => [
+                self::SUBMITTED->value,
+                self::ROUTED_TO_UNIT->value,
+            ],
+            'in_progress' => [
+                self::IN_PROGRESS->value,
+                self::REOPENED_BY_AUDIT->value,
+            ],
+            'waiting_confirm' => [
+                self::PENDING_CITIZEN_SIGN_OFF->value,
+            ],
+            'budget' => [
+                self::BUDGET_SCHEDULED->value,
+            ],
+            'disputed' => [
+                self::DISPUTED->value,
+            ],
+            'done' => [
+                self::VERIFIED_CLOSED->value,
+                self::AUTO_VERIFIED_CLOSED->value,
+                self::CLOSED_BY_AUDIT->value,
+            ],
+            'rejected' => [
+                self::REJECTED->value,
+            ],
+            default => [],
+        };
+    }
 }

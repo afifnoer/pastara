@@ -15,6 +15,7 @@ class Category extends Model
     protected $fillable = [
         'code',
         'name',
+        'short_name',
         'description',
         'default_opd_unit_id',
         'route_by_village',

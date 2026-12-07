@@ -84,7 +84,9 @@ class AdminManagementService
             });
         }
 
-        return $query->orderBy('id')->paginate(20);
+        $perPage = max(5, min(50, (int) ($filters['per_page'] ?? 20)));
+
+        return $query->orderBy('id')->paginate($perPage);
     }
 
     /**
@@ -395,6 +397,9 @@ class AdminManagementService
             $category = Category::create([
                 'code' => $code,
                 'name' => trim((string) $data['name']),
+                'short_name' => isset($data['short_name']) && trim((string) $data['short_name']) !== ''
+                    ? trim((string) $data['short_name'])
+                    : null,
                 'description' => isset($data['description']) && trim((string) $data['description']) !== ''
                     ? trim((string) $data['description'])
                     : null,
@@ -449,12 +454,17 @@ class AdminManagementService
                 'district',
                 'village',
                 'photos' => static fn ($q) => $q
-                    ->where('photo_type', PhotoType::BEFORE)
-                    ->select(['id', 'report_id', 'photo_type', 'cycle', 'sequence', 'thumbnail_path']),
+                    ->whereIn('photo_type', [PhotoType::BEFORE->value, PhotoType::AFTER->value])
+                    ->select(['id', 'report_id', 'photo_type', 'cycle', 'sequence', 'file_path', 'thumbnail_path']),
             ]);
 
         if (! empty($filters['status'])) {
             $query->where('status', (string) $filters['status']);
+        } elseif (! empty($filters['status_group'])) {
+            $groupStatuses = ReportStatus::statusesForGroup((string) $filters['status_group']);
+            if ($groupStatuses !== []) {
+                $query->whereIn('status', $groupStatuses);
+            }
         }
 
         if (isset($filters['category_id'])) {
@@ -503,7 +513,9 @@ class AdminManagementService
             default => $query->orderByDesc('created_at')->orderByDesc('id'),
         };
 
-        return $query->paginate(20);
+        $perPage = max(5, min(50, (int) ($filters['per_page'] ?? 20)));
+
+        return $query->paginate($perPage);
     }
 
     /**
@@ -540,6 +552,12 @@ class AdminManagementService
                 'recommend_secret' => $lockedCategory->recommend_secret,
                 'is_active' => $lockedCategory->is_active,
             ];
+
+            if (array_key_exists('short_name', $data)) {
+                $lockedCategory->short_name = $data['short_name'] !== null && trim((string) $data['short_name']) !== ''
+                    ? trim((string) $data['short_name'])
+                    : null;
+            }
 
             if (array_key_exists('default_opd_unit_id', $data)) {
                 $lockedCategory->default_opd_unit_id = $data['default_opd_unit_id'] !== null
@@ -621,6 +639,8 @@ class AdminManagementService
             'id' => $district->id,
             'code' => $district->code,
             'name' => $district->name,
+            'latitude' => $district->latitude,
+            'longitude' => $district->longitude,
             'villages' => $district->villages->map(static fn (Village $village): array => [
                 'id' => $village->id,
                 'district_id' => $village->district_id,
@@ -652,6 +672,8 @@ class AdminManagementService
                 $district = District::create([
                     'code' => (string) $data['code'],
                     'name' => (string) $data['name'],
+                    'latitude' => isset($data['latitude']) ? (float) $data['latitude'] : null,
+                    'longitude' => isset($data['longitude']) ? (float) $data['longitude'] : null,
                 ]);
 
                 $this->auditLogger->log(
@@ -664,6 +686,8 @@ class AdminManagementService
                         'district_id' => $district->id,
                         'code' => $district->code,
                         'name' => $district->name,
+                        'latitude' => $district->latitude,
+                        'longitude' => $district->longitude,
                     ],
                 );
 
@@ -672,6 +696,8 @@ class AdminManagementService
                     'id' => $district->id,
                     'code' => $district->code,
                     'name' => $district->name,
+                    'latitude' => $district->latitude,
+                    'longitude' => $district->longitude,
                 ];
             }
 
@@ -737,6 +763,14 @@ class AdminManagementService
                     $district->code = (string) $data['code'];
                 }
 
+                if (array_key_exists('latitude', $data)) {
+                    $district->latitude = $data['latitude'] !== null ? (float) $data['latitude'] : null;
+                }
+
+                if (array_key_exists('longitude', $data)) {
+                    $district->longitude = $data['longitude'] !== null ? (float) $data['longitude'] : null;
+                }
+
                 $district->save();
 
                 $this->auditLogger->log(
@@ -749,6 +783,8 @@ class AdminManagementService
                         'district_id' => $district->id,
                         'code' => $district->code,
                         'name' => $district->name,
+                        'latitude' => $district->latitude,
+                        'longitude' => $district->longitude,
                     ],
                 );
 
@@ -757,6 +793,8 @@ class AdminManagementService
                     'id' => $district->id,
                     'code' => $district->code,
                     'name' => $district->name,
+                    'latitude' => $district->latitude,
+                    'longitude' => $district->longitude,
                 ];
             }
 
@@ -878,6 +916,8 @@ class AdminManagementService
             }
         }
 
-        return $query->orderByDesc('created_at')->orderByDesc('id')->paginate(20);
+        $perPage = max(5, min(50, (int) ($filters['per_page'] ?? 20)));
+
+        return $query->orderByDesc('created_at')->orderByDesc('id')->paginate($perPage);
     }
 }

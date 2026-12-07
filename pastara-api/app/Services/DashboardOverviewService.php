@@ -113,7 +113,7 @@ class DashboardOverviewService
 
         $categories = Category::query()
             ->whereIn('id', $categoryCountRows->keys()->all())
-            ->get(['id', 'code', 'name'])
+            ->get(['id', 'code', 'name', 'short_name'])
             ->keyBy('id');
 
         $byCategory = $categoryCountRows
@@ -124,6 +124,7 @@ class DashboardOverviewService
                     'category_id' => (int) $row->category_id,
                     'code' => $cat?->code ?? '',
                     'name' => $cat?->name ?? 'Kategori',
+                    'short_name' => $cat?->short_name ?? $cat?->name ?? 'Kategori',
                     'count' => (int) $row->total,
                 ];
             })

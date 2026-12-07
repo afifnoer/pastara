@@ -33,7 +33,7 @@ class UpdateUserRequest extends FormRequest
     {
         return [
             'name' => ['sometimes', 'required', 'string', 'min:2', 'max:100'],
-            'phone' => ['sometimes', 'nullable', 'string', 'max:25'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:25', 'regex:/^(?:\+62|62|0)8[1-9][0-9]{7,11}$/'],
             'opd_unit_id' => [
                 'sometimes',
                 'nullable',
@@ -78,6 +78,7 @@ class UpdateUserRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'phone.regex' => 'Format nomor HP tidak valid. Gunakan format Indonesia (contoh: 081234567890 atau +6281234567890).',
             'password.regex' => 'Kata sandi harus mengandung minimal satu huruf dan satu angka.',
             'opd_unit_id.exists' => 'Unit kerja tidak ditemukan atau sedang nonaktif.',
         ];

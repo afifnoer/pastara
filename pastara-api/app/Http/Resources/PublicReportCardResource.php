@@ -31,6 +31,10 @@ class PublicReportCardResource extends JsonResource
         $village = $report->relationLoaded('village') ? $report->village : null;
 
         $thumbnailUrl = null;
+        $beforePhotoUrl = null;
+        $afterPhotoUrl = null;
+        $afterThumbnailUrl = null;
+
         if ($report->relationLoaded('photos')) {
             $firstBefore = $report->photos
                 ->where('photo_type', PhotoType::BEFORE)
@@ -39,6 +43,24 @@ class PublicReportCardResource extends JsonResource
 
             if ($firstBefore !== null) {
                 $thumbnailUrl = Storage::disk('public')->url($firstBefore->thumbnail_path);
+                $beforePhotoUrl = $firstBefore->file_path !== null
+                    ? Storage::disk('public')->url($firstBefore->file_path)
+                    : $thumbnailUrl;
+            }
+
+            $latestAfter = $report->photos
+                ->where('photo_type', PhotoType::AFTER)
+                ->sortBy([
+                    ['cycle', 'desc'],
+                    ['sequence', 'asc'],
+                ])
+                ->first();
+
+            if ($latestAfter !== null) {
+                $afterThumbnailUrl = Storage::disk('public')->url($latestAfter->thumbnail_path);
+                $afterPhotoUrl = $latestAfter->file_path !== null
+                    ? Storage::disk('public')->url($latestAfter->file_path)
+                    : $afterThumbnailUrl;
             }
         }
 
@@ -60,10 +82,15 @@ class PublicReportCardResource extends JsonResource
             'has_upvoted' => $hasUpvoted,
             'is_own_report' => $isOwnReport,
             'thumbnail_url' => $thumbnailUrl,
+            'before_photo_url' => $beforePhotoUrl,
+            'after_photo_url' => $afterPhotoUrl,
+            'after_thumbnail_url' => $afterThumbnailUrl,
+            'has_before_after_photos' => $beforePhotoUrl !== null && $afterPhotoUrl !== null,
             'category' => $category !== null ? [
                 'id' => $category->id,
                 'code' => $category->code,
                 'name' => $category->name,
+                'short_name' => $category->short_name ?? $category->name,
                 'issue_type' => $category->issue_type->value,
             ] : null,
             'opd_unit' => $opdUnit !== null ? [

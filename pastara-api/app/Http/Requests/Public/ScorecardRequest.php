@@ -21,6 +21,7 @@ class ScorecardRequest extends FormRequest
         return [
             'month' => ['nullable', 'integer', 'between:1,12'],
             'year' => ['nullable', 'integer', 'between:2025,2035'],
+            'sort' => ['nullable', 'string', 'in:compliance_desc,compliance_asc,name_asc,overdue_desc,dispute_desc'],
         ];
     }
 }

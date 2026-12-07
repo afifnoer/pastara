@@ -39,9 +39,13 @@ class UpdateLocationRequest extends FormRequest
         $id = (int) $this->route('id');
 
         if ($type === 'district') {
+            $bounds = config('pastara.cilacap');
+
             return [
                 'name' => ['sometimes', 'required', 'string', 'min:2', 'max:100'],
                 'code' => ['sometimes', 'required', 'string', 'max:20', Rule::unique('districts', 'code')->ignore($id)],
+                'latitude' => ['sometimes', 'nullable', 'required_with:longitude', 'numeric', "between:{$bounds['min_lat']},{$bounds['max_lat']}"],
+                'longitude' => ['sometimes', 'nullable', 'required_with:latitude', 'numeric', "between:{$bounds['min_lng']},{$bounds['max_lng']}"],
             ];
         }
 
