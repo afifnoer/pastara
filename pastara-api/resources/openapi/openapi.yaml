@@ -1537,6 +1537,143 @@ paths:
       responses:
         '200':
           description: Daftar kategori
+    post:
+      tags: [M11 - Super Admin & Audit Log]
+      summary: "#41c Tambah kategori masalah baru (SUPER_ADMIN)"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, default_sla_hours, issue_type, duplicate_radius_m, geotag_tolerance_m]
+              properties:
+                code:
+                  type: string
+                  nullable: true
+                  maxLength: 20
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 120
+                description:
+                  type: string
+                  nullable: true
+                  maxLength: 1000
+                default_opd_unit_id:
+                  type: integer
+                  nullable: true
+                route_by_village:
+                  type: boolean
+                default_sla_hours:
+                  type: integer
+                  enum: [24, 48, 72]
+                issue_type:
+                  $ref: '#/components/schemas/IssueType'
+                duplicate_radius_m:
+                  type: integer
+                  minimum: 50
+                  maximum: 999
+                geotag_tolerance_m:
+                  type: integer
+                  minimum: 25
+                  maximum: 1000
+                recommend_secret:
+                  type: boolean
+                is_active:
+                  type: boolean
+      responses:
+        '201':
+          description: Kategori baru berhasil ditambahkan
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /admin/reports:
+    get:
+      tags: [M11 - Super Admin & Audit Log]
+      summary: "#44 Daftar seluruh laporan baca-saja untuk Super Admin (pelapor rahasia tersensor)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 100
+        - in: query
+          name: status
+          schema:
+            $ref: '#/components/schemas/ReportStatus'
+        - in: query
+          name: category_id
+          schema:
+            type: integer
+        - in: query
+          name: opd_unit_id
+          schema:
+            type: integer
+        - in: query
+          name: district_id
+          schema:
+            type: integer
+        - in: query
+          name: overdue_only
+          schema:
+            type: boolean
+        - in: query
+          name: sort
+          schema:
+            type: string
+            enum: [latest, oldest, sla]
+        - in: query
+          name: page
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Daftar laporan baca-saja berpaginasi
+
+  /reports/{ticket_code}:
+    get:
+      tags: [M03 - Pelaporan Warga]
+      summary: "#17b Detail tiket terautentikasi lintas peran (termasuk tiket rahasia sesuai hak akses Policy)"
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: ticket_code
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Detail tiket sesuai peran pemanggil (Citizen/Unit/Audit/Public resource)
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /dashboard/overview:
+    get:
+      tags: [System]
+      summary: "#45 Ringkasan agregasi KPI, tren harian, distribusi kategori, dan titik peta sesuai peran"
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: days
+          schema:
+            type: integer
+            minimum: 7
+            maximum: 30
+            default: 10
+      responses:
+        '200':
+          description: Agregasi dashboard ter-scope peran pengguna aktif
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
 
   /admin/categories/{id}:
     patch:
@@ -1671,6 +1808,11 @@ paths:
           name: action_type
           schema:
             type: string
+        - in: query
+          name: q
+          schema:
+            type: string
+            maxLength: 100
         - in: query
           name: from
           schema:

@@ -16,6 +16,11 @@ class StoreReportRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if (is_string($this->input('title'))) {
+            $trimmedTitle = trim($this->input('title'));
+            $this->merge(['title' => $trimmedTitle !== '' ? $trimmedTitle : null]);
+        }
+
         if ($this->has('is_secret')) {
             $raw = $this->input('is_secret');
             if (is_string($raw)) {
@@ -54,7 +59,7 @@ class StoreReportRequest extends FormRequest
             'latitude' => ['required', 'numeric', "between:{$bounds['min_lat']},{$bounds['max_lat']}"],
             'longitude' => ['required', 'numeric', "between:{$bounds['min_lng']},{$bounds['max_lng']}"],
             'address_detail' => ['nullable', 'string', 'max:255'],
-            'title' => ['required', 'string', 'min:10', 'max:120'],
+            'title' => ['nullable', 'string', 'min:10', 'max:120'],
             'description' => ['required', 'string', 'min:20', 'max:2000'],
             'is_secret' => ['required', 'boolean'],
             'photos' => ['required', 'array', 'min:1', 'max:3'],

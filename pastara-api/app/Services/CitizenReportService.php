@@ -209,6 +209,23 @@ class CitizenReportService
             $query->where('status', (string) $filters['status']);
         }
 
+        $search = trim((string) ($filters['q'] ?? ''));
+        if ($search !== '') {
+            $escaped = addcslashes($search, '%_\\');
+            $pattern = '%'.$escaped.'%';
+            $query->where(static function (Builder $sub) use ($pattern): void {
+                $sub->where('ticket_code', 'ilike', $pattern)
+                    ->orWhere('title', 'ilike', $pattern)
+                    ->orWhere('description_sanitized', 'ilike', $pattern)
+                    ->orWhere('address_detail', 'ilike', $pattern);
+            });
+        }
+
+        $sort = (string) ($filters['sort'] ?? 'latest');
+        if ($sort === 'oldest') {
+            return $query->orderBy('created_at')->orderBy('id')->paginate(20);
+        }
+
         return $query->orderByDesc('created_at')->orderByDesc('id')->paginate(20);
     }
 }

@@ -6,8 +6,10 @@ namespace App\Http\Requests\Admin;
 
 use App\Enums\IssueType;
 use App\Enums\UserRole;
+use App\Models\Category;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class UpdateCategoryRequest extends FormRequest
 {
@@ -36,6 +38,31 @@ class UpdateCategoryRequest extends FormRequest
             'geotag_tolerance_m' => ['sometimes', 'required', 'integer', 'min:25', 'max:1000'],
             'recommend_secret' => ['sometimes', 'required', 'boolean'],
             'is_active' => ['sometimes', 'required', 'boolean'],
+        ];
+    }
+
+    /**
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                /** @var Category|null $category */
+                $category = $this->route('category');
+
+                if (
+                    $category instanceof Category
+                    && ! $category->route_by_village
+                    && $this->exists('default_opd_unit_id')
+                    && $this->input('default_opd_unit_id') === null
+                ) {
+                    $validator->errors()->add(
+                        'default_opd_unit_id',
+                        'Unit kerja tujuan default wajib diisi untuk kategori yang tidak dirutekan berdasarkan desa/kelurahan.'
+                    );
+                }
+            },
         ];
     }
 

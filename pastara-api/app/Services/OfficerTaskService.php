@@ -15,6 +15,7 @@ use App\Models\ReportPhoto;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -64,6 +65,18 @@ class OfficerTaskService
             ->with(self::OFFICER_RELATIONS)
             ->where('assigned_officer_id', $officer->id);
 
+        $search = trim((string) ($filters['q'] ?? ''));
+        if ($search !== '') {
+            $escaped = addcslashes($search, '%_\\');
+            $pattern = '%'.$escaped.'%';
+            $query->where(static function (Builder $sub) use ($pattern): void {
+                $sub->where('ticket_code', 'ilike', $pattern)
+                    ->orWhere('title', 'ilike', $pattern)
+                    ->orWhere('description_sanitized', 'ilike', $pattern)
+                    ->orWhere('address_detail', 'ilike', $pattern);
+            });
+        }
+
         if ($statusTab === 'history') {
             $query->whereIn('status', [
                 ReportStatus::PENDING_CITIZEN_SIGN_OFF->value,
@@ -73,6 +86,10 @@ class OfficerTaskService
                 ReportStatus::CLOSED_BY_AUDIT->value,
                 ReportStatus::REJECTED->value,
             ])->orderByDesc('updated_at')->orderByDesc('id');
+        } elseif ($statusTab === 'reopened') {
+            $query->where('status', ReportStatus::REOPENED_BY_AUDIT->value)
+                ->orderBy('sla_deadline_at')
+                ->orderBy('id');
         } else {
             $query->whereIn('status', [
                 ReportStatus::IN_PROGRESS->value,

@@ -19,7 +19,8 @@ class OfficerTasksRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'status' => ['nullable', 'string', 'in:active,history'],
+            'status' => ['nullable', 'string', 'in:active,reopened,history'],
+            'q' => ['nullable', 'string', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],
         ];
     }

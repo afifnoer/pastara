@@ -32,8 +32,8 @@ class UpdateUserRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['sometimes', 'required', 'string', 'min:2', 'max:120'],
-            'phone' => ['sometimes', 'nullable', 'string', 'max:30'],
+            'name' => ['sometimes', 'required', 'string', 'min:2', 'max:100'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:25'],
             'opd_unit_id' => [
                 'sometimes',
                 'nullable',

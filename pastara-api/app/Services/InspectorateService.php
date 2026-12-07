@@ -79,6 +79,34 @@ class InspectorateService
             $query->where('category_id', (int) $filters['category_id']);
         }
 
+        $search = trim((string) ($filters['q'] ?? ''));
+        if ($search !== '') {
+            $escaped = addcslashes($search, '%_\\');
+            $pattern = '%'.$escaped.'%';
+            $query->where(static function (Builder $sub) use ($pattern): void {
+                $sub->where('ticket_code', 'ilike', $pattern)
+                    ->orWhere('title', 'ilike', $pattern)
+                    ->orWhere('description_sanitized', 'ilike', $pattern)
+                    ->orWhere('address_detail', 'ilike', $pattern);
+            });
+        }
+
+        if (! empty($filters['sort'])) {
+            $query->reorder();
+            match ((string) $filters['sort']) {
+                'oldest' => $query->orderBy('created_at')->orderBy('id'),
+                'sla' => $query->orderByRaw(
+                    'CASE WHEN status IN (?, ?) THEN 0 ELSE 1 END ASC',
+                    [ReportStatus::IN_PROGRESS->value, ReportStatus::REOPENED_BY_AUDIT->value]
+                )
+                    ->orderByDesc('is_sla_overdue')
+                    ->orderByRaw('sla_deadline_at IS NULL ASC')
+                    ->orderBy('sla_deadline_at')
+                    ->orderByDesc('created_at'),
+                default => $query->orderByDesc('created_at')->orderByDesc('id'),
+            };
+        }
+
         return $query->paginate(20);
     }
 

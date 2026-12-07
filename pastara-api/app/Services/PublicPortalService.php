@@ -14,6 +14,7 @@ use App\Models\Village;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Storage;
 
 class PublicPortalService
 {
@@ -93,16 +94,18 @@ class PublicPortalService
      * @param  array<string, mixed>  $filters
      * @return list<array<string, mixed>>
      */
-    public function getMapMarkers(array $filters): array
+    public function getMapMarkers(array $filters, ?int $viewerId = null): array
     {
         $query = Report::query()
             ->select([
                 'id',
+                'reporter_id',
                 'ticket_code',
                 'title',
                 'status',
                 'latitude',
                 'longitude',
+                'address_detail',
                 'upvote_count',
                 'sla_cycle_started_at',
                 'sla_paused_at',
@@ -111,13 +114,24 @@ class PublicPortalService
                 'is_milestone_overdue',
                 'category_id',
                 'opd_unit_id',
+                'district_id',
                 'created_at',
             ])
             ->with([
                 'category:id,code,name,issue_type',
                 'opdUnit:id,code,name',
+                'district:id,name',
+                'photos' => static fn ($q) => $q
+                    ->where('photo_type', PhotoType::BEFORE)
+                    ->select(['id', 'report_id', 'photo_type', 'cycle', 'sequence', 'thumbnail_path']),
             ])
             ->where('is_secret', false);
+
+        if ($viewerId !== null) {
+            $query->withExists([
+                'upvotes as has_upvoted' => static fn (Builder $q): Builder => $q->where('user_id', $viewerId),
+            ]);
+        }
 
         $this->applyPublicFilters($query, $filters);
 
@@ -134,7 +148,12 @@ class PublicPortalService
             ->orderByDesc('created_at')
             ->limit(1000)
             ->get()
-            ->map(function (Report $report): array {
+            ->map(function (Report $report) use ($viewerId): array {
+                $firstBefore = $report->photos
+                    ->where('photo_type', PhotoType::BEFORE)
+                    ->sortBy(['cycle', 'sequence'])
+                    ->first();
+
                 return [
                     'id' => $report->id,
                     'ticket_code' => $report->ticket_code,
@@ -144,7 +163,13 @@ class PublicPortalService
                     'status_badge_color' => $report->status->badgeColor(),
                     'latitude' => (float) $report->latitude,
                     'longitude' => (float) $report->longitude,
+                    'address_detail' => $report->address_detail,
+                    'thumbnail_url' => $firstBefore !== null
+                        ? Storage::disk('public')->url($firstBefore->thumbnail_path)
+                        : null,
                     'upvote_count' => $report->upvote_count,
+                    'has_upvoted' => (bool) ($report->getAttribute('has_upvoted') ?? false),
+                    'is_own_report' => $viewerId !== null && (int) $report->reporter_id === $viewerId,
                     'sla_zone' => $this->slaEngine->calculateZone($report)->value,
                     'sla_remaining_seconds' => $this->slaEngine->remainingSeconds($report),
                     'is_sla_overdue' => $report->is_sla_overdue,
@@ -160,6 +185,10 @@ class PublicPortalService
                         'code' => $report->opdUnit->code,
                         'name' => $report->opdUnit->name,
                     ] : null,
+                    'district' => $report->district !== null ? [
+                        'id' => $report->district->id,
+                        'name' => $report->district->name,
+                    ] : null,
                     'created_at' => $report->created_at?->toIso8601ZuluString(),
                 ];
             })
@@ -172,7 +201,7 @@ class PublicPortalService
      *
      * @param  array<string, mixed>  $filters
      */
-    public function browseReports(array $filters): LengthAwarePaginator
+    public function browseReports(array $filters, ?int $viewerId = null): LengthAwarePaginator
     {
         $query = Report::query()
             ->with([
@@ -185,6 +214,12 @@ class PublicPortalService
                     ->select(['id', 'report_id', 'photo_type', 'cycle', 'sequence', 'thumbnail_path']),
             ])
             ->where('is_secret', false);
+
+        if ($viewerId !== null) {
+            $query->withExists([
+                'upvotes as has_upvoted' => static fn (Builder $q): Builder => $q->where('user_id', $viewerId),
+            ]);
+        }
 
         $this->applyPublicFilters($query, $filters);
 
@@ -300,6 +335,20 @@ class PublicPortalService
                 ReportStatus::DISPUTED->value,
                 ReportStatus::REOPENED_BY_AUDIT->value,
             ])
+            ->selectRaw('COUNT(*) FILTER (WHERE status IN (?, ?)) AS pending_verification', [
+                ReportStatus::SUBMITTED->value,
+                ReportStatus::ROUTED_TO_UNIT->value,
+            ])
+            ->selectRaw('COUNT(*) FILTER (WHERE status IN (?, ?)) AS in_progress', [
+                ReportStatus::IN_PROGRESS->value,
+                ReportStatus::REOPENED_BY_AUDIT->value,
+            ])
+            ->selectRaw('COUNT(*) FILTER (WHERE status = ?) AS pending_sign_off', [
+                ReportStatus::PENDING_CITIZEN_SIGN_OFF->value,
+            ])
+            ->selectRaw('COUNT(*) FILTER (WHERE status = ?) AS disputed', [
+                ReportStatus::DISPUTED->value,
+            ])
             ->selectRaw('COUNT(*) FILTER (WHERE status NOT IN (?, ?, ?, ?) AND (is_sla_overdue = TRUE OR is_milestone_overdue = TRUE)) AS overdue_reports', [
                 ReportStatus::REJECTED->value,
                 ReportStatus::VERIFIED_CLOSED->value,
@@ -335,6 +384,10 @@ class PublicPortalService
                 'closed_by_audit' => (int) ($summaryRow->closed_by_audit ?? 0),
                 'active_tickets' => (int) ($summaryRow->active_tickets ?? 0),
                 'overdue_reports' => (int) ($summaryRow->overdue_reports ?? 0),
+                'pending_verification' => (int) ($summaryRow->pending_verification ?? 0),
+                'in_progress' => (int) ($summaryRow->in_progress ?? 0),
+                'pending_sign_off' => (int) ($summaryRow->pending_sign_off ?? 0),
+                'disputed' => (int) ($summaryRow->disputed ?? 0),
             ],
             'opd_scorecard' => $opdScorecard,
         ];
