@@ -3,13 +3,15 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
 import { CilacapTopoPattern } from '@/components/brand/CilacapTopoPattern';
 import { PastaraLogo } from '@/components/brand/PastaraLogo';
 import { Button } from '@/components/ui/Button';
 import { FieldError, Input, PasswordInput } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
 import { getDefaultRouteForRole, useAuth } from '@/context/AuthContext';
+import { DEMO_ACCOUNTS_INFO } from '@/data/cilacapSeed';
+import { resetSimulationData } from '@/services/pastaraService';
 import { PastaraApiError } from '@/types/pastara';
 
 const loginSchema = z.object({
@@ -25,10 +27,12 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [serverError, setServerError] = useState<string | null>(null);
+  const [showAccounts, setShowAccounts] = useState(false);
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -54,7 +58,7 @@ export default function LoginPage() {
     <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#F4F7FA] px-4 py-10 sm:px-6">
       <CilacapTopoPattern surface="light" className="absolute inset-0 h-full w-full opacity-55" />
 
-      <div className="relative z-10 w-full max-w-[440px] space-y-4">
+      <div className="relative z-10 w-full max-w-[460px] space-y-4">
         <div>
           <Link
             to="/"
@@ -128,6 +132,65 @@ export default function LoginPage() {
               Daftar Sekarang
             </Link>
           </p>
+        </div>
+
+        <div className="rounded-xl border border-[#DCE3EC] bg-white p-4 shadow-[0_12px_30px_-20px_rgba(17,43,68,0.16)]">
+          <button
+            type="button"
+            onClick={() => setShowAccounts((v) => !v)}
+            aria-expanded={showAccounts}
+            className="flex min-h-[44px] w-full cursor-pointer items-center justify-between border-0 bg-transparent px-1 text-left text-[14px] font-semibold text-[#112B44] transition-colors hover:text-[#077A57]"
+          >
+            <span>Daftar akun uji coba per peran</span>
+            {showAccounts ? (
+              <ChevronUp className="h-4 w-4 text-[#425466]" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="h-4 w-4 text-[#425466]" aria-hidden="true" />
+            )}
+          </button>
+
+          {showAccounts && (
+            <div className="mt-3 space-y-2 border-t border-[#DCE3EC] pt-3">
+              <p className="m-0 text-[13px] text-[#425466]">
+                Klik tombol Isi untuk memasukkan email dan kata sandi ke kolom di atas, lalu tekan
+                tombol Masuk.
+              </p>
+              <div className="divide-y divide-[#DCE3EC] rounded-lg border border-[#DCE3EC]">
+                {DEMO_ACCOUNTS_INFO.map((acc) => (
+                  <div key={acc.email} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <div className="text-[14px] font-bold text-[#112B44]">{acc.role}</div>
+                      <div className="truncate font-mono text-[12px] text-[#425466]">{acc.email}</div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setValue('email', acc.email, { shouldValidate: true });
+                        setValue('password', acc.password, { shouldValidate: true });
+                        setServerError(null);
+                      }}
+                    >
+                      Isi
+                    </Button>
+                  </div>
+                ))}
+              </div>
+              <div className="pt-2">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    resetSimulationData();
+                    notify('Data simulasi Cilacap telah dikembalikan ke kondisi awal.', 'info');
+                  }}
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <span>Reset Data Simulasi</span>
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
