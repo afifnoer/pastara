@@ -127,6 +127,18 @@
     scroll-margin-bottom: 120px;
   }
 
+  select.pastara-select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    background-image: none;
+    white-space: nowrap;
+  }
+
+  select.pastara-select::picker-icon {
+    display: none;
+  }
+
   :focus-visible {
     outline: 2.5px solid #077A57;
     outline-offset: 2px;

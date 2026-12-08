@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialSeed } from '@/data/cilacapSeed';
+import { buildReportsExcelBytes } from '@/lib/exportReports';
 import { findNearbyDuplicates, haversineDistanceMeters } from '@/lib/haversine';
 import { maskCitizenName, sanitizePublicText } from '@/lib/piiSanitizer';
 import { computeGlobalStats, computeOpdScorecards } from '@/lib/scorecard';
@@ -166,5 +167,38 @@ describe('Honest OPD Scorecard Formula (Bab 4.7, BR-014, TC-F-16)', () => {
     expect(row.physicalResolutionRate).toBe(66.7);
     expect(row.disputeRate).toBe(0);
     expect(row.complianceScore).toBe(90);
+  });
+});
+
+describe('Styled Excel (.xlsx) Report Exporter', () => {
+  it('builds valid multi-sheet OpenXML .xlsx workbook with styling, formulas, and summary sheet', () => {
+    const seed = createInitialSeed();
+    const bytes = buildReportsExcelBytes({
+      reports: seed.reports.slice(0, 8),
+      categories: seed.categories,
+      districts: seed.districts,
+      villages: seed.villages,
+      units: seed.units,
+      activeStatusGroup: 'ALL',
+      exportedAt: new Date('2026-12-08T07:30:00Z'),
+    });
+
+    // Valid ZIP header signature (PK\x03\x04)
+    expect(bytes[0]).toBe(0x50);
+    expect(bytes[1]).toBe(0x4b);
+    expect(bytes[2]).toBe(0x03);
+    expect(bytes[3]).toBe(0x04);
+
+    // Since entries use STORE mode, inspect embedded OpenXML entries directly
+    const text = new TextDecoder().decode(bytes);
+    expect(text).toContain('xl/styles.xml');
+    expect(text).toContain('xl/worksheets/sheet1.xml');
+    expect(text).toContain('xl/worksheets/sheet2.xml');
+    expect(text).toContain('Daftar Laporan');
+    expect(text).toContain('Ringkasan');
+    expect(text).toContain('FF112B44');
+    expect(text).toContain('FF077A57');
+    expect(text).toContain('COUNTA(B9:B16)');
+    expect(text).toContain('autoFilter');
   });
 });

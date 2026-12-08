@@ -13,6 +13,7 @@ import { RoleDashboardOverview } from '@/components/dashboard/RoleDashboardOverv
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
 import { BeforeAfterSlider } from '@/components/tickets/BeforeAfterSlider';
 import { ReportsTable } from '@/components/tickets/ReportsTable';
+import { TableActionButton } from '@/components/tickets/TableActionButtons';
 import { Button } from '@/components/ui/Button';
 import { Select, Skeleton, Textarea } from '@/components/ui/Input';
 import { ModalDialog } from '@/components/ui/ModalDialog';
@@ -275,16 +276,23 @@ export default function InspektoratPage() {
           emptyMessage="Tidak ada laporan pada daftar ini."
           renderRowAction={(report) =>
             report.status === 'DISPUTED' ? (
-              <Button
-                size="sm"
-                variant="primary"
+              <TableActionButton
+                intent="navy"
+                title="Periksa bukti dan buat putusan"
+                icon={
+                  <Scale
+                    className="h-3.5 w-3.5 shrink-0 text-[#93C5FD] transition-transform duration-150 group-hover:scale-110 group-hover:text-white"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                }
                 onClick={() => {
                   setTribunalReportId(report.id);
                   setAuditNotes('');
                 }}
               >
-                Periksa &amp; Putus
-              </Button>
+                Periksa
+              </TableActionButton>
             ) : null
           }
         />

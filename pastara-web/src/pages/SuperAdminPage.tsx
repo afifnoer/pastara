@@ -4,20 +4,26 @@ import {
   Building2,
   Copy,
   FileClock,
+  Inbox,
   KeyRound,
   LayoutDashboard,
   ListChecks,
   Pencil,
   Plus,
+  Power,
+  PowerOff,
+  Search,
   SlidersHorizontal,
   Users,
 } from 'lucide-react';
 import { RoleDashboardOverview } from '@/components/dashboard/RoleDashboardOverview';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
 import { ReportsTable } from '@/components/tickets/ReportsTable';
+import { TableActionButton } from '@/components/tickets/TableActionButtons';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Skeleton } from '@/components/ui/Input';
 import { ModalDialog } from '@/components/ui/ModalDialog';
+import { EmptyState } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
 import { formatWib } from '@/lib/sla';
 import { pastaraService } from '@/services/pastaraService';
@@ -42,6 +48,14 @@ export default function SuperAdminPage() {
     null,
   );
   const [auditFilter, setAuditFilter] = useState('');
+  const [userSearch, setUserSearch] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState<'ALL' | User['role']>('ALL');
+  const [userStatusFilter, setUserStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  const [unitSearch, setUnitSearch] = useState('');
+  const [unitLevelFilter, setUnitLevelFilter] = useState<'ALL' | OpdUnit['level']>('ALL');
+  const [unitStatusFilter, setUnitStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  const [categorySearch, setCategorySearch] = useState('');
+  const [categorySlaFilter, setCategorySlaFilter] = useState<'ALL' | '24' | '48' | '72'>('ALL');
 
   // Create User Modal
   const [createUserOpen, setCreateUserOpen] = useState(false);
@@ -226,6 +240,52 @@ export default function SuperAdminPage() {
   const unitName = (id: string | null) =>
     id ? (units.find((u) => u.id === id)?.name ?? 'Tanpa unit') : 'Tanpa unit';
 
+  const filteredUsers = (data?.users ?? []).filter((u) => {
+    if (userRoleFilter !== 'ALL' && u.role !== userRoleFilter) return false;
+    if (userStatusFilter === 'ACTIVE' && !u.isActive) return false;
+    if (userStatusFilter === 'INACTIVE' && u.isActive) return false;
+    if (!userSearch.trim()) return true;
+    const q = userSearch.trim().toLowerCase();
+    return (
+      u.name.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      (u.phone?.toLowerCase().includes(q) ?? false) ||
+      ROLE_LABELS[u.role].toLowerCase().includes(q) ||
+      unitName(u.opdUnitId).toLowerCase().includes(q)
+    );
+  });
+
+  const filteredUnits = units.filter((u) => {
+    if (unitLevelFilter !== 'ALL' && u.level !== unitLevelFilter) return false;
+    if (unitStatusFilter === 'ACTIVE' && !u.isActive) return false;
+    if (unitStatusFilter === 'INACTIVE' && u.isActive) return false;
+    if (!unitSearch.trim()) return true;
+    const q = unitSearch.trim().toLowerCase();
+    return (
+      u.name.toLowerCase().includes(q) ||
+      u.code.toLowerCase().includes(q) ||
+      u.level.toLowerCase().includes(q)
+    );
+  });
+
+  const filteredCategories = categories.filter((cat) => {
+    if (categorySlaFilter !== 'ALL' && String(cat.slaHours) !== categorySlaFilter) return false;
+    if (!categorySearch.trim()) return true;
+    const q = categorySearch.trim().toLowerCase();
+    return (
+      cat.name.toLowerCase().includes(q) ||
+      cat.shortName.toLowerCase().includes(q) ||
+      cat.code.toLowerCase().includes(q) ||
+      unitName(cat.defaultUnitId).toLowerCase().includes(q)
+    );
+  });
+
+  const hasUserFilter =
+    userSearch.trim() !== '' || userRoleFilter !== 'ALL' || userStatusFilter !== 'ALL';
+  const hasUnitFilter =
+    unitSearch.trim() !== '' || unitLevelFilter !== 'ALL' || unitStatusFilter !== 'ALL';
+  const hasCategoryFilter = categorySearch.trim() !== '' || categorySlaFilter !== 'ALL';
+
   const filteredLogs = (data?.auditLogs ?? []).filter((l) => {
     if (!auditFilter.trim()) return true;
     const q = auditFilter.trim().toLowerCase();
@@ -395,6 +455,101 @@ export default function SuperAdminPage() {
           )}
 
           <div className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-white">
+            <div className="space-y-2.5 border-b border-[#E2E8F0] bg-[#FAFBFD] px-4 py-3.5">
+              <div
+                role="search"
+                aria-label="Cari dan saring akun pengguna"
+                className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between"
+              >
+                <div className="relative flex-1 lg:max-w-md">
+                  <Search
+                    className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#64748B]"
+                    strokeWidth={1.85}
+                    aria-hidden="true"
+                  />
+                  <Input
+                    type="search"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Cari nama, email, peran, atau dinas..."
+                    className="pl-10"
+                    aria-label="Cari akun pengguna"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="w-full sm:w-48">
+                    <Select
+                      value={userRoleFilter}
+                      onChange={(e) => setUserRoleFilter(e.target.value as 'ALL' | User['role'])}
+                      aria-label="Filter peran pengguna"
+                    >
+                      <option value="ALL">Semua Peran</option>
+                      <option value="WARGA">Warga</option>
+                      <option value="ADMIN_UNIT">Admin Dinas</option>
+                      <option value="PETUGAS">Petugas Lapangan</option>
+                      <option value="INSPEKTORAT">Inspektorat</option>
+                      <option value="SUPER_ADMIN">Super Admin</option>
+                    </Select>
+                  </div>
+
+                  <div className="w-full sm:w-44">
+                    <Select
+                      value={userStatusFilter}
+                      onChange={(e) =>
+                        setUserStatusFilter(e.target.value as 'ALL' | 'ACTIVE' | 'INACTIVE')
+                      }
+                      aria-label="Filter status akun"
+                    >
+                      <option value="ALL">Semua Status</option>
+                      <option value="ACTIVE">Aktif</option>
+                      <option value="INACTIVE">Nonaktif</option>
+                    </Select>
+                  </div>
+
+                  {hasUserFilter && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setUserSearch('');
+                        setUserRoleFilter('ALL');
+                        setUserStatusFilter('ALL');
+                      }}
+                    >
+                      Reset
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              <div className="text-[12.5px] font-medium text-[#64748B] tabular-nums">
+                Menampilkan <strong className="text-[#112B44]">{filteredUsers.length}</strong> dari{' '}
+                {data.users.length} akun pengguna
+              </div>
+            </div>
+
+            {filteredUsers.length === 0 ? (
+              <EmptyState
+                icon={<Inbox className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
+                title="Akun pengguna tidak ditemukan"
+                description="Coba ubah kata kunci pencarian atau filter peran dan status akun."
+                action={
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setUserSearch('');
+                      setUserRoleFilter('ALL');
+                      setUserStatusFilter('ALL');
+                    }}
+                  >
+                    Tampilkan Semua Pengguna
+                  </Button>
+                }
+              />
+            ) : (
+              <>
             <table className="hidden w-full table-fixed border-collapse text-[14px] md:table">
               <thead>
                 <tr className="bg-[#F4F7FA] text-[13px] text-[#425466]">
@@ -413,7 +568,7 @@ export default function SuperAdminPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DCE3EC]">
-                {data.users.map((u) => (
+                {filteredUsers.map((u) => (
                   <tr key={u.id} className="hover:bg-[#F8FAFC]">
                     <th scope="row" className="px-4 py-3.5 text-left align-top">
                       <div className="font-semibold text-[#112B44]">{u.name}</div>
@@ -430,28 +585,56 @@ export default function SuperAdminPage() {
                         {u.isActive ? 'Aktif' : 'Nonaktif'}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 text-right align-top">
+                    <td className="px-4 py-3.5 text-right align-middle">
                       {u.role !== 'SUPER_ADMIN' && (
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          <Button size="sm" variant="outline" onClick={() => openEditUser(u)}>
-                            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Edit</span>
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
+                        <div className="inline-flex flex-nowrap items-center justify-end gap-2 whitespace-nowrap">
+                          <TableActionButton
+                            intent="slate"
+                            icon={
+                              <Pencil
+                                className="h-3.5 w-3.5 shrink-0 text-[#077A57] transition-transform duration-150 group-hover:-rotate-12 group-hover:text-[#34D399]"
+                                strokeWidth={2}
+                                aria-hidden="true"
+                              />
+                            }
+                            onClick={() => openEditUser(u)}
+                          >
+                            Edit
+                          </TableActionButton>
+                          <TableActionButton
+                            intent="amber"
+                            icon={
+                              <KeyRound
+                                className="h-3.5 w-3.5 shrink-0 text-[#B45309] transition-transform duration-150 group-hover:rotate-12 group-hover:text-white"
+                                strokeWidth={2}
+                                aria-hidden="true"
+                              />
+                            }
                             onClick={() => resetPwMut.mutate(u.id)}
                           >
-                            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Reset Sandi</span>
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant={u.isActive ? 'ghost' : 'emerald'}
+                            Reset Sandi
+                          </TableActionButton>
+                          <TableActionButton
+                            intent={u.isActive ? 'dangerSoft' : 'emerald'}
+                            icon={
+                              u.isActive ? (
+                                <PowerOff
+                                  className="h-3.5 w-3.5 shrink-0 text-[#B91C1C] transition-transform duration-150 group-hover:scale-110 group-hover:text-white"
+                                  strokeWidth={2}
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Power
+                                  className="h-3.5 w-3.5 shrink-0 text-[#A7F3D0] transition-transform duration-150 group-hover:scale-110 group-hover:text-white"
+                                  strokeWidth={2.2}
+                                  aria-hidden="true"
+                                />
+                              )
+                            }
                             onClick={() => toggleUserMut.mutate(u.id)}
                           >
                             {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                          </Button>
+                          </TableActionButton>
                         </div>
                       )}
                     </td>
@@ -461,7 +644,7 @@ export default function SuperAdminPage() {
             </table>
 
             <div className="divide-y divide-[#DCE3EC] md:hidden">
-              {data.users.map((u) => (
+              {filteredUsers.map((u) => (
                 <div key={u.id} className="space-y-2.5 p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -477,32 +660,162 @@ export default function SuperAdminPage() {
                   </div>
                   {u.role !== 'SUPER_ADMIN' && (
                     <div className="flex flex-wrap gap-2 pt-1">
-                      <Button size="sm" variant="outline" onClick={() => openEditUser(u)}>
+                      <TableActionButton
+                        intent="slate"
+                        icon={
+                          <Pencil
+                            className="h-3.5 w-3.5 shrink-0 text-[#077A57] transition-colors group-hover:text-[#34D399]"
+                            strokeWidth={2}
+                            aria-hidden="true"
+                          />
+                        }
+                        onClick={() => openEditUser(u)}
+                      >
                         Edit
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => resetPwMut.mutate(u.id)}>
+                      </TableActionButton>
+                      <TableActionButton
+                        intent="amber"
+                        icon={
+                          <KeyRound
+                            className="h-3.5 w-3.5 shrink-0 text-[#B45309] transition-colors group-hover:text-white"
+                            strokeWidth={2}
+                            aria-hidden="true"
+                          />
+                        }
+                        onClick={() => resetPwMut.mutate(u.id)}
+                      >
                         Reset Sandi
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant={u.isActive ? 'ghost' : 'emerald'}
+                      </TableActionButton>
+                      <TableActionButton
+                        intent={u.isActive ? 'dangerSoft' : 'emerald'}
+                        icon={
+                          u.isActive ? (
+                            <PowerOff
+                              className="h-3.5 w-3.5 shrink-0 text-[#B91C1C] transition-colors group-hover:text-white"
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Power
+                              className="h-3.5 w-3.5 shrink-0 text-[#A7F3D0] transition-colors group-hover:text-white"
+                              strokeWidth={2.2}
+                              aria-hidden="true"
+                            />
+                          )
+                        }
                         onClick={() => toggleUserMut.mutate(u.id)}
                       >
                         {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                      </Button>
+                      </TableActionButton>
                     </div>
                   )}
                 </div>
               ))}
             </div>
+              </>
+            )}
           </div>
         </div>
       ) : tab === 'units' ? (
         <div className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-white">
+          <div className="space-y-2.5 border-b border-[#E2E8F0] bg-[#FAFBFD] px-4 py-3.5">
+            <div
+              role="search"
+              aria-label="Cari dan saring dinas atau unit kerja"
+              className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between"
+            >
+              <div className="relative flex-1 lg:max-w-md">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#64748B]"
+                  strokeWidth={1.85}
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  value={unitSearch}
+                  onChange={(e) => setUnitSearch(e.target.value)}
+                  placeholder="Cari nama dinas, kode unit, atau tingkat..."
+                  className="pl-10"
+                  aria-label="Cari dinas atau unit kerja"
+                />
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="w-full sm:w-48">
+                  <Select
+                    value={unitLevelFilter}
+                    onChange={(e) => setUnitLevelFilter(e.target.value as 'ALL' | OpdUnit['level'])}
+                    aria-label="Filter tingkat dinas"
+                  >
+                    <option value="ALL">Semua Tingkat</option>
+                    <option value="OPD">OPD Kabupaten</option>
+                    <option value="DESA">Pemerintah Desa</option>
+                    <option value="KELURAHAN">Kelurahan</option>
+                    <option value="INSPEKTORAT">Inspektorat</option>
+                  </Select>
+                </div>
+
+                <div className="w-full sm:w-44">
+                  <Select
+                    value={unitStatusFilter}
+                    onChange={(e) =>
+                      setUnitStatusFilter(e.target.value as 'ALL' | 'ACTIVE' | 'INACTIVE')
+                    }
+                    aria-label="Filter status unit kerja"
+                  >
+                    <option value="ALL">Semua Status</option>
+                    <option value="ACTIVE">Aktif</option>
+                    <option value="INACTIVE">Nonaktif</option>
+                  </Select>
+                </div>
+
+                {hasUnitFilter && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setUnitSearch('');
+                      setUnitLevelFilter('ALL');
+                      setUnitStatusFilter('ALL');
+                    }}
+                  >
+                    Reset
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <div className="text-[12.5px] font-medium text-[#64748B] tabular-nums">
+              Menampilkan <strong className="text-[#112B44]">{filteredUnits.length}</strong> dari{' '}
+              {units.length} dinas / unit kerja
+            </div>
+          </div>
+
+          {filteredUnits.length === 0 ? (
+            <EmptyState
+              icon={<Inbox className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
+              title="Dinas atau unit kerja tidak ditemukan"
+              description="Coba ubah kata kunci pencarian atau filter tingkat dan status unit."
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setUnitSearch('');
+                    setUnitLevelFilter('ALL');
+                    setUnitStatusFilter('ALL');
+                  }}
+                >
+                  Tampilkan Semua Dinas
+                </Button>
+              }
+            />
+          ) : (
+            <>
           <table className="hidden w-full table-fixed border-collapse text-[14px] md:table">
             <thead>
               <tr className="bg-[#F4F7FA] text-[13px] text-[#425466]">
-                <th scope="col" className="w-[38%] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
+                <th scope="col" className="w-[34%] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
                   Nama Dinas / Unit Kerja
                 </th>
                 <th scope="col" className="w-[14%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
@@ -514,13 +827,13 @@ export default function SuperAdminPage() {
                 <th scope="col" className="w-[12%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
                   Status
                 </th>
-                <th scope="col" className="w-[22%] border-b border-[#DCE3EC] px-4 py-3.5 text-center font-bold">
+                <th scope="col" className="w-[26%] border-b border-[#DCE3EC] px-4 py-3.5 text-center font-bold">
                   Aksi
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#DCE3EC]">
-              {units.map((u) => (
+              {filteredUnits.map((u) => (
                 <tr key={u.id} className="hover:bg-[#F8FAFC]">
                   <th scope="row" className="px-4 py-3.5 text-left font-semibold text-[#112B44]">
                     {u.name}
@@ -532,15 +845,42 @@ export default function SuperAdminPage() {
                       {u.isActive ? 'Aktif' : 'Nonaktif'}
                     </span>
                   </td>
-                  <td className="px-4 py-3.5 text-right">
-                    <div className="flex flex-wrap items-center justify-end gap-1.5">
-                      <Button size="sm" variant="outline" onClick={() => openEditUnit(u)}>
-                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Edit</span>
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => toggleUnitMut.mutate(u.id)}>
+                  <td className="px-4 py-3.5 text-right align-middle">
+                    <div className="inline-flex flex-nowrap items-center justify-end gap-2 whitespace-nowrap">
+                      <TableActionButton
+                        intent="slate"
+                        icon={
+                          <Pencil
+                            className="h-3.5 w-3.5 shrink-0 text-[#077A57] transition-transform duration-150 group-hover:-rotate-12 group-hover:text-[#34D399]"
+                            strokeWidth={2}
+                            aria-hidden="true"
+                          />
+                        }
+                        onClick={() => openEditUnit(u)}
+                      >
+                        Edit
+                      </TableActionButton>
+                      <TableActionButton
+                        intent={u.isActive ? 'dangerSoft' : 'emerald'}
+                        icon={
+                          u.isActive ? (
+                            <PowerOff
+                              className="h-3.5 w-3.5 shrink-0 text-[#B91C1C] transition-transform duration-150 group-hover:scale-110 group-hover:text-white"
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <Power
+                              className="h-3.5 w-3.5 shrink-0 text-[#A7F3D0] transition-transform duration-150 group-hover:scale-110 group-hover:text-white"
+                              strokeWidth={2.2}
+                              aria-hidden="true"
+                            />
+                          )
+                        }
+                        onClick={() => toggleUnitMut.mutate(u.id)}
+                      >
                         {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                      </Button>
+                      </TableActionButton>
                     </div>
                   </td>
                 </tr>
@@ -549,7 +889,7 @@ export default function SuperAdminPage() {
           </table>
 
           <div className="divide-y divide-[#DCE3EC] md:hidden">
-            {units.map((u) => (
+            {filteredUnits.map((u) => (
               <div key={u.id} className="space-y-2 p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -563,58 +903,169 @@ export default function SuperAdminPage() {
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <Button size="sm" variant="outline" onClick={() => openEditUnit(u)}>
+                  <TableActionButton
+                    intent="slate"
+                    icon={
+                      <Pencil
+                        className="h-3.5 w-3.5 shrink-0 text-[#077A57] transition-colors group-hover:text-[#34D399]"
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                    }
+                    onClick={() => openEditUnit(u)}
+                  >
                     Edit
-                  </Button>
-                  <Button size="sm" variant="ghost" onClick={() => toggleUnitMut.mutate(u.id)}>
+                  </TableActionButton>
+                  <TableActionButton
+                    intent={u.isActive ? 'dangerSoft' : 'emerald'}
+                    icon={
+                      u.isActive ? (
+                        <PowerOff
+                          className="h-3.5 w-3.5 shrink-0 text-[#B91C1C] transition-colors group-hover:text-white"
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Power
+                          className="h-3.5 w-3.5 shrink-0 text-[#A7F3D0] transition-colors group-hover:text-white"
+                          strokeWidth={2.2}
+                          aria-hidden="true"
+                        />
+                      )
+                    }
+                    onClick={() => toggleUnitMut.mutate(u.id)}
+                  >
                     {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                  </Button>
+                  </TableActionButton>
                 </div>
               </div>
             ))}
           </div>
+            </>
+          )}
         </div>
       ) : tab === 'categories' ? (
-        <div className="divide-y divide-[#E8EDF3] overflow-clip rounded-2xl border border-[#DCE3EC] bg-white">
-          {categories.map((cat) => (
+        <div className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-white">
+          <div className="space-y-2.5 border-b border-[#E2E8F0] bg-[#FAFBFD] px-4 py-3.5">
             <div
-              key={cat.id}
-              className="flex flex-col gap-3 p-5 text-[15px] sm:flex-row sm:items-center sm:justify-between"
+              role="search"
+              aria-label="Cari dan saring kategori laporan"
+              className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between"
             >
-              <div className="space-y-1">
-                <div className="font-bold text-[#112B44]">{cat.name}</div>
-                <div className="text-[14px] text-[#5B687A]">
-                  Dinas penanggung jawab:{' '}
-                  <strong className="text-[#112B44]">{unitName(cat.defaultUnitId)}</strong> · Radius
-                  cek laporan mirip {cat.duplicateRadiusMeters} m
-                </div>
+              <div className="relative flex-1 lg:max-w-md">
+                <Search
+                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#64748B]"
+                  strokeWidth={1.85}
+                  aria-hidden="true"
+                />
+                <Input
+                  type="search"
+                  value={categorySearch}
+                  onChange={(e) => setCategorySearch(e.target.value)}
+                  placeholder="Cari nama kategori atau dinas penanggung jawab..."
+                  className="pl-10"
+                  aria-label="Cari kategori laporan"
+                />
               </div>
-              <div className="flex flex-wrap items-center gap-3 tabular-nums">
-                <label className="text-[14px] font-medium text-[#5B687A]" htmlFor={`sla-${cat.id}`}>
-                  Target waktu:
-                </label>
-                <Select
-                  id={`sla-${cat.id}`}
-                  value={cat.slaHours}
-                  onChange={(e) =>
-                    updateCatMut.mutate({
-                      id: cat.id,
-                      defaultUnitId: cat.defaultUnitId,
-                      slaHours: Number(e.target.value) as 24 | 48 | 72,
-                      duplicateRadiusMeters: cat.duplicateRadiusMeters,
-                      geotagToleranceMeters: cat.geotagToleranceMeters,
-                      recommendSecret: cat.recommendSecret,
-                    })
-                  }
-                  className="w-32 font-mono"
-                >
-                  <option value={24}>24 jam</option>
-                  <option value={48}>48 jam</option>
-                  <option value={72}>72 jam</option>
-                </Select>
+
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="w-full sm:w-52">
+                  <Select
+                    value={categorySlaFilter}
+                    onChange={(e) =>
+                      setCategorySlaFilter(e.target.value as 'ALL' | '24' | '48' | '72')
+                    }
+                    aria-label="Filter target waktu SLA"
+                  >
+                    <option value="ALL">Semua Target SLA</option>
+                    <option value="24">SLA 24 jam</option>
+                    <option value="48">SLA 48 jam</option>
+                    <option value="72">SLA 72 jam</option>
+                  </Select>
+                </div>
+
+                {hasCategoryFilter && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setCategorySearch('');
+                      setCategorySlaFilter('ALL');
+                    }}
+                  >
+                    Reset
+                  </Button>
+                )}
               </div>
             </div>
-          ))}
+
+            <div className="text-[12.5px] font-medium text-[#64748B] tabular-nums">
+              Menampilkan <strong className="text-[#112B44]">{filteredCategories.length}</strong>{' '}
+              dari {categories.length} kategori laporan
+            </div>
+          </div>
+
+          {filteredCategories.length === 0 ? (
+            <EmptyState
+              icon={<Inbox className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />}
+              title="Kategori laporan tidak ditemukan"
+              description="Coba ubah kata kunci pencarian atau pilihan target waktu SLA."
+              action={
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setCategorySearch('');
+                    setCategorySlaFilter('ALL');
+                  }}
+                >
+                  Tampilkan Semua Kategori
+                </Button>
+              }
+            />
+          ) : (
+            <div className="divide-y divide-[#E8EDF3]">
+              {filteredCategories.map((cat) => (
+                <div
+                  key={cat.id}
+                  className="flex flex-col gap-3 p-5 text-[15px] transition-colors hover:bg-[#F8FAFC] sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="space-y-1">
+                    <div className="font-bold text-[#112B44]">{cat.name}</div>
+                    <div className="text-[14px] text-[#5B687A]">
+                      Dinas penanggung jawab:{' '}
+                      <strong className="text-[#112B44]">{unitName(cat.defaultUnitId)}</strong> ·
+                      Radius cek laporan mirip {cat.duplicateRadiusMeters} m
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 tabular-nums">
+                    <label className="text-[14px] font-medium text-[#5B687A]" htmlFor={`sla-${cat.id}`}>
+                      Target waktu:
+                    </label>
+                    <Select
+                      id={`sla-${cat.id}`}
+                      value={cat.slaHours}
+                      onChange={(e) =>
+                        updateCatMut.mutate({
+                          id: cat.id,
+                          defaultUnitId: cat.defaultUnitId,
+                          slaHours: Number(e.target.value) as 24 | 48 | 72,
+                          duplicateRadiusMeters: cat.duplicateRadiusMeters,
+                          geotagToleranceMeters: cat.geotagToleranceMeters,
+                          recommendSecret: cat.recommendSecret,
+                        })
+                      }
+                      className="w-32 font-mono"
+                    >
+                      <option value={24}>24 jam</option>
+                      <option value={48}>48 jam</option>
+                      <option value={72}>72 jam</option>
+                    </Select>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-4">

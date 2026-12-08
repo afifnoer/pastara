@@ -262,7 +262,7 @@ describe('WargaDashboardPage Redesigned Workspace Shell', () => {
       name: /Filter berdasarkan status laporan/i,
     }) as HTMLSelectElement;
     expect(statusSelect.value).toBe('DONE');
-    expect(screen.getByRole('button', { name: /Unduh CSV/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Unduh Excel/i })).toBeInTheDocument();
   });
 });
 

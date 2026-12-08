@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   ListChecks,
   Scale,
+  SlidersHorizontal,
   Wrench,
   XCircle,
 } from 'lucide-react';
@@ -15,6 +16,7 @@ import { RoleDashboardOverview } from '@/components/dashboard/RoleDashboardOverv
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
 import { ReportsTable } from '@/components/tickets/ReportsTable';
 import { SlaCountdown } from '@/components/tickets/SlaCountdown';
+import { TableActionButton } from '@/components/tickets/TableActionButtons';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Skeleton, Textarea } from '@/components/ui/Input';
 import { ModalDialog } from '@/components/ui/ModalDialog';
@@ -360,9 +362,19 @@ export default function AdminUnitPage() {
           emptyMessage="Tidak ada laporan pada kategori ini."
           renderRowAction={(report) =>
             canManageStatus(report.status) ? (
-              <Button size="sm" variant="primary" onClick={() => openManage(report)}>
+              <TableActionButton
+                intent="navy"
+                icon={
+                  <SlidersHorizontal
+                    className="h-3.5 w-3.5 shrink-0 text-[#93C5FD] transition-transform duration-150 group-hover:scale-110 group-hover:text-white"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                }
+                onClick={() => openManage(report)}
+              >
                 Kelola
-              </Button>
+              </TableActionButton>
             ) : null
           }
         />

@@ -52,7 +52,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
       <div className="relative w-full">
         <select
           ref={ref}
-          className={cn(fieldBase, 'min-h-[42px] appearance-none pr-9', className)}
+          className={cn(fieldBase, 'pastara-select min-h-[42px] appearance-none whitespace-nowrap pr-9', className)}
           {...props}
         >
           {children}
