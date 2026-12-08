@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   BookmarkCheck,
-  ExternalLink,
+  CheckCircle2,
   EyeOff,
   FileText,
   LayoutDashboard,
@@ -16,6 +16,7 @@ import {
 import { RoleDashboardOverview } from '@/components/dashboard/RoleDashboardOverview';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
 import { ReportsTable } from '@/components/tickets/ReportsTable';
+import { TableActionButton, TableDetailLink } from '@/components/tickets/TableActionButtons';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Input';
@@ -271,24 +272,24 @@ export default function WargaDashboardPage() {
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-1.5 pl-9 sm:pl-0">
+                      <div className="flex shrink-0 items-center gap-2 pl-9 sm:pl-0">
                         {report.status === 'PENDING_CITIZEN_SIGN_OFF' &&
                           report.reporterId === user?.id && (
-                            <Button
-                              size="xs"
-                              variant="emerald"
+                            <TableActionButton
+                              intent="emerald"
+                              icon={
+                                <CheckCircle2
+                                  className="h-3.5 w-3.5 shrink-0 text-[#A7F3D0] transition-transform duration-150 group-hover:scale-110 group-hover:text-white"
+                                  strokeWidth={2.2}
+                                  aria-hidden="true"
+                                />
+                              }
                               onClick={() => navigate(`/tiket/${report.ticketCode}`)}
                             >
                               Konfirmasi
-                            </Button>
+                            </TableActionButton>
                           )}
-                        <Link
-                          to={`/tiket/${report.ticketCode}`}
-                          className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 text-[12.5px] font-semibold text-[#112B44] no-underline shadow-2xs transition-colors hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
-                        >
-                          <span>Detail</span>
-                          <ExternalLink className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={1.85} aria-hidden="true" />
-                        </Link>
+                        <TableDetailLink to={`/tiket/${report.ticketCode}`} />
                       </div>
                     </div>
                   ))}
@@ -316,23 +317,28 @@ export default function WargaDashboardPage() {
               <>
                 {report.status === 'PENDING_CITIZEN_SIGN_OFF' &&
                   report.reporterId === user?.id && (
-                    <Button
-                      size="xs"
-                      variant="emerald"
+                    <TableActionButton
+                      intent="emerald"
+                      icon={
+                        <CheckCircle2
+                          className="h-3.5 w-3.5 shrink-0 text-[#A7F3D0] transition-transform duration-150 group-hover:scale-110 group-hover:text-white"
+                          strokeWidth={2.2}
+                          aria-hidden="true"
+                        />
+                      }
                       onClick={() => navigate(`/tiket/${report.ticketCode}`)}
                     >
                       Konfirmasi
-                    </Button>
+                    </TableActionButton>
                   )}
                 {tab === 'watched' && (
-                  <Button
-                    size="xs"
-                    variant="ghost"
+                  <TableActionButton
+                    intent="subtle"
+                    icon={<EyeOff className="h-3.5 w-3.5 shrink-0" strokeWidth={1.85} aria-hidden="true" />}
                     onClick={() => unwatchMut.mutate(report.id)}
                   >
-                    <EyeOff className="h-3.5 w-3.5" strokeWidth={1.85} aria-hidden="true" />
-                    <span>Berhenti</span>
-                  </Button>
+                    Berhenti
+                  </TableActionButton>
                 )}
               </>
             )}

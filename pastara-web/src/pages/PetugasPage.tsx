@@ -14,6 +14,7 @@ import { RoleDashboardOverview } from '@/components/dashboard/RoleDashboardOverv
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
 import { ReportsTable } from '@/components/tickets/ReportsTable';
 import { SlaCountdown } from '@/components/tickets/SlaCountdown';
+import { TableActionButton } from '@/components/tickets/TableActionButtons';
 import { Button } from '@/components/ui/Button';
 import { Skeleton, Textarea } from '@/components/ui/Input';
 import { ModalDialog } from '@/components/ui/ModalDialog';
@@ -207,9 +208,20 @@ export default function PetugasPage() {
           emptyMessage="Belum ada tugas lapangan pada daftar ini."
           renderRowAction={(report) =>
             report.status === 'IN_PROGRESS' || report.status === 'REOPENED_BY_AUDIT' ? (
-              <Button size="sm" variant="emerald" onClick={() => openTaskModal(report)}>
-                Kerjakan / Bukti
-              </Button>
+              <TableActionButton
+                intent="emerald"
+                title="Kerjakan dan unggah bukti perbaikan"
+                icon={
+                  <Wrench
+                    className="h-3.5 w-3.5 shrink-0 text-[#A7F3D0] transition-transform duration-150 group-hover:rotate-12 group-hover:text-white"
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                }
+                onClick={() => openTaskModal(report)}
+              >
+                Kerjakan
+              </TableActionButton>
             ) : null
           }
         />

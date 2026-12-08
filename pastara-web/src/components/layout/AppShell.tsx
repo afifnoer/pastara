@@ -21,8 +21,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isAuthRoute = ['/masuk', '/login', '/daftar'].some(
     (p) => location.pathname === p || location.pathname.startsWith(`${p}/`),
   );
-  const hideHeader = isWorkspaceRoute || isAuthRoute;
-  const hideFooter = isMapFullscreen || isWorkspaceRoute || isAuthRoute;
+  const isProfileRoute =
+    location.pathname === '/profil' || location.pathname.startsWith('/profil/');
+  const hideHeader = isWorkspaceRoute || isAuthRoute || isProfileRoute;
+  const hideFooter = isMapFullscreen || isWorkspaceRoute || isAuthRoute || isProfileRoute;
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
