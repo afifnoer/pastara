@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowLeft } from 'lucide-react';
+import { CilacapTopoPattern } from '@/components/brand/CilacapTopoPattern';
 import { PastaraLogo } from '@/components/brand/PastaraLogo';
 import { Button } from '@/components/ui/Button';
 import { FieldError, Input, PasswordInput } from '@/components/ui/Input';
@@ -60,90 +62,106 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-[calc(100dvh-64px)] items-center justify-center bg-[#F4F7FA] px-4 py-10 sm:px-6">
-      <div className="w-full max-w-[480px] rounded-xl border border-[#DCE3EC] bg-white p-6 shadow-md sm:p-9">
-        <div className="mb-7 space-y-2 text-center">
-          <div className="flex justify-center">
-            <PastaraLogo />
-          </div>
-          <h1 className="pt-2 font-display text-[26px] font-extrabold tracking-tight text-[#112B44]">
-            Daftar Akun Warga
-          </h1>
-          <p className="m-0 text-[15px] text-[#425466]">
-            Buat akun untuk mengirim laporan dan memantau penanganannya.
-          </p>
+    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#F4F7FA] px-4 py-10 sm:px-6">
+      <CilacapTopoPattern surface="light" className="absolute inset-0 h-full w-full opacity-55" />
+
+      <div className="relative z-10 w-full max-w-[480px] space-y-4">
+        <div>
+          <Link
+            to="/"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#DCE3EC] bg-white px-4 text-[14px] font-semibold text-[#112B44] no-underline shadow-2xs transition-colors hover:border-[#112B44] hover:bg-[#F8FAFC]"
+          >
+            <ArrowLeft className="h-4 w-4 text-[#425466]" strokeWidth={2} aria-hidden="true" />
+            <span>Kembali ke Beranda</span>
+          </Link>
         </div>
 
-        {serverError && (
-          <div
-            role="alert"
-            className="mb-5 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-[15px] font-medium text-[#991B1B]"
-          >
-            {serverError}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-          <div>
-            <label htmlFor="reg-name" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
-              Nama Lengkap
-            </label>
-            <Input id="reg-name" autoComplete="name" placeholder="Nama lengkap Anda" {...register('name')} />
-            <FieldError message={errors.name?.message} />
+        <div className="rounded-xl border border-[#DCE3EC] bg-white p-6 shadow-[0_20px_50px_-24px_rgba(17,43,68,0.18)] sm:p-9">
+          <div className="mb-7 space-y-2 text-center">
+            <div className="flex justify-center">
+              <Link to="/" aria-label="Kembali ke Beranda PASTARA" className="inline-flex no-underline">
+                <PastaraLogo />
+              </Link>
+            </div>
+            <h1 className="pt-2 font-display text-[26px] font-extrabold tracking-tight text-[#112B44]">
+              Daftar Akun Warga
+            </h1>
+            <p className="m-0 text-[15px] text-[#425466]">
+              Buat akun untuk mengirim laporan dan memantau penanganannya.
+            </p>
           </div>
 
-          <div>
-            <label htmlFor="reg-email" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
-              Alamat Email
-            </label>
-            <Input id="reg-email" type="email" autoComplete="email" placeholder="nama@email.com" {...register('email')} />
-            <FieldError message={errors.email?.message} />
-          </div>
+          {serverError && (
+            <div
+              role="alert"
+              className="mb-5 rounded-lg border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-[15px] font-medium text-[#991B1B]"
+            >
+              {serverError}
+            </div>
+          )}
 
-          <div>
-            <label htmlFor="reg-phone" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
-              Nomor Telepon <span className="font-normal text-[#5B687A]">(opsional)</span>
-            </label>
-            <Input id="reg-phone" type="tel" autoComplete="tel" placeholder="08xxxxxxxxxx" {...register('phone')} />
-          </div>
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+            <div>
+              <label htmlFor="reg-name" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
+                Nama Lengkap
+              </label>
+              <Input id="reg-name" autoComplete="name" placeholder="Nama lengkap Anda" {...register('name')} />
+              <FieldError message={errors.name?.message} />
+            </div>
 
-          <div>
-            <label htmlFor="reg-pass" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
-              Kata Sandi
-            </label>
-            <PasswordInput
-              id="reg-pass"
-              autoComplete="new-password"
-              placeholder="Minimal 8 karakter (huruf dan angka)"
-              {...register('password')}
-            />
-            <FieldError message={errors.password?.message} />
-          </div>
+            <div>
+              <label htmlFor="reg-email" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
+                Alamat Email
+              </label>
+              <Input id="reg-email" type="email" autoComplete="email" placeholder="nama@email.com" {...register('email')} />
+              <FieldError message={errors.email?.message} />
+            </div>
 
-          <div>
-            <label htmlFor="reg-pass2" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
-              Ulangi Kata Sandi
-            </label>
-            <PasswordInput
-              id="reg-pass2"
-              autoComplete="new-password"
-              placeholder="Ketik ulang kata sandi"
-              {...register('confirmPassword')}
-            />
-            <FieldError message={errors.confirmPassword?.message} />
-          </div>
+            <div>
+              <label htmlFor="reg-phone" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
+                Nomor Telepon <span className="font-normal text-[#5B687A]">(opsional)</span>
+              </label>
+              <Input id="reg-phone" type="tel" autoComplete="tel" placeholder="08xxxxxxxxxx" {...register('phone')} />
+            </div>
 
-          <Button type="submit" variant="emerald" size="lg" className="mt-2 w-full" isLoading={isSubmitting}>
-            Buat Akun Warga
-          </Button>
-        </form>
+            <div>
+              <label htmlFor="reg-pass" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
+                Kata Sandi
+              </label>
+              <PasswordInput
+                id="reg-pass"
+                autoComplete="new-password"
+                placeholder="Minimal 8 karakter (huruf dan angka)"
+                {...register('password')}
+              />
+              <FieldError message={errors.password?.message} />
+            </div>
 
-        <p className="mt-6 mb-0 border-t border-[#DCE3EC] pt-5 text-center text-[15px] text-[#425466]">
-          Sudah punya akun?{' '}
-          <Link to="/masuk" className="font-bold text-[#112B44] no-underline hover:underline">
-            Masuk di sini
-          </Link>
-        </p>
+            <div>
+              <label htmlFor="reg-pass2" className="mb-1.5 block text-[15px] font-semibold text-[#112B44]">
+                Ulangi Kata Sandi
+              </label>
+              <PasswordInput
+                id="reg-pass2"
+                autoComplete="new-password"
+                placeholder="Ketik ulang kata sandi"
+                {...register('confirmPassword')}
+              />
+              <FieldError message={errors.confirmPassword?.message} />
+            </div>
+
+            <Button type="submit" variant="emerald" size="lg" className="mt-2 w-full" isLoading={isSubmitting}>
+              Buat Akun Warga
+            </Button>
+          </form>
+
+          <p className="mt-6 mb-0 border-t border-[#DCE3EC] pt-5 text-center text-[15px] text-[#425466]">
+            Sudah punya akun?{' '}
+            <Link to="/masuk" className="font-bold text-[#112B44] no-underline hover:underline">
+              Masuk di sini
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );

@@ -407,7 +407,7 @@ export default function SuperAdminPage() {
                   <th scope="col" className="w-[11%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
                     Status
                   </th>
-                  <th scope="col" className="w-[37%] border-b border-[#DCE3EC] px-4 py-3.5 text-right font-bold">
+                  <th scope="col" className="w-[37%] border-b border-[#DCE3EC] px-4 py-3.5 text-center font-bold">
                     Aksi
                   </th>
                 </tr>
@@ -514,7 +514,7 @@ export default function SuperAdminPage() {
                 <th scope="col" className="w-[12%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
                   Status
                 </th>
-                <th scope="col" className="w-[22%] border-b border-[#DCE3EC] px-4 py-3.5 text-right font-bold">
+                <th scope="col" className="w-[22%] border-b border-[#DCE3EC] px-4 py-3.5 text-center font-bold">
                   Aksi
                 </th>
               </tr>

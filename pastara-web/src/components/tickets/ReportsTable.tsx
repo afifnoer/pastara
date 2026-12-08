@@ -195,6 +195,7 @@ export function ReportsTable({
   const quickChips = STATUS_FILTER_GROUPS.filter(
     (g) => g.key === 'ALL' || (statusCounts.get(g.key) ?? 0) > 0 || g.key === statusGroup,
   );
+  const hasRowAction = Boolean(renderRowAction);
 
   return (
     <div className="admin-card overflow-hidden rounded-xl">
@@ -348,7 +349,18 @@ export function ReportsTable({
                     No.
                   </th>
                 )}
-                <th scope="col" className={showRowNumbers ? 'w-[16%] px-3 py-3' : 'w-[17%] px-4 py-3'}>
+                <th
+                  scope="col"
+                  className={
+                    showRowNumbers
+                      ? hasRowAction
+                        ? 'w-[15%] px-3 py-3'
+                        : 'w-[16%] px-3 py-3'
+                      : hasRowAction
+                        ? 'w-[16%] px-4 py-3'
+                        : 'w-[17%] px-4 py-3'
+                  }
+                >
                   <button
                     type="button"
                     onClick={toggleDateSort}
@@ -364,13 +376,33 @@ export function ReportsTable({
                     )}
                   </button>
                 </th>
-                <th scope="col" className={showRowNumbers ? 'w-[32%] px-3 py-3' : 'w-[34%] px-3.5 py-3'}>
+                <th
+                  scope="col"
+                  className={
+                    showRowNumbers
+                      ? hasRowAction
+                        ? 'w-[28%] px-3 py-3'
+                        : 'w-[33%] px-3 py-3'
+                      : hasRowAction
+                        ? 'w-[30%] px-3.5 py-3'
+                        : 'w-[36%] px-3.5 py-3'
+                  }
+                >
                   Laporan &amp; Lokasi
                 </th>
-                <th scope="col" className="w-[15%] px-3 py-3">
+                <th scope="col" className={showRowNumbers ? 'w-[15%] px-3 py-3' : 'w-[16%] px-3 py-3'}>
                   {showUnitColumn ? 'Kategori & Dinas' : 'Kategori'}
                 </th>
-                <th scope="col" className="w-[16%] px-3 py-3">
+                <th
+                  scope="col"
+                  className={
+                    showRowNumbers
+                      ? hasRowAction
+                        ? 'w-[15%] px-3 py-3'
+                        : 'w-[16%] px-3 py-3'
+                      : 'w-[16%] px-3 py-3'
+                  }
+                >
                   <button
                     type="button"
                     onClick={() => {
@@ -390,7 +422,10 @@ export function ReportsTable({
                     />
                   </button>
                 </th>
-                <th scope="col" className="w-[16%] px-4 py-3 text-right">
+                <th
+                  scope="col"
+                  className={cn('px-4 py-3 text-center', hasRowAction ? 'w-[22%]' : 'w-[15%]')}
+                >
                   Aksi
                 </th>
               </tr>
@@ -501,12 +536,12 @@ export function ReportsTable({
                       <StatusIndicator status={report.status} compact variant="badge" />
                     </td>
 
-                    <td className="px-4 py-3.5 align-top text-right">
-                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    <td className="px-4 py-3.5 align-middle text-right">
+                      <div className="inline-flex flex-nowrap items-center justify-end gap-1.5 whitespace-nowrap">
                         {renderRowAction?.(report)}
                         <Link
                           to={`/tiket/${report.ticketCode}`}
-                          className="inline-flex min-h-[34px] items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 text-[12.5px] font-semibold text-[#112B44] no-underline shadow-2xs transition-colors hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
+                          className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 text-[12.5px] font-semibold whitespace-nowrap text-[#112B44] no-underline shadow-2xs transition-colors hover:border-[#94A3B8] hover:bg-[#F8FAFC]"
                         >
                           <span>Detail</span>
                           <ExternalLink className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={1.85} aria-hidden="true" />
