@@ -12,6 +12,37 @@ export function setApiModeOverride(mode: ApiMode | null): void {
   apiModeOverride = mode;
 }
 
+interface PastaraRuntimeEnv {
+  VITE_API_MODE?: string;
+  VITE_API_BASE_URL?: string;
+}
+
+function getRuntimeEnv(): PastaraRuntimeEnv {
+  if (typeof window === 'undefined') {
+    return {};
+  }
+  return window.__PASTARA_ENV__ ?? {};
+}
+
+export function resolveApiMode(runtimeEnv: PastaraRuntimeEnv, buildEnv: PastaraRuntimeEnv): ApiMode {
+  const runtimeRaw = String(runtimeEnv.VITE_API_MODE ?? '').trim().toLowerCase();
+  if (runtimeRaw === 'live') return 'live';
+  if (runtimeRaw === 'mock') return 'mock';
+
+  const buildRaw = String(buildEnv.VITE_API_MODE ?? '').trim().toLowerCase();
+  if (buildRaw === 'live') return 'live';
+  if (buildRaw === 'mock') return 'mock';
+
+  return 'mock';
+}
+
+export function resolveApiBaseUrl(runtimeEnv: PastaraRuntimeEnv, buildEnv: PastaraRuntimeEnv): string {
+  const runtimeConfigured = String(runtimeEnv.VITE_API_BASE_URL ?? '').trim();
+  const buildConfigured = String(buildEnv.VITE_API_BASE_URL ?? '').trim();
+  const configured = runtimeConfigured || buildConfigured;
+  return (configured || 'http://localhost:8000/api/v1').replace(/\/+$/, '');
+}
+
 export function getApiMode(): ApiMode {
   if (apiModeOverride !== null) {
     return apiModeOverride;
@@ -22,11 +53,10 @@ export function getApiMode(): ApiMode {
     return 'mock';
   }
 
-  const raw = String(import.meta.env.VITE_API_MODE ?? '').trim().toLowerCase();
-  if (raw === 'live') return 'live';
-  if (raw === 'mock') return 'mock';
-
-  return 'mock';
+  return resolveApiMode(getRuntimeEnv(), {
+    VITE_API_MODE: import.meta.env.VITE_API_MODE,
+    VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
+  });
 }
 
 export function isLiveApiMode(): boolean {
@@ -37,8 +67,10 @@ export function getApiBaseUrl(): string {
   if (import.meta.env.MODE === 'test') {
     return 'http://localhost:8000/api/v1';
   }
-  const configured = String(import.meta.env.VITE_API_BASE_URL ?? '').trim();
-  return (configured || 'http://localhost:8000/api/v1').replace(/\/+$/, '');
+  return resolveApiBaseUrl(getRuntimeEnv(), {
+    VITE_API_MODE: import.meta.env.VITE_API_MODE,
+    VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
+  });
 }
 
 export function getAuthToken(): string | null {
