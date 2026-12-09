@@ -3,8 +3,29 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { isLiveApiMode } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
 import { PastaraApiError } from '@/types/pastara';
+
+const MOCK_TRACK_EXAMPLES: Array<{ code: string; token?: string; label: string }> = [
+  { code: 'PST-PJU20491', label: 'Lampu Jalan (Menunggu Konfirmasi)' },
+  { code: 'PST-SD851313', label: 'Jalan Sadabumi (Masuk Anggaran)' },
+  {
+    code: 'PST-PRD17943',
+    token: 'TKN-PRW7-9431',
+    label: 'Sekolah Purwodadi (Rahasia)',
+  },
+];
+
+const LIVE_DEV_TRACK_EXAMPLES: Array<{ code: string; token?: string; label: string }> = [
+  { code: 'PST-ESCROW01', label: 'Lampu PJU (Menunggu Konfirmasi)' },
+  { code: 'PST-SADA2027', label: 'Jalan Sadabumi (Masuk Anggaran)' },
+  {
+    code: 'PST-PURW2027',
+    token: 'TKN-DEMO-2027',
+    label: 'Sekolah Purwodadi (Rahasia)',
+  },
+];
 
 export default function TrackTicketPage() {
   const navigate = useNavigate();
@@ -16,6 +37,10 @@ export default function TrackTicketPage() {
   const [needsToken, setNeedsToken] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const liveMode = isLiveApiMode();
+  const showExamples = !liveMode || import.meta.env.DEV;
+  const trackExamples = liveMode ? LIVE_DEV_TRACK_EXAMPLES : MOCK_TRACK_EXAMPLES;
 
   const handleTrack = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -95,7 +120,7 @@ export default function TrackTicketPage() {
                   autoCorrect="off"
                   autoCapitalize="none"
                   spellCheck={false}
-                  placeholder="Contoh: PST-PJU20491"
+                  placeholder={liveMode ? 'Contoh: PST-ESCROW01' : 'Contoh: PST-PJU20491'}
                   className="font-mono uppercase"
                 />
               </div>
@@ -136,34 +161,28 @@ export default function TrackTicketPage() {
             </form>
           </div>
 
-          <div className="space-y-3 border-t border-[#DCE3EC] pt-5 text-[14px]">
-            <div className="font-semibold text-[#425466]">Contoh kode laporan untuk dicoba:</div>
-            <div className="flex flex-wrap gap-2">
-              {[
-                { code: 'PST-PJU20491', label: 'Lampu Jalan (Menunggu Konfirmasi)' },
-                { code: 'PST-SD851313', label: 'Jalan Sadabumi (Masuk Anggaran)' },
-                {
-                  code: 'PST-PRD17943',
-                  token: 'TKN-PRW7-9431',
-                  label: 'Sekolah Purwodadi (Rahasia)',
-                },
-              ].map((ex) => (
-                <button
-                  key={ex.code}
-                  type="button"
-                  onClick={() => {
-                    setTicketCode(ex.code);
-                    setSecretToken(ex.token ?? '');
-                    setNeedsToken(Boolean(ex.token));
-                    setError(null);
-                  }}
-                  className="min-h-[44px] rounded-lg border border-[#7B8FA6] bg-white px-3.5 py-2 text-[13px] font-medium text-[#112B44] transition-colors hover:border-[#077A57] hover:bg-[#ECFDF5]"
-                >
-                  <span className="font-mono font-bold">{ex.code}</span>: {ex.label}
-                </button>
-              ))}
+          {showExamples && (
+            <div className="space-y-3 border-t border-[#DCE3EC] pt-5 text-[14px]">
+              <div className="font-semibold text-[#425466]">Contoh kode laporan untuk dicoba:</div>
+              <div className="flex flex-wrap gap-2">
+                {trackExamples.map((ex) => (
+                  <button
+                    key={ex.code}
+                    type="button"
+                    onClick={() => {
+                      setTicketCode(ex.code);
+                      setSecretToken(ex.token ?? '');
+                      setNeedsToken(Boolean(ex.token));
+                      setError(null);
+                    }}
+                    className="min-h-[44px] rounded-lg border border-[#7B8FA6] bg-white px-3.5 py-2 text-[13px] font-medium text-[#112B44] transition-colors hover:border-[#077A57] hover:bg-[#ECFDF5]"
+                  >
+                    <span className="font-mono font-bold">{ex.code}</span>: {ex.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
     </div>

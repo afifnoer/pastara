@@ -231,10 +231,13 @@ export interface RawReportResource {
     sla_deadline_at?: string | null;
     sla_stopped_at?: string | null;
     sla_zone?: string | null;
+    sla_remaining_seconds?: number | null;
     is_sla_overdue?: boolean;
     is_milestone_overdue?: boolean;
     is_late?: boolean;
   } | null;
+  sla_zone?: string | null;
+  sla_remaining_seconds?: number | null;
   is_sla_overdue?: boolean;
   is_milestone_overdue?: boolean;
   signoff?: {
@@ -551,7 +554,7 @@ export function mapAuditLog(raw: RawAuditItem, fallbackReportId?: string, fallba
   };
 }
 
-export function mapReport(raw: RawReportResource): Report {
+export function mapReport(raw: RawReportResource, serverTimeIso?: string): Report {
   const reportId = String(raw.id);
   const createdAt = raw.created_at ?? new Date().toISOString();
   const updatedAt = raw.updated_at ?? createdAt;
@@ -594,6 +597,22 @@ export function mapReport(raw: RawReportResource): Report {
   const districtId = raw.location?.district?.id ?? raw.district?.id ?? '';
   const villageId = raw.location?.village?.id ?? '';
   const addressHint = raw.location?.address_detail ?? raw.address_detail ?? '';
+
+  const slaZone = mapSlaZone(raw.sla?.sla_zone ?? raw.sla_zone);
+  const rawRemainingSeconds = raw.sla?.sla_remaining_seconds ?? raw.sla_remaining_seconds;
+  const slaRemainingSeconds =
+    typeof rawRemainingSeconds === 'number' && Number.isFinite(rawRemainingSeconds)
+      ? rawRemainingSeconds
+      : null;
+  const synthesizedDeadlineAt =
+    !raw.sla?.sla_deadline_at &&
+    slaRemainingSeconds !== null &&
+    (raw.status === 'IN_PROGRESS' || raw.status === 'REOPENED_BY_AUDIT')
+      ? new Date(
+          (serverTimeIso ? new Date(serverTimeIso).getTime() : Date.now()) +
+            slaRemainingSeconds * 1000,
+        ).toISOString()
+      : null;
 
   return {
     id: reportId,
@@ -640,8 +659,10 @@ export function mapReport(raw: RawReportResource): Report {
     slaStartedAt: raw.sla?.sla_started_at ?? null,
     slaCycleStartedAt: raw.sla?.sla_cycle_started_at ?? null,
     slaPausedAt: raw.sla?.sla_paused_at ?? null,
-    slaDeadlineAt: raw.sla?.sla_deadline_at ?? null,
+    slaDeadlineAt: raw.sla?.sla_deadline_at ?? synthesizedDeadlineAt,
     slaStoppedAt: raw.sla?.sla_stopped_at ?? null,
+    slaZone,
+    slaRemainingSeconds,
     signoffDeadlineAt: raw.signoff?.signoff_deadline_at ?? null,
     isSlaOverdue: Boolean(raw.sla?.is_sla_overdue ?? raw.is_sla_overdue),
     isMilestoneOverdue: Boolean(raw.sla?.is_milestone_overdue ?? raw.is_milestone_overdue),

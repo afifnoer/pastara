@@ -16,9 +16,13 @@ import {
   type NearbyMatch,
   type OpdScorecardRow,
   type OpdUnit,
+  type PaginationMeta,
+  type PublicReportsFilter,
   type Report,
   type ReportPhoto,
+  type ScorecardQueryParams,
   type TicketStatus,
+  type UpvoteResult,
   type User,
   type Village,
 } from '@/types/pastara';
@@ -137,6 +141,42 @@ function requireAuth(store: PastaraStoreData): User {
     throw new PastaraApiError(401, 'UNAUTHENTICATED', 'Sesi Anda telah berakhir. Silakan masuk kembali.');
   }
   return user;
+}
+
+function matchesStatusGroup(status: TicketStatus, group: PublicReportsFilter['statusGroup']): boolean {
+  if (!group) return true;
+  switch (group) {
+    case 'NOT_STARTED':
+      return status === 'SUBMITTED' || status === 'ROUTED_TO_UNIT';
+    case 'IN_PROGRESS':
+      return status === 'IN_PROGRESS' || status === 'REOPENED_BY_AUDIT';
+    case 'WAITING_CONFIRM':
+      return status === 'PENDING_CITIZEN_SIGN_OFF' || status === 'DISPUTED';
+    case 'APBD':
+      return status === 'BUDGET_SCHEDULED';
+    case 'DONE':
+      return (
+        status === 'VERIFIED_CLOSED' ||
+        status === 'AUTO_VERIFIED_CLOSED' ||
+        status === 'CLOSED_BY_AUDIT'
+      );
+    case 'REJECTED':
+      return status === 'REJECTED';
+  }
+}
+
+function matchesJakartaPeriod(iso: string, month?: number, year?: number): boolean {
+  if (!month && !year) return true;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(new Date(iso));
+  const y = Number(parts.find((p) => p.type === 'year')?.value ?? 0);
+  const m = Number(parts.find((p) => p.type === 'month')?.value ?? 0);
+  if (year && y !== year) return false;
+  if (month && m !== month) return false;
+  return true;
 }
 
 /**
@@ -278,6 +318,144 @@ export const mockPastaraService = {
       reports: publicReports,
       stats: computeGlobalStats(store.reports),
       scorecards: computeOpdScorecards(store.units, store.reports, store.auditLogs),
+      serverTime: getServerTimeIso(),
+    };
+  },
+
+  async browsePublicReports(filter: PublicReportsFilter = {}): Promise<{
+    reports: Report[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const store = loadStore();
+    const viewer = getCurrentUserFromStore(store);
+    const q = filter.q?.trim().toLowerCase() ?? '';
+    const page = Math.max(1, filter.page ?? 1);
+    const perPage = Math.max(1, Math.min(50, filter.perPage ?? 20));
+
+    const filtered = store.reports
+      .filter((r) => {
+        if (r.isSecret) return false;
+        if (filter.categoryId && r.categoryId !== filter.categoryId) return false;
+        if (filter.status && r.status !== filter.status) return false;
+        if (!filter.status && filter.statusGroup && !matchesStatusGroup(r.status, filter.statusGroup)) {
+          return false;
+        }
+        if (filter.opdUnitId && r.opdUnitId !== filter.opdUnitId) return false;
+        if (filter.districtId && r.districtId !== filter.districtId) return false;
+        if (filter.overdueOnly && !r.isSlaOverdue && !r.isMilestoneOverdue) return false;
+        if (filter.hasAfterPhoto && !r.photos.some((p) => p.type === 'AFTER')) return false;
+        if (q) {
+          return (
+            r.title.toLowerCase().includes(q) ||
+            r.ticketCode.toLowerCase().includes(q) ||
+            r.addressHint.toLowerCase().includes(q) ||
+            r.descriptionSanitized.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .map((r) => {
+        const serialized = serializeReportForUser(r, viewer);
+        serialized.hasUpvoted = viewer ? r.upvoterIds.includes(viewer.id) : false;
+        serialized.isOwnReport = viewer ? r.reporterId === viewer.id : false;
+        return serialized;
+      })
+      .sort((a, b) => {
+        if (filter.sortBy === 'upvotes') return b.upvoteCount - a.upvoteCount;
+        if (filter.sortBy === 'sla') {
+          const aTime = a.slaDeadlineAt ? new Date(a.slaDeadlineAt).getTime() : Number.MAX_SAFE_INTEGER;
+          const bTime = b.slaDeadlineAt ? new Date(b.slaDeadlineAt).getTime() : Number.MAX_SAFE_INTEGER;
+          return aTime - bTime;
+        }
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+
+    const total = filtered.length;
+    const lastPage = Math.max(1, Math.ceil(total / perPage));
+    const currentPage = Math.min(page, lastPage);
+    const reports = filtered.slice((currentPage - 1) * perPage, currentPage * perPage);
+
+    return {
+      reports,
+      meta: { currentPage, lastPage, perPage, total },
+      serverTime: getServerTimeIso(),
+    };
+  },
+
+  async getPublicMapMarkers(
+    filter: Omit<PublicReportsFilter, 'q' | 'sortBy' | 'page' | 'perPage'> = {},
+  ): Promise<{
+    reports: Report[];
+    serverTime: string;
+  }> {
+    const store = loadStore();
+    const viewer = getCurrentUserFromStore(store);
+
+    const reports = store.reports
+      .filter((r) => {
+        if (r.isSecret) return false;
+        if (filter.categoryId && r.categoryId !== filter.categoryId) return false;
+        if (filter.status && r.status !== filter.status) return false;
+        if (!filter.status && filter.statusGroup && !matchesStatusGroup(r.status, filter.statusGroup)) {
+          return false;
+        }
+        if (filter.opdUnitId && r.opdUnitId !== filter.opdUnitId) return false;
+        if (filter.districtId && r.districtId !== filter.districtId) return false;
+        if (filter.overdueOnly && !r.isSlaOverdue && !r.isMilestoneOverdue) return false;
+        return true;
+      })
+      .map((r) => {
+        const serialized = serializeReportForUser(r, viewer);
+        serialized.hasUpvoted = viewer ? r.upvoterIds.includes(viewer.id) : false;
+        serialized.isOwnReport = viewer ? r.reporterId === viewer.id : false;
+        return serialized;
+      });
+
+    return {
+      reports,
+      serverTime: getServerTimeIso(),
+    };
+  },
+
+  async getPublicScorecard(params: ScorecardQueryParams = {}): Promise<{
+    stats: GlobalStats;
+    scorecards: OpdScorecardRow[];
+    period: { month: number | null; year: number | null };
+    serverTime: string;
+  }> {
+    const store = loadStore();
+    const scopedReports = store.reports.filter((r) =>
+      matchesJakartaPeriod(r.createdAt, params.month, params.year),
+    );
+    const stats = computeGlobalStats(scopedReports);
+    let scorecards = computeOpdScorecards(store.units, scopedReports, store.auditLogs);
+
+    const scored = scorecards.filter((s) => s.complianceScore !== null);
+    stats.avgComplianceScore =
+      scored.length > 0
+        ? Math.round(
+            (scored.reduce((acc, s) => acc + (s.complianceScore ?? 0), 0) / scored.length) * 100,
+          ) / 100
+        : null;
+
+    if (params.sort === 'compliance_asc') {
+      scorecards = [...scorecards].sort((a, b) => (a.complianceScore ?? 999) - (b.complianceScore ?? 999));
+    } else if (params.sort === 'name_asc') {
+      scorecards = [...scorecards].sort((a, b) => a.unitName.localeCompare(b.unitName, 'id'));
+    } else if (params.sort === 'overdue_desc') {
+      scorecards = [...scorecards].sort((a, b) => b.overdueCount - a.overdueCount);
+    } else if (params.sort === 'dispute_desc') {
+      scorecards = [...scorecards].sort((a, b) => (b.disputeRate ?? -1) - (a.disputeRate ?? -1));
+    }
+
+    return {
+      stats,
+      scorecards,
+      period: {
+        month: params.month ?? null,
+        year: params.year ?? null,
+      },
       serverTime: getServerTimeIso(),
     };
   },
@@ -501,7 +679,7 @@ export const mockPastaraService = {
     return { report, secretToken: plainSecretToken };
   },
 
-  async upvoteReport(reportId: string): Promise<Report> {
+  async upvoteReport(reportId: string): Promise<UpvoteResult> {
     const store = loadStore();
     const me = requireAuth(store);
     if (me.role !== 'WARGA') {
@@ -528,7 +706,12 @@ export const mockPastaraService = {
       note: 'Warga memberikan +1 dukungan dan otomatis memantau progres.',
     });
     saveStore(store);
-    return serializeReportForUser(report, me);
+    return {
+      reportId: report.id,
+      ticketCode: report.ticketCode,
+      upvoteCount: report.upvoteCount,
+      isWatching: true,
+    };
   },
 
   async toggleWatchReport(reportId: string): Promise<Report> {

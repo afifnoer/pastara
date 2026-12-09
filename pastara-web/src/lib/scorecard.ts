@@ -117,6 +117,16 @@ export function computeOpdScorecards(
       const verifiedPhysicalCount = valid.filter(
         (r) => r.status === 'VERIFIED_CLOSED' || r.status === 'AUTO_VERIFIED_CLOSED',
       ).length;
+      const closedByAuditCount = valid.filter((r) => r.status === 'CLOSED_BY_AUDIT').length;
+      const activeCount = valid.filter(
+        (r) =>
+          r.status === 'SUBMITTED' ||
+          r.status === 'ROUTED_TO_UNIT' ||
+          r.status === 'IN_PROGRESS' ||
+          r.status === 'PENDING_CITIZEN_SIGN_OFF' ||
+          r.status === 'REOPENED_BY_AUDIT',
+      ).length;
+      const activeDisputedCount = valid.filter((r) => r.status === 'DISPUTED').length;
       const overdueCount = valid.filter((r) => r.isSlaOverdue).length;
       const reopenedCount = valid.filter((r) => everReopenedIds.has(r.id)).length;
 
@@ -128,6 +138,9 @@ export function computeOpdScorecards(
           validTickets: 0,
           budgetScheduledCount: 0,
           verifiedPhysicalCount: 0,
+          closedByAuditCount: 0,
+          activeCount: 0,
+          disputedCount: 0,
           overdueCount: 0,
           reopenedCount: 0,
           rejectedCount,
@@ -182,6 +195,9 @@ export function computeOpdScorecards(
         validTickets: valid.length,
         budgetScheduledCount,
         verifiedPhysicalCount,
+        closedByAuditCount,
+        activeCount,
+        disputedCount: activeDisputedCount,
         overdueCount,
         reopenedCount,
         rejectedCount,

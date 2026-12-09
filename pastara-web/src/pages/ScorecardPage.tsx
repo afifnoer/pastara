@@ -4,18 +4,78 @@ import { ComplianceGauge } from '@/components/charts/ComplianceGauge';
 import { OpdBreakdownChart } from '@/components/charts/OpdBreakdownChart';
 import { Select, Skeleton } from '@/components/ui/Input';
 import { pastaraService } from '@/services/pastaraService';
+import type { ScorecardQueryParams } from '@/types/pastara';
+
+const JAKARTA_MONTH_NAMES = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+] as const;
+
+function buildPeriodOptions(): Array<{ value: string; label: string }> {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(new Date());
+  const rawYear = Number(parts.find((p) => p.type === 'year')?.value ?? 2026);
+  const year = Math.min(2035, Math.max(2025, rawYear));
+  const month = Number(parts.find((p) => p.type === 'month')?.value ?? 12);
+  const prevMonth = month === 1 ? 12 : month - 1;
+  const prevYear = month === 1 ? Math.max(2025, year - 1) : year;
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  return [
+    { value: 'all', label: 'Semua Periode' },
+    { value: `${year}-${pad(month)}`, label: `${JAKARTA_MONTH_NAMES[month - 1]} ${year}` },
+    {
+      value: `${prevYear}-${pad(prevMonth)}`,
+      label: `${JAKARTA_MONTH_NAMES[prevMonth - 1]} ${prevYear}`,
+    },
+    { value: `${year}-all`, label: `Sepanjang ${year}` },
+  ];
+}
+
+function parsePeriodToQuery(period: string): ScorecardQueryParams {
+  if (period === 'all') {
+    return { sort: 'compliance_desc' };
+  }
+  const [yearStr, part] = period.split('-');
+  const year = Number(yearStr);
+  if (!Number.isFinite(year)) {
+    return { sort: 'compliance_desc' };
+  }
+  if (part === 'all') {
+    return { year, sort: 'compliance_desc' };
+  }
+  const month = Number(part);
+  if (Number.isFinite(month) && month >= 1 && month <= 12) {
+    return { month, year, sort: 'compliance_desc' };
+  }
+  return { year, sort: 'compliance_desc' };
+}
 
 export default function ScorecardPage() {
-  const [period, setPeriod] = useState('2026-11');
+  const periodOptions = useMemo(() => buildPeriodOptions(), []);
+  const [period, setPeriod] = useState('all');
+  const periodParams = useMemo(() => parsePeriodToQuery(period), [period]);
 
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['public-portal'],
-    queryFn: () => pastaraService.getPublicPortalData(),
+    queryKey: ['public-scorecard', period],
+    queryFn: () => pastaraService.getPublicScorecard(periodParams),
   });
 
   const stats = data?.stats;
   const rows = useMemo(() => data?.scorecards ?? [], [data?.scorecards]);
-  const reports = useMemo(() => data?.reports ?? [], [data?.reports]);
 
   const totalValid = Math.max(1, stats?.totalValid ?? 1);
   const pctVerified = stats ? Math.round((stats.verifiedPhysical / totalValid) * 1000) / 10 : 0;
@@ -37,11 +97,14 @@ export default function ScorecardPage() {
   const topUnit = ranked[0] ?? null;
   const watchUnit = ranked.length > 1 ? ranked[ranked.length - 1] : null;
   const avgScore = useMemo(() => {
+    if (stats?.avgComplianceScore !== undefined && stats?.avgComplianceScore !== null) {
+      return Math.round(stats.avgComplianceScore);
+    }
     if (ranked.length === 0) return 0;
     return Math.round(
       ranked.reduce((acc, r) => acc + (r.complianceScore ?? 0), 0) / ranked.length,
     );
-  }, [ranked]);
+  }, [stats?.avgComplianceScore, ranked]);
 
   return (
     <div className="bg-[#F4F7FA]">
@@ -70,8 +133,11 @@ export default function ScorecardPage() {
                 onChange={(e) => setPeriod(e.target.value)}
                 className="w-48"
               >
-                <option value="2026-11">November 2026</option>
-                <option value="2026-all">Sepanjang 2026</option>
+                {periodOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </Select>
             </div>
           </div>
@@ -165,7 +231,7 @@ export default function ScorecardPage() {
                   <h2 className="mb-4 text-[19px] font-bold text-[#112B44]">
                     Dinas mana yang paling banyak menyelesaikan laporan di lapangan?
                   </h2>
-                  <OpdBreakdownChart scorecards={rows} reports={reports} height={310} />
+                  <OpdBreakdownChart scorecards={rows} height={310} />
                 </div>
 
                 <div className="flex flex-col gap-5 lg:col-span-4">

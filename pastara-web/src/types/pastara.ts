@@ -214,6 +214,33 @@ export interface PaginationMeta {
   total: number;
 }
 
+export interface UpvoteResult {
+  reportId: string;
+  ticketCode: string;
+  upvoteCount: number;
+  isWatching: boolean;
+}
+
+export interface PublicReportsFilter {
+  q?: string;
+  categoryId?: string;
+  status?: TicketStatus;
+  statusGroup?: 'NOT_STARTED' | 'IN_PROGRESS' | 'WAITING_CONFIRM' | 'APBD' | 'DONE' | 'REJECTED';
+  opdUnitId?: string;
+  districtId?: string;
+  overdueOnly?: boolean;
+  hasAfterPhoto?: boolean;
+  sortBy?: 'newest' | 'upvotes' | 'sla';
+  page?: number;
+  perPage?: number;
+}
+
+export interface ScorecardQueryParams {
+  month?: number;
+  year?: number;
+  sort?: 'compliance_desc' | 'compliance_asc' | 'name_asc' | 'overdue_desc' | 'dispute_desc';
+}
+
 export interface DashboardOverviewData {
   scope: string;
   totalReports: number;
@@ -290,6 +317,8 @@ export interface Report {
   slaPausedAt: string | null;
   slaDeadlineAt: string | null;
   slaStoppedAt: string | null;
+  slaZone?: SlaZone;
+  slaRemainingSeconds?: number | null;
   signoffDeadlineAt: string | null;
   isSlaOverdue: boolean;
   isMilestoneOverdue: boolean;

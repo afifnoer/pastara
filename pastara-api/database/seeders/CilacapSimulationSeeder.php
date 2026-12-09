@@ -62,6 +62,8 @@ class CilacapSimulationSeeder extends Seeder
         $this->ensureDummyMediaFiles();
 
         if (Report::query()->where('ticket_code', 'PST-SADA2027')->exists()) {
+            $this->backfillFeAlignmentMetadata();
+
             return;
         }
 
@@ -71,6 +73,62 @@ class CilacapSimulationSeeder extends Seeder
         $this->seedUsers();
         $this->seedHeroTickets();
         $this->seedBackgroundTickets();
+    }
+
+    private function backfillFeAlignmentMetadata(): void
+    {
+        $shortNames = [
+            'CAT-01' => 'Jalan & Jembatan',
+            'CAT-02' => 'Lampu & Lalu Lintas',
+            'CAT-03' => 'Sampah & Pohon',
+            'CAT-04' => 'Drainase & Banjir',
+            'CAT-05' => 'Fasilitas RT/RW',
+            'CAT-06' => 'Sekolah & Pendidikan',
+            'CAT-07' => 'Pungli & Maladministrasi',
+        ];
+
+        foreach ($shortNames as $code => $shortName) {
+            Category::query()
+                ->where('code', $code)
+                ->whereNull('short_name')
+                ->update(['short_name' => $shortName]);
+        }
+
+        $districtCoords = [
+            '33.01.01' => [-7.5152, 108.7654],
+            '33.01.02' => [-7.6264, 109.1021],
+            '33.01.03' => [-7.6745, 109.1704],
+            '33.01.04' => [-7.6842, 109.2661],
+            '33.01.05' => [-7.6851, 109.3422],
+            '33.01.06' => [-7.6328, 109.2471],
+            '33.01.07' => [-7.6194, 109.1468],
+            '33.01.08' => [-7.6145, 109.0195],
+            '33.01.09' => [-7.5812, 108.9125],
+            '33.01.10' => [-7.5295, 108.8594],
+            '33.01.11' => [-7.4842, 108.7924],
+            '33.01.12' => [-7.4104, 108.8982],
+            '33.01.13' => [-7.3502, 108.8415],
+            '33.01.14' => [-7.2995, 108.7634],
+            '33.01.15' => [-7.3264, 108.6789],
+            '33.01.16' => [-7.2591, 108.6184],
+            '33.01.17' => [-7.5681, 109.2054],
+            '33.01.18' => [-7.4412, 108.7845],
+            '33.01.19' => [-7.5865, 108.7712],
+            '33.01.20' => [-7.5418, 108.8902],
+            '33.01.21' => [-7.7376, 109.0078],
+            '33.01.22' => [-7.7165, 109.0154],
+            '33.01.23' => [-7.6845, 109.0352],
+            '33.01.24' => [-7.6945, 108.8562],
+        ];
+
+        foreach ($districtCoords as $code => [$lat, $lng]) {
+            District::query()
+                ->where('code', $code)
+                ->where(static function ($q): void {
+                    $q->whereNull('latitude')->orWhereNull('longitude');
+                })
+                ->update(['latitude' => $lat, 'longitude' => $lng]);
+        }
     }
 
     private function ensureDummyMediaFiles(): void
