@@ -67,6 +67,7 @@ export interface User {
   role: Exclude<UserRole, 'GUEST'>;
   opdUnitId: string | null;
   isActive: boolean;
+  activeTasksCount?: number;
   createdAt: string;
 }
 
@@ -264,6 +265,32 @@ export interface CitizenReportsFilter {
   q?: string;
   statusGroup?: BackendStatusGroup;
   sort?: 'newest' | 'oldest';
+  page?: number;
+  perPage?: number;
+}
+
+export type UnitInboxTab =
+  | 'verification'
+  | 'in_progress'
+  | 'apbd'
+  | 'sign_off'
+  | 'disputed'
+  | 'closed'
+  | 'rejected';
+
+export interface UnitReportsFilter {
+  tab?: UnitInboxTab;
+  categoryId?: string;
+  overdueOnly?: boolean;
+  q?: string;
+  sort?: 'newest' | 'oldest' | 'sla';
+  page?: number;
+  perPage?: number;
+}
+
+export interface OfficerTasksFilter {
+  status?: 'active' | 'reopened' | 'history';
+  q?: string;
   page?: number;
   perPage?: number;
 }
