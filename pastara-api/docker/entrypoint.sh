@@ -15,6 +15,25 @@ mkdir -p \
 chown -R www-data:www-data storage bootstrap/cache
 chmod -R ug+rwx storage bootstrap/cache
 
+# Generate dynamic Nginx CORS allowlist map for /storage/* from FRONTEND_URL
+CORS_MAP="/etc/nginx/pastara-storage-cors.map"
+{
+    printf 'map $http_origin $pastara_storage_cors_origin {\n'
+    printf '    default "";\n'
+    OLD_IFS="$IFS"
+    IFS=','
+    for raw_origin in ${FRONTEND_URL:-http://localhost:5173}; do
+        origin=$(printf '%s' "$raw_origin" | tr -d ' \t\r\n' | sed 's:/*$::')
+        case "$origin" in
+            http://*|https://*)
+                printf '    "%s" $http_origin;\n' "$origin"
+                ;;
+        esac
+    done
+    IFS="$OLD_IFS"
+    printf '}\n'
+} > "$CORS_MAP"
+
 # Ensure public/storage symlink points to storage/app/public
 if [ ! -L public/storage ]; then
     rm -rf public/storage
