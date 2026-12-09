@@ -36,6 +36,7 @@ import {
   type District,
   type GlobalStats,
   type NearbyMatch,
+  type OfficerTasksFilter,
   type OpdScorecardRow,
   type OpdUnit,
   type PaginationMeta,
@@ -43,6 +44,7 @@ import {
   type RatingSubmissionResult,
   type Report,
   type ScorecardQueryParams,
+  type UnitReportsFilter,
   type UpvoteResult,
   type User,
   type Village,
@@ -717,21 +719,408 @@ export const livePastaraService: PastaraServiceContract = {
   // =========================================================================
   // Fase 4 — M04 Admin Unit
   // =========================================================================
-  getAdminUnitWorkspace: () => notImplementedYet('getAdminUnitWorkspace'),
-  adminAssignTrack1: () => notImplementedYet('adminAssignTrack1'),
-  adminScheduleApbd: () => notImplementedYet('adminScheduleApbd'),
-  adminUpdateMilestone: () => notImplementedYet('adminUpdateMilestone'),
-  adminStartApbdExecution: () => notImplementedYet('adminStartApbdExecution'),
-  adminReroute: () => notImplementedYet('adminReroute'),
-  adminReject: () => notImplementedYet('adminReject'),
-  adminChangeOfficer: () => notImplementedYet('adminChangeOfficer'),
+  async getAdminUnitWorkspace(): Promise<{
+    unit: OpdUnit;
+    reports: Report[];
+    officers: User[];
+    serverTime: string;
+  }> {
+    const [meRes, reportsRes, officersRes, masterRes] = await Promise.all([
+      apiRequest<{ user: RawUserResource }>('/auth/me'),
+      apiRequest<RawReportResource[]>('/unit/reports', {
+        query: { per_page: 50, sort: 'latest' },
+      }),
+      apiRequest<
+        Array<{
+          id: number | string;
+          name: string;
+          email: string;
+          phone?: string | null;
+          active_tasks_count?: number;
+        }>
+      >('/unit/officers'),
+      apiRequest<{ opd_units: RawOpdUnitResource[] }>('/public/reference-data'),
+    ]);
+
+    const serverTime = syncServerTime(reportsRes.serverTime ?? meRes.serverTime);
+    const me = mapUser(meRes.data.user);
+    const matchedUnit = (masterRes.data.opd_units ?? [])
+      .map(mapOpdUnit)
+      .find((u) => u.id === me.opdUnitId);
+
+    const unit: OpdUnit = matchedUnit ?? {
+      id: me.opdUnitId ?? '0',
+      code: 'UNIT',
+      name: 'Unit Kerja',
+      level: 'OPD',
+      isActive: true,
+    };
+
+    const officers: User[] = (officersRes.data ?? []).map((o) => ({
+      id: String(o.id),
+      name: o.name,
+      email: o.email,
+      phone: o.phone ?? undefined,
+      role: 'PETUGAS',
+      opdUnitId: me.opdUnitId,
+      isActive: true,
+      activeTasksCount: Number(o.active_tasks_count ?? 0),
+      createdAt: serverTime,
+    }));
+
+    return {
+      unit,
+      reports: (reportsRes.data ?? []).map((raw) => mapReport(raw, serverTime)),
+      officers,
+      serverTime,
+    };
+  },
+
+  async listUnitReports(filter: UnitReportsFilter = {}): Promise<{
+    reports: Report[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const res = await apiRequest<RawReportResource[]>('/unit/reports', {
+      query: {
+        tab: filter.tab || undefined,
+        category_id: filter.categoryId || undefined,
+        overdue_only: filter.overdueOnly ? 1 : undefined,
+        q: filter.q?.trim() || undefined,
+        sort: filter.sort === 'oldest' ? 'oldest' : filter.sort === 'sla' ? 'sla' : 'latest',
+        page: filter.page ?? 1,
+        per_page: filter.perPage ?? 10,
+      },
+    });
+    const serverTime = syncServerTime(res.serverTime);
+    const reports = (res.data ?? []).map((raw) => mapReport(raw, serverTime));
+    const meta: PaginationMeta = res.meta ?? {
+      currentPage: filter.page ?? 1,
+      lastPage: 1,
+      perPage: filter.perPage ?? 10,
+      total: reports.length,
+    };
+
+    return { reports, meta, serverTime };
+  },
+
+  async adminAssignTrack1(input: {
+    reportId: string;
+    officerId: string;
+    note?: string;
+  }): Promise<Report> {
+    const trimmedNote = input.note?.trim();
+    const res = await apiRequest<RawReportResource>(
+      `/unit/reports/${encodeURIComponent(input.reportId)}/assign`,
+      {
+        method: 'POST',
+        body: {
+          officer_id: Number(input.officerId),
+          ...(trimmedNote ? { note: trimmedNote } : {}),
+        },
+      },
+    );
+    const serverTime = syncServerTime(res.serverTime);
+    return mapReport(res.data, serverTime);
+  },
+
+  async adminScheduleApbd(input: {
+    reportId: string;
+    fiscalYear: number;
+    proposalRefNumber: string;
+    targetQuarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
+    estimatedBudget?: number | null;
+    documentProofName?: string | null;
+    documentProofFile?: File | null;
+    notes: string;
+  }): Promise<Report> {
+    const path = `/unit/reports/${encodeURIComponent(input.reportId)}/schedule-apbd`;
+
+    if (input.documentProofFile) {
+      const formData = new FormData();
+      formData.append('fiscal_year', String(input.fiscalYear));
+      formData.append('proposal_ref_number', input.proposalRefNumber.trim());
+      formData.append('target_quarter', input.targetQuarter);
+      if (input.estimatedBudget !== null && input.estimatedBudget !== undefined) {
+        formData.append('estimated_budget', String(input.estimatedBudget));
+      }
+      formData.append('note', input.notes.trim());
+      formData.append('document_proof', input.documentProofFile);
+
+      const res = await apiRequest<RawReportResource>(path, {
+        method: 'POST',
+        formData,
+      });
+      return mapReport(res.data, syncServerTime(res.serverTime));
+    }
+
+    const res = await apiRequest<RawReportResource>(path, {
+      method: 'POST',
+      body: {
+        fiscal_year: input.fiscalYear,
+        proposal_ref_number: input.proposalRefNumber.trim(),
+        target_quarter: input.targetQuarter,
+        estimated_budget: input.estimatedBudget ?? null,
+        note: input.notes.trim(),
+      },
+    });
+    return mapReport(res.data, syncServerTime(res.serverTime));
+  },
+
+  async adminUpdateMilestone(input: {
+    reportId: string;
+    quarterLabel?: string;
+    note: string;
+    documentName?: string | null;
+    documentProofFile?: File | null;
+    attachmentFile?: File | null;
+  }): Promise<Report> {
+    const now = new Date();
+    const fallbackQuarter = `${now.getFullYear()}-Q${Math.floor(now.getMonth() / 3) + 1}`;
+    const quarterLabel = input.quarterLabel?.trim() || fallbackQuarter;
+    const path = `/unit/reports/${encodeURIComponent(input.reportId)}/apbd-milestones`;
+
+    if (input.documentProofFile || input.attachmentFile) {
+      const formData = new FormData();
+      formData.append('quarter_label', quarterLabel);
+      formData.append('progress_note', input.note.trim());
+      if (input.documentProofFile) {
+        formData.append('document_proof', input.documentProofFile);
+      }
+      if (input.attachmentFile) {
+        formData.append('attachment', input.attachmentFile);
+      }
+
+      const res = await apiRequest<RawReportResource>(path, {
+        method: 'POST',
+        formData,
+      });
+      return mapReport(res.data, syncServerTime(res.serverTime));
+    }
+
+    const res = await apiRequest<RawReportResource>(path, {
+      method: 'POST',
+      body: {
+        quarter_label: quarterLabel,
+        progress_note: input.note.trim(),
+      },
+    });
+    return mapReport(res.data, syncServerTime(res.serverTime));
+  },
+
+  async adminStartApbdExecution(input: {
+    reportId: string;
+    targetDate: string;
+    officerId: string;
+    note?: string;
+  }): Promise<Report> {
+    const trimmedNote = input.note?.trim();
+    const res = await apiRequest<RawReportResource>(
+      `/unit/reports/${encodeURIComponent(input.reportId)}/start-execution`,
+      {
+        method: 'POST',
+        body: {
+          execution_target_date: input.targetDate,
+          officer_id: Number(input.officerId),
+          ...(trimmedNote ? { note: trimmedNote } : {}),
+        },
+      },
+    );
+    return mapReport(res.data, syncServerTime(res.serverTime));
+  },
+
+  async adminReroute(input: {
+    reportId: string;
+    targetUnitId: string;
+    newCategoryId?: string;
+    reason: string;
+  }): Promise<Report> {
+    const res = await apiRequest<RawReportResource>(
+      `/unit/reports/${encodeURIComponent(input.reportId)}/reroute`,
+      {
+        method: 'POST',
+        body: {
+          target_opd_unit_id: Number(input.targetUnitId),
+          new_category_id: input.newCategoryId ? Number(input.newCategoryId) : null,
+          note: input.reason.trim(),
+        },
+      },
+    );
+    return mapReport(res.data, syncServerTime(res.serverTime));
+  },
+
+  async adminReject(input: {
+    reportId: string;
+    reasonCode: string;
+    explanation: string;
+  }): Promise<Report> {
+    const res = await apiRequest<RawReportResource>(
+      `/unit/reports/${encodeURIComponent(input.reportId)}/reject`,
+      {
+        method: 'POST',
+        body: {
+          reason_code: input.reasonCode,
+          note: input.explanation.trim(),
+        },
+      },
+    );
+    return mapReport(res.data, syncServerTime(res.serverTime));
+  },
+
+  async adminChangeOfficer(input: {
+    reportId: string;
+    newOfficerId: string;
+    reason: string;
+  }): Promise<Report> {
+    const res = await apiRequest<RawReportResource>(
+      `/unit/reports/${encodeURIComponent(input.reportId)}/reassign-officer`,
+      {
+        method: 'PATCH',
+        body: {
+          officer_id: Number(input.newOfficerId),
+          reason: input.reason.trim(),
+        },
+      },
+    );
+    return mapReport(res.data, syncServerTime(res.serverTime));
+  },
 
   // =========================================================================
   // Fase 4 — M05 Field Officer
   // =========================================================================
-  getPetugasTasks: () => notImplementedYet('getPetugasTasks'),
-  petugasAddProgress: () => notImplementedYet('petugasAddProgress'),
-  petugasUploadAfterEvidence: () => notImplementedYet('petugasUploadAfterEvidence'),
+  async getPetugasTasks(): Promise<{
+    reports: Report[];
+    allAssignedReports: Report[];
+    serverTime: string;
+  }> {
+    const [activeRes, historyRes] = await Promise.all([
+      apiRequest<RawReportResource[]>('/officer/tasks', {
+        query: { status: 'active', per_page: 50 },
+      }),
+      apiRequest<RawReportResource[]>('/officer/tasks', {
+        query: { status: 'history', per_page: 50 },
+      }),
+    ]);
+
+    const serverTime = syncServerTime(activeRes.serverTime ?? historyRes.serverTime);
+    const active = (activeRes.data ?? []).map((raw) => mapReport(raw, serverTime));
+    const history = (historyRes.data ?? []).map((raw) => mapReport(raw, serverTime));
+
+    const seen = new Set<string>();
+    const allAssignedReports: Report[] = [];
+    for (const r of [...active, ...history]) {
+      if (!seen.has(r.id)) {
+        seen.add(r.id);
+        allAssignedReports.push(r);
+      }
+    }
+
+    return {
+      reports: active,
+      allAssignedReports,
+      serverTime,
+    };
+  },
+
+  async listOfficerTasks(filter: OfficerTasksFilter = {}): Promise<{
+    reports: Report[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const res = await apiRequest<RawReportResource[]>('/officer/tasks', {
+      query: {
+        status: filter.status || 'active',
+        q: filter.q?.trim() || undefined,
+        page: filter.page ?? 1,
+        per_page: filter.perPage ?? 10,
+      },
+    });
+    const serverTime = syncServerTime(res.serverTime);
+    const reports = (res.data ?? []).map((raw) => mapReport(raw, serverTime));
+    const meta: PaginationMeta = res.meta ?? {
+      currentPage: filter.page ?? 1,
+      lastPage: 1,
+      perPage: filter.perPage ?? 10,
+      total: reports.length,
+    };
+
+    return { reports, meta, serverTime };
+  },
+
+  async petugasAddProgress(input: {
+    reportId: string;
+    note: string;
+    photoDataUrls?: string[];
+    photoFiles?: File[];
+  }): Promise<Report> {
+    const path = `/officer/tasks/${encodeURIComponent(input.reportId)}/progress`;
+    const files = input.photoFiles ?? [];
+
+    if (files.length > 0) {
+      const formData = new FormData();
+      formData.append('note', input.note.trim());
+      for (const file of files) {
+        formData.append('photos[]', file);
+      }
+      const res = await apiRequest<RawReportResource>(path, {
+        method: 'POST',
+        formData,
+      });
+      return mapReport(res.data, syncServerTime(res.serverTime));
+    }
+
+    const res = await apiRequest<RawReportResource>(path, {
+      method: 'POST',
+      body: {
+        note: input.note.trim(),
+      },
+    });
+    return mapReport(res.data, syncServerTime(res.serverTime));
+  },
+
+  async petugasUploadAfterEvidence(input: {
+    reportId: string;
+    actionNote: string;
+    photoDataUrls: string[];
+    photoFiles?: File[];
+    capturedLat?: number | null;
+    capturedLng?: number | null;
+  }): Promise<{ report: Report; geotagWarning: boolean; distanceMeters: number | null }> {
+    const files = input.photoFiles ?? [];
+    if (files.length < 1 || files.length > 3) {
+      throw new PastaraApiError(
+        422,
+        'VALIDATION_ERROR',
+        'Wajib mengunggah 1 sampai 3 foto hasil perbaikan (JPG/PNG/WEBP).',
+      );
+    }
+
+    const formData = new FormData();
+    formData.append('action_note', input.actionNote.trim());
+    for (const file of files) {
+      formData.append('photos[]', file);
+    }
+    if (input.capturedLat !== null && input.capturedLat !== undefined && input.capturedLng !== null && input.capturedLng !== undefined) {
+      formData.append('device_latitude', String(input.capturedLat));
+      formData.append('device_longitude', String(input.capturedLng));
+    }
+
+    const res = await apiRequest<RawReportResource>(
+      `/officer/tasks/${encodeURIComponent(input.reportId)}/evidence`,
+      {
+        method: 'POST',
+        formData,
+      },
+    );
+    const serverTime = syncServerTime(res.serverTime);
+    const report = mapReport(res.data, serverTime);
+
+    return {
+      report,
+      geotagWarning: Boolean(res.data.geotag?.geotag_warning ?? report.geotagWarning),
+      distanceMeters: res.data.geotag?.geotag_distance_m ?? null,
+    };
+  },
 
   // =========================================================================
   // Fase 5 — M08 Inspectorate

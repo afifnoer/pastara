@@ -18,6 +18,7 @@ import {
   type District,
   type GlobalStats,
   type NearbyMatch,
+  type OfficerTasksFilter,
   type OpdScorecardRow,
   type OpdUnit,
   type PaginationMeta,
@@ -27,6 +28,7 @@ import {
   type ReportPhoto,
   type ScorecardQueryParams,
   type TicketStatus,
+  type UnitReportsFilter,
   type UpvoteResult,
   type User,
   type Village,
@@ -1113,11 +1115,84 @@ export const mockPastaraService = {
       .map((r) => serializeReportForUser(r, me))
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 
-    const officers = store.users.filter(
-      (u) => u.role === 'PETUGAS' && u.opdUnitId === me.opdUnitId && u.isActive,
-    );
+    const officers = store.users
+      .filter((u) => u.role === 'PETUGAS' && u.opdUnitId === me.opdUnitId && u.isActive)
+      .map((u) => ({
+        ...u,
+        activeTasksCount: reports.filter(
+          (r) =>
+            r.assignedOfficerId === u.id &&
+            (r.status === 'IN_PROGRESS' || r.status === 'REOPENED_BY_AUDIT'),
+        ).length,
+      }));
 
     return { unit, reports, officers, serverTime: getServerTimeIso() };
+  },
+
+  async listUnitReports(filter: UnitReportsFilter = {}): Promise<{
+    reports: Report[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'ADMIN_UNIT' || !me.opdUnitId) {
+      throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Hanya Admin Unit yang dapat mengakses halaman ini.');
+    }
+
+    const tabStatuses: Record<NonNullable<UnitReportsFilter['tab']>, TicketStatus[]> = {
+      verification: ['ROUTED_TO_UNIT'],
+      in_progress: ['IN_PROGRESS', 'REOPENED_BY_AUDIT'],
+      apbd: ['BUDGET_SCHEDULED'],
+      sign_off: ['PENDING_CITIZEN_SIGN_OFF'],
+      disputed: ['DISPUTED'],
+      closed: ['VERIFIED_CLOSED', 'AUTO_VERIFIED_CLOSED', 'CLOSED_BY_AUDIT'],
+      rejected: ['REJECTED'],
+    };
+
+    const q = filter.q?.trim().toLowerCase() ?? '';
+    const page = Math.max(1, filter.page ?? 1);
+    const perPage = Math.max(5, Math.min(50, filter.perPage ?? 10));
+
+    const filtered = store.reports
+      .filter((r) => {
+        if (r.opdUnitId !== me.opdUnitId) return false;
+        if (filter.tab && !tabStatuses[filter.tab].includes(r.status)) return false;
+        if (filter.categoryId && r.categoryId !== filter.categoryId) return false;
+        if (filter.overdueOnly && !r.isSlaOverdue && !r.isMilestoneOverdue) return false;
+        if (q) {
+          return (
+            r.ticketCode.toLowerCase().includes(q) ||
+            r.title.toLowerCase().includes(q) ||
+            r.addressHint.toLowerCase().includes(q) ||
+            r.descriptionSanitized.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .map((r) => serializeReportForUser(r, me))
+      .sort((a, b) => {
+        if (filter.sort === 'oldest') {
+          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        }
+        if (filter.sort === 'sla') {
+          const aTime = a.slaDeadlineAt ? new Date(a.slaDeadlineAt).getTime() : Number.MAX_SAFE_INTEGER;
+          const bTime = b.slaDeadlineAt ? new Date(b.slaDeadlineAt).getTime() : Number.MAX_SAFE_INTEGER;
+          return aTime - bTime;
+        }
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+
+    const total = filtered.length;
+    const lastPage = Math.max(1, Math.ceil(total / perPage));
+    const currentPage = Math.min(page, lastPage);
+    const reports = filtered.slice((currentPage - 1) * perPage, currentPage * perPage);
+
+    return {
+      reports,
+      meta: { currentPage, lastPage, perPage, total },
+      serverTime: getServerTimeIso(),
+    };
   },
 
   async adminAssignTrack1(input: {
@@ -1184,6 +1259,7 @@ export const mockPastaraService = {
     targetQuarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
     estimatedBudget?: number | null;
     documentProofName?: string | null;
+    documentProofFile?: File | null;
     notes: string;
   }): Promise<Report> {
     const store = loadStore();
@@ -1238,8 +1314,11 @@ export const mockPastaraService = {
 
   async adminUpdateMilestone(input: {
     reportId: string;
+    quarterLabel?: string;
     note: string;
     documentName?: string | null;
+    documentProofFile?: File | null;
+    attachmentFile?: File | null;
   }): Promise<Report> {
     const store = loadStore();
     const me = requireAuth(store);
@@ -1251,16 +1330,19 @@ export const mockPastaraService = {
       throw new PastaraApiError(409, 'INVALID_STATE', 'Tiket tidak berstatus Terjadwal APBD.');
     }
     const now = new Date();
-    const quarter = `Q${Math.floor(now.getMonth() / 3) + 1} ${now.getFullYear()}`;
+    const quarter =
+      input.quarterLabel?.trim() || `${now.getFullYear()}-Q${Math.floor(now.getMonth() / 3) + 1}`;
     const unit = store.units.find((u) => u.id === me.opdUnitId);
+    const docName =
+      input.attachmentFile?.name ?? input.documentProofFile?.name ?? input.documentName ?? null;
 
-    if (input.documentName) {
-      report.budgetSchedule.documentProofName = input.documentName;
+    if (docName) {
+      report.budgetSchedule.documentProofName = docName;
     }
     report.budgetSchedule.milestones.unshift({
       id: `ms-${Date.now()}`,
       note: input.note.trim(),
-      documentName: input.documentName ?? null,
+      documentName: docName,
       quarterLabel: quarter,
       createdAt: now.toISOString(),
       actorLabel: `Admin Unit · ${unit?.name ?? 'Unit'}`,
@@ -1517,10 +1599,61 @@ export const mockPastaraService = {
     return { reports: tasks, allAssignedReports: allAssigned, serverTime: getServerTimeIso() };
   },
 
+  async listOfficerTasks(filter: OfficerTasksFilter = {}): Promise<{
+    reports: Report[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'PETUGAS') {
+      throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Hanya Petugas Lapangan yang dapat mengakses halaman ini.');
+    }
+
+    const q = filter.q?.trim().toLowerCase() ?? '';
+    const page = Math.max(1, filter.page ?? 1);
+    const perPage = Math.max(5, Math.min(50, filter.perPage ?? 10));
+
+    const filtered = store.reports
+      .filter((r) => {
+        if (r.assignedOfficerId !== me.id) return false;
+        if (filter.status === 'active') {
+          if (r.status !== 'IN_PROGRESS' && r.status !== 'REOPENED_BY_AUDIT') return false;
+        } else if (filter.status === 'reopened') {
+          if (r.status !== 'REOPENED_BY_AUDIT') return false;
+        } else if (filter.status === 'history') {
+          if (r.status === 'IN_PROGRESS' || r.status === 'REOPENED_BY_AUDIT') return false;
+        }
+        if (q) {
+          return (
+            r.ticketCode.toLowerCase().includes(q) ||
+            r.title.toLowerCase().includes(q) ||
+            r.addressHint.toLowerCase().includes(q) ||
+            r.descriptionSanitized.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .map((r) => serializeReportForUser(r, me))
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+
+    const total = filtered.length;
+    const lastPage = Math.max(1, Math.ceil(total / perPage));
+    const currentPage = Math.min(page, lastPage);
+    const reports = filtered.slice((currentPage - 1) * perPage, currentPage * perPage);
+
+    return {
+      reports,
+      meta: { currentPage, lastPage, perPage, total },
+      serverTime: getServerTimeIso(),
+    };
+  },
+
   async petugasAddProgress(input: {
     reportId: string;
     note: string;
     photoDataUrls?: string[];
+    photoFiles?: File[];
   }): Promise<Report> {
     const store = loadStore();
     const me = requireAuth(store);
@@ -1564,6 +1697,7 @@ export const mockPastaraService = {
     reportId: string;
     actionNote: string;
     photoDataUrls: string[];
+    photoFiles?: File[];
     capturedLat?: number | null;
     capturedLng?: number | null;
   }): Promise<{ report: Report; geotagWarning: boolean; distanceMeters: number | null }> {
