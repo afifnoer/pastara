@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { onUnauthorized } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
 import type { User } from '@/types/pastara';
 
@@ -7,7 +8,13 @@ interface AuthContextValue {
   user: User | null;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<User>;
-  register: (input: { name: string; email: string; phone?: string; password: string }) => Promise<User>;
+  register: (input: {
+    name: string;
+    email: string;
+    phone?: string;
+    password: string;
+    passwordConfirmation?: string;
+  }) => Promise<User>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -35,14 +42,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
 
   const refreshUser = useCallback(async () => {
-    const current = await pastaraService.getSessionUser();
-    setUser(current);
-    setIsLoading(false);
+    try {
+      const current = await pastaraService.getSessionUser();
+      setUser(current);
+    } catch {
+      setUser(null);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     void refreshUser();
   }, [refreshUser]);
+
+  useEffect(() => {
+    return onUnauthorized(() => {
+      setUser(null);
+      queryClient.clear();
+    });
+  }, [queryClient]);
 
   const login = useCallback(
     async (email: string, password: string) => {
@@ -55,7 +74,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const register = useCallback(
-    async (input: { name: string; email: string; phone?: string; password: string }) => {
+    async (input: {
+      name: string;
+      email: string;
+      phone?: string;
+      password: string;
+      passwordConfirmation?: string;
+    }) => {
       const res = await pastaraService.registerWarga(input);
       setUser(res.user);
       await queryClient.invalidateQueries();

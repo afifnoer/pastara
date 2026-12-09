@@ -187,6 +187,7 @@ export const mockPastaraService = {
     email: string;
     phone?: string;
     password: string;
+    passwordConfirmation?: string;
   }): Promise<{ user: User; token: string }> {
     const store = loadStore();
     const normalized = input.email.trim().toLowerCase();
@@ -224,7 +225,11 @@ export const mockPastaraService = {
     return { ...me };
   },
 
-  async changePassword(input: { oldPassword: string; newPassword: string }): Promise<void> {
+  async changePassword(input: {
+    oldPassword: string;
+    newPassword: string;
+    confirmPassword?: string;
+  }): Promise<void> {
     const store = loadStore();
     const me = requireAuth(store);
     if (store.passwords[me.email] !== input.oldPassword) {
@@ -1736,6 +1741,14 @@ export const mockPastaraService = {
     return store.notifications
       .filter((n) => n.userId === me.id)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  },
+
+  async getNotificationFeed(): Promise<{ items: AppNotification[]; unreadCount: number }> {
+    const items = await this.getNotifications();
+    return {
+      items,
+      unreadCount: items.filter((n) => !n.isRead).length,
+    };
   },
 
   async markNotificationRead(id: string): Promise<void> {

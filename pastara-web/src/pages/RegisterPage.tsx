@@ -12,14 +12,23 @@ import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { PastaraApiError } from '@/types/pastara';
 
+const ID_PHONE_REGEX = /^(?:\+62|62|0)8[1-9][0-9]{7,11}$/;
+
 const registerSchema = z
   .object({
-    name: z.string().min(3, 'Nama lengkap minimal 3 karakter.'),
-    email: z.string().email('Masukkan alamat email yang benar.'),
-    phone: z.string().optional(),
+    name: z.string().trim().min(3, 'Nama lengkap minimal 3 karakter.').max(100, 'Maksimal 100 karakter.'),
+    email: z.string().trim().email('Masukkan alamat email yang benar.'),
+    phone: z
+      .string()
+      .trim()
+      .optional()
+      .refine((v) => !v || ID_PHONE_REGEX.test(v), {
+        message: 'Format nomor HP Indonesia tidak valid (contoh: 081234567890 atau +6281234567890).',
+      }),
     password: z
       .string()
       .min(8, 'Kata sandi minimal 8 karakter.')
+      .max(72, 'Kata sandi maksimal 72 karakter.')
       .regex(/[A-Za-z]/, 'Harus memuat huruf.')
       .regex(/[0-9]/, 'Harus memuat angka.'),
     confirmPassword: z.string(),
@@ -40,6 +49,7 @@ export default function RegisterPage() {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
@@ -53,11 +63,22 @@ export default function RegisterPage() {
         email: values.email,
         phone: values.phone,
         password: values.password,
+        passwordConfirmation: values.confirmPassword,
       });
       notify('Akun warga berhasil dibuat.', 'success');
       navigate('/warga', { replace: true });
     } catch (err) {
-      setServerError(err instanceof PastaraApiError ? err.message : 'Pendaftaran gagal.');
+      if (err instanceof PastaraApiError) {
+        if (err.fields) {
+          if (err.fields.name) setError('name', { message: err.fields.name });
+          if (err.fields.email) setError('email', { message: err.fields.email });
+          if (err.fields.phone) setError('phone', { message: err.fields.phone });
+          if (err.fields.password) setError('password', { message: err.fields.password });
+        }
+        setServerError(err.message);
+      } else {
+        setServerError('Pendaftaran gagal.');
+      }
     }
   };
 
@@ -122,6 +143,7 @@ export default function RegisterPage() {
                 Nomor Telepon <span className="font-normal text-[#5B687A]">(opsional)</span>
               </label>
               <Input id="reg-phone" type="tel" autoComplete="tel" placeholder="08xxxxxxxxxx" {...register('phone')} />
+              <FieldError message={errors.phone?.message} />
             </div>
 
             <div>
