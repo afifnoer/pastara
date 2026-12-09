@@ -1,6 +1,7 @@
 import { DEFAULT_CATEGORIES } from '@/config/categories';
 import { CILACAP_BOUNDS, DEFAULT_DISTRICTS } from '@/config/regions';
 import type {
+  AdminLocationDistrict,
   AppNotification,
   AuditActionType,
   AuditLog,
@@ -48,7 +49,10 @@ export interface RawOpdUnitResource {
   code: string;
   name: string;
   level: UnitLevel;
+  description?: string | null;
   village_id?: number | string | null;
+  users_count?: number;
+  reports_count?: number;
   is_active?: boolean;
 }
 
@@ -59,11 +63,13 @@ export interface RawCategoryResource {
   short_name?: string | null;
   description?: string | null;
   default_opd_unit_id?: number | string | null;
+  route_by_village?: boolean;
   default_sla_hours: number;
   issue_type: IssueType;
   duplicate_radius_m: number;
   geotag_tolerance_m: number;
   recommend_secret?: boolean;
+  is_active?: boolean;
 }
 
 export interface RawDistrictResource {
@@ -78,9 +84,14 @@ export interface RawVillageResource {
   id: number | string;
   district_id: number | string;
   opd_unit_id?: number | string | null;
+  opd_unit?: { id: number | string; code?: string; name: string; level?: string } | null;
   name: string;
   type?: 'DESA' | 'KELURAHAN';
   village_type?: 'DESA' | 'KELURAHAN';
+}
+
+export interface RawAdminLocationDistrict extends RawDistrictResource {
+  villages?: RawVillageResource[];
 }
 
 export interface RawAuditItem {
@@ -88,6 +99,7 @@ export interface RawAuditItem {
   report_id?: number | string | null;
   report?: { id: number | string; ticket_code: string; title?: string } | null;
   actor_user_id?: number | string | null;
+  actor?: { id: number | string; name?: string | null; email?: string | null; role?: string } | null;
   actor_role: UserRole | 'SYSTEM';
   actor_unit_name?: string | null;
   actor_label?: string | null;
@@ -262,6 +274,8 @@ export interface RawReportResource {
 
 export interface RawScorecardResponse {
   summary: {
+    total_reports?: number;
+    secret_reports?: number;
     valid_tickets: number;
     rejected_tickets: number;
     budget_scheduled_apbd: number;
@@ -272,6 +286,8 @@ export interface RawScorecardResponse {
     pending_sign_off?: number;
     disputed?: number;
     disputed_reports?: number;
+    sla_overdue_reports?: number;
+    milestone_overdue_reports?: number;
     active_tickets?: number;
     avg_compliance_score?: number | null;
   };
@@ -377,7 +393,10 @@ export function mapOpdUnit(raw: RawOpdUnitResource): OpdUnit {
     code: raw.code,
     name: raw.name,
     level: raw.level,
+    description: raw.description ?? null,
     villageId: raw.village_id !== null && raw.village_id !== undefined ? String(raw.village_id) : null,
+    usersCount: raw.users_count,
+    reportsCount: raw.reports_count,
     isActive: raw.is_active ?? true,
   };
 }
@@ -394,11 +413,13 @@ export function mapCategory(raw: RawCategoryResource): Category {
       raw.default_opd_unit_id !== null && raw.default_opd_unit_id !== undefined
         ? String(raw.default_opd_unit_id)
         : '',
+    routeByVillage: raw.route_by_village,
     slaHours: toSlaHours(raw.default_sla_hours),
     issueType: raw.issue_type,
     duplicateRadiusMeters: Number(raw.duplicate_radius_m),
     geotagToleranceMeters: Number(raw.geotag_tolerance_m),
     recommendSecret: Boolean(raw.recommend_secret),
+    isActive: raw.is_active ?? true,
   };
 }
 
@@ -425,12 +446,46 @@ export function mapDistrict(raw: RawDistrictResource): District {
 }
 
 export function mapVillage(raw: RawVillageResource): Village {
+  const kind =
+    raw.village_type === 'DESA' || raw.village_type === 'KELURAHAN'
+      ? raw.village_type
+      : raw.type === 'DESA' || raw.type === 'KELURAHAN'
+        ? raw.type
+        : 'DESA';
+
   return {
     id: String(raw.id),
     districtId: String(raw.district_id),
     name: raw.name,
-    kind: raw.type ?? raw.village_type ?? 'DESA',
+    kind,
     opdUnitId: raw.opd_unit_id !== null && raw.opd_unit_id !== undefined ? String(raw.opd_unit_id) : null,
+  };
+}
+
+export function mapAdminLocationDistrict(raw: RawAdminLocationDistrict): AdminLocationDistrict {
+  const lat =
+    raw.latitude !== null && raw.latitude !== undefined && raw.latitude !== ''
+      ? Number(raw.latitude)
+      : null;
+  const lng =
+    raw.longitude !== null && raw.longitude !== undefined && raw.longitude !== ''
+      ? Number(raw.longitude)
+      : null;
+
+  return {
+    id: String(raw.id),
+    code: raw.code ?? '',
+    name: raw.name,
+    lat: lat !== null && Number.isFinite(lat) ? lat : null,
+    lng: lng !== null && Number.isFinite(lng) ? lng : null,
+    villages: (raw.villages ?? []).map((v) => ({
+      id: String(v.id),
+      districtId: String(v.district_id),
+      opdUnitId: v.opd_unit_id !== null && v.opd_unit_id !== undefined ? String(v.opd_unit_id) : null,
+      opdUnitName: v.opd_unit?.name ?? null,
+      name: v.name,
+      kind: v.village_type ?? v.type ?? 'DESA',
+    })),
   };
 }
 
@@ -531,7 +586,13 @@ function mapRating(reportId: string, raw?: RawRating | null): RatingRecord | nul
 export function mapAuditLog(raw: RawAuditItem, fallbackReportId?: string, fallbackTicketCode?: string): AuditLog {
   const actorLabel =
     raw.actor_label ||
-    (raw.actor_unit_name ? `${raw.actor_role} · ${raw.actor_unit_name}` : raw.actor_role);
+    (raw.actor?.name
+      ? raw.actor_unit_name
+        ? `${raw.actor.name} · ${raw.actor_unit_name}`
+        : `${raw.actor.name} (${raw.actor_role})`
+      : raw.actor_unit_name
+        ? `${raw.actor_role} · ${raw.actor_unit_name}`
+        : raw.actor_role);
 
   return {
     id: String(raw.id),

@@ -5,6 +5,7 @@ import {
   setAuthToken,
 } from '@/services/httpClient';
 import {
+  mapAdminLocationDistrict,
   mapAuditLog,
   mapCategory,
   mapDashboardOverview,
@@ -15,6 +16,8 @@ import {
   mapScorecard,
   mapUser,
   mapVillage,
+  type RawAdminLocationDistrict,
+  type RawAuditItem,
   type RawCategoryResource,
   type RawDashboardOverviewResponse,
   type RawDistrictResource,
@@ -28,6 +31,10 @@ import {
 import type { mockPastaraService } from '@/services/mockPastaraService';
 import {
   PastaraApiError,
+  type AdminAuditLogsFilter,
+  type AdminLocationDistrict,
+  type AdminReportsFilter,
+  type AdminUsersFilter,
   type AppNotification,
   type AuditLog,
   type Category,
@@ -35,6 +42,8 @@ import {
   type DashboardOverviewData,
   type District,
   type GlobalStats,
+  type InspectorateReportsFilter,
+  type InspectorateSummaryCounts,
   type NearbyMatch,
   type OfficerTasksFilter,
   type OpdScorecardRow,
@@ -62,17 +71,20 @@ function syncServerTime(iso?: string): string {
   return lastServerTimeIso;
 }
 
-function notImplementedYet(method: string): never {
-  throw new PastaraApiError(
-    501,
-    'NOT_IMPLEMENTED',
-    `Endpoint live untuk "${method}" belum diintegrasikan pada fase saat ini.`,
-  );
+function generateCompliantTempPassword(): string {
+  const random = Math.random().toString(36).slice(2, 8).padEnd(6, 'x');
+  return `Pst${random}9`;
+}
+
+function toOptionalPositiveInt(value?: string | null): number | null {
+  if (!value) return null;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
 /**
  * Live REST API service connected to pastara-api (/api/v1/*).
- * Populated incrementally across Integration Phases 1 through 5.
+ * Full coverage across Integration Phases 1 through 5.
  */
 export const livePastaraService: PastaraServiceContract = {
   getServerTime: () => lastServerTimeIso,
@@ -1125,22 +1137,611 @@ export const livePastaraService: PastaraServiceContract = {
   // =========================================================================
   // Fase 5 — M08 Inspectorate
   // =========================================================================
-  getInspektoratDashboard: () => notImplementedYet('getInspektoratDashboard'),
-  inspektoratRuleDispute: () => notImplementedYet('inspektoratRuleDispute'),
+  async getInspektoratDashboard(): Promise<{
+    reports: Report[];
+    scorecards: OpdScorecardRow[];
+    serverTime: string;
+  }> {
+    const [reportsRes, scorecardRes] = await Promise.all([
+      apiRequest<RawReportResource[]>('/inspectorate/reports', {
+        query: { tab: 'all', per_page: 50 },
+      }),
+      apiRequest<RawScorecardResponse>('/inspectorate/scorecard'),
+    ]);
+
+    const serverTime = syncServerTime(reportsRes.serverTime ?? scorecardRes.serverTime);
+    const { scorecards } = mapScorecard(scorecardRes.data);
+    return {
+      reports: (reportsRes.data ?? []).map((item) => mapReport(item, serverTime)),
+      scorecards,
+      serverTime,
+    };
+  },
+
+  async listInspectorateReports(filter: InspectorateReportsFilter = {}): Promise<{
+    reports: Report[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const sortParam =
+      filter.sort === 'oldest' ? 'oldest' : filter.sort === 'sla' ? 'sla' : 'latest';
+    const perPage = Math.max(5, Math.min(50, filter.perPage ?? 10));
+
+    const res = await apiRequest<RawReportResource[]>('/inspectorate/reports', {
+      query: {
+        tab: filter.tab ?? 'all',
+        opd_unit_id: toOptionalPositiveInt(filter.opdUnitId) ?? undefined,
+        category_id: toOptionalPositiveInt(filter.categoryId) ?? undefined,
+        q: filter.q?.trim() || undefined,
+        sort: sortParam,
+        page: filter.page ?? 1,
+        per_page: perPage,
+      },
+    });
+    const serverTime = syncServerTime(res.serverTime);
+    const reports = (res.data ?? []).map((item) => mapReport(item, serverTime));
+
+    return {
+      reports,
+      meta: res.meta ?? {
+        currentPage: filter.page ?? 1,
+        lastPage: 1,
+        perPage,
+        total: reports.length,
+      },
+      serverTime,
+    };
+  },
+
+  async getInspectorateScorecard(params: ScorecardQueryParams = {}): Promise<{
+    stats: GlobalStats;
+    summary: InspectorateSummaryCounts;
+    scorecards: OpdScorecardRow[];
+    serverTime: string;
+  }> {
+    const res = await apiRequest<RawScorecardResponse>('/inspectorate/scorecard', {
+      query: {
+        month: params.month,
+        year: params.year,
+        sort: params.sort,
+      },
+    });
+    const serverTime = syncServerTime(res.serverTime);
+    const { stats, scorecards } = mapScorecard(res.data);
+    const s = res.data.summary;
+
+    return {
+      stats,
+      summary: {
+        totalReports: s.total_reports ?? s.valid_tickets + s.rejected_tickets,
+        secretReports: s.secret_reports ?? 0,
+        disputedReports: s.disputed_reports ?? s.disputed ?? 0,
+        slaOverdueReports: s.sla_overdue_reports ?? 0,
+        milestoneOverdueReports: s.milestone_overdue_reports ?? 0,
+        avgComplianceScore: s.avg_compliance_score ?? null,
+      },
+      scorecards,
+      serverTime,
+    };
+  },
+
+  async inspektoratRuleDispute(input: {
+    reportId: string;
+    disputeId?: string;
+    decision: 'REOPEN' | 'CLOSE_VALID';
+    auditNotes: string;
+    reopenHours?: 24 | 48 | 72;
+  }): Promise<Report> {
+    if (!input.disputeId) {
+      throw new PastaraApiError(
+        422,
+        'DISPUTE_ID_REQUIRED',
+        'ID sengketa aktif tidak ditemukan untuk tiket ini.',
+      );
+    }
+
+    const decision = input.decision === 'REOPEN' ? 'REOPENED' : 'CLOSED';
+    const body: Record<string, unknown> = {
+      decision,
+      audit_notes: input.auditNotes.trim(),
+    };
+    if (decision === 'REOPENED') {
+      body.reopen_sla_hours = input.reopenHours ?? 48;
+    }
+
+    const res = await apiRequest<RawReportResource>(
+      `/inspectorate/disputes/${encodeURIComponent(input.disputeId)}/resolve`,
+      {
+        method: 'POST',
+        body,
+      },
+    );
+    return mapReport(res.data, syncServerTime(res.serverTime));
+  },
 
   // =========================================================================
   // Fase 5 — M11 Super Admin
   // =========================================================================
-  getSuperAdminData: () => notImplementedYet('getSuperAdminData'),
-  superAdminCreateUser: () => notImplementedYet('superAdminCreateUser'),
-  superAdminUpdateUser: () => notImplementedYet('superAdminUpdateUser'),
-  superAdminResetPassword: () => notImplementedYet('superAdminResetPassword'),
-  superAdminToggleUserActive: () => notImplementedYet('superAdminToggleUserActive'),
-  superAdminCreateCategory: () => notImplementedYet('superAdminCreateCategory'),
-  superAdminUpdateCategory: () => notImplementedYet('superAdminUpdateCategory'),
-  superAdminCreateUnit: () => notImplementedYet('superAdminCreateUnit'),
-  superAdminUpdateUnit: () => notImplementedYet('superAdminUpdateUnit'),
-  superAdminToggleUnitActive: () => notImplementedYet('superAdminToggleUnitActive'),
+  async getSuperAdminData(): Promise<{
+    users: User[];
+    units: OpdUnit[];
+    categories: Category[];
+    districts: District[];
+    villages: Village[];
+    reports: Report[];
+    auditLogs: AuditLog[];
+    serverTime: string;
+  }> {
+    const [usersRes, unitsRes, catsRes, locsRes, reportsRes, logsRes] = await Promise.all([
+      apiRequest<RawUserResource[]>('/admin/users', { query: { per_page: 50 } }),
+      apiRequest<RawOpdUnitResource[]>('/admin/opd-units'),
+      apiRequest<RawCategoryResource[]>('/admin/categories'),
+      apiRequest<RawAdminLocationDistrict[]>('/admin/locations'),
+      apiRequest<RawReportResource[]>('/admin/reports', { query: { per_page: 50 } }),
+      apiRequest<RawAuditItem[]>('/admin/audit-logs', { query: { per_page: 50 } }),
+    ]);
+
+    const serverTime = syncServerTime(
+      reportsRes.serverTime ?? usersRes.serverTime ?? unitsRes.serverTime,
+    );
+
+    const districts: District[] = [];
+    const villages: Village[] = [];
+    for (const rawDist of locsRes.data ?? []) {
+      districts.push(mapDistrict(rawDist));
+      for (const rawVil of rawDist.villages ?? []) {
+        villages.push(mapVillage(rawVil));
+      }
+    }
+
+    return {
+      users: (usersRes.data ?? []).map((u) => mapUser(u)),
+      units: (unitsRes.data ?? []).map((u) => mapOpdUnit(u)),
+      categories: (catsRes.data ?? []).map((c) => mapCategory(c)),
+      districts,
+      villages,
+      reports: (reportsRes.data ?? []).map((r) => mapReport(r, serverTime)),
+      auditLogs: (logsRes.data ?? []).map((l) => mapAuditLog(l)),
+      serverTime,
+    };
+  },
+
+  async listAdminReports(filter: AdminReportsFilter = {}): Promise<{
+    reports: Report[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const sortParam =
+      filter.sort === 'oldest' ? 'oldest' : filter.sort === 'sla' ? 'sla' : 'latest';
+    const perPage = Math.max(5, Math.min(50, filter.perPage ?? 10));
+
+    const res = await apiRequest<RawReportResource[]>('/admin/reports', {
+      query: {
+        q: filter.q?.trim() || undefined,
+        status_group: filter.statusGroup || undefined,
+        category_id: toOptionalPositiveInt(filter.categoryId) ?? undefined,
+        opd_unit_id: toOptionalPositiveInt(filter.opdUnitId) ?? undefined,
+        district_id: toOptionalPositiveInt(filter.districtId) ?? undefined,
+        overdue_only: filter.overdueOnly ? 1 : undefined,
+        sort: sortParam,
+        page: filter.page ?? 1,
+        per_page: perPage,
+      },
+    });
+    const serverTime = syncServerTime(res.serverTime);
+    const reports = (res.data ?? []).map((item) => mapReport(item, serverTime));
+
+    return {
+      reports,
+      meta: res.meta ?? {
+        currentPage: filter.page ?? 1,
+        lastPage: 1,
+        perPage,
+        total: reports.length,
+      },
+      serverTime,
+    };
+  },
+
+  async listAdminUsers(filter: AdminUsersFilter = {}): Promise<{
+    users: User[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const perPage = Math.max(5, Math.min(50, filter.perPage ?? 20));
+    const res = await apiRequest<RawUserResource[]>('/admin/users', {
+      query: {
+        q: filter.q?.trim() || undefined,
+        role: filter.role,
+        opd_unit_id: toOptionalPositiveInt(filter.opdUnitId) ?? undefined,
+        is_active:
+          filter.isActive !== undefined ? (filter.isActive ? 'true' : 'false') : undefined,
+        page: filter.page ?? 1,
+        per_page: perPage,
+      },
+    });
+    const serverTime = syncServerTime(res.serverTime);
+    const users = (res.data ?? []).map((item) => mapUser(item));
+
+    return {
+      users,
+      meta: res.meta ?? {
+        currentPage: filter.page ?? 1,
+        lastPage: 1,
+        perPage,
+        total: users.length,
+      },
+      serverTime,
+    };
+  },
+
+  async listAdminAuditLogs(filter: AdminAuditLogsFilter = {}): Promise<{
+    auditLogs: AuditLog[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const perPage = Math.max(5, Math.min(50, filter.perPage ?? 20));
+    const res = await apiRequest<RawAuditItem[]>('/admin/audit-logs', {
+      query: {
+        q: filter.q?.trim() || undefined,
+        actor_role: filter.actorRole,
+        action_type: filter.actionType,
+        page: filter.page ?? 1,
+        per_page: perPage,
+      },
+    });
+    const serverTime = syncServerTime(res.serverTime);
+    const auditLogs = (res.data ?? []).map((item) => mapAuditLog(item));
+
+    return {
+      auditLogs,
+      meta: res.meta ?? {
+        currentPage: filter.page ?? 1,
+        lastPage: 1,
+        perPage,
+        total: auditLogs.length,
+      },
+      serverTime,
+    };
+  },
+
+  async superAdminListUnits(): Promise<OpdUnit[]> {
+    const res = await apiRequest<RawOpdUnitResource[]>('/admin/opd-units');
+    syncServerTime(res.serverTime);
+    return (res.data ?? []).map((u) => mapOpdUnit(u));
+  },
+
+  async superAdminListCategories(): Promise<Category[]> {
+    const res = await apiRequest<RawCategoryResource[]>('/admin/categories');
+    syncServerTime(res.serverTime);
+    return (res.data ?? []).map((c) => mapCategory(c));
+  },
+
+  async superAdminListLocations(): Promise<{
+    locations: AdminLocationDistrict[];
+    serverTime: string;
+  }> {
+    const res = await apiRequest<RawAdminLocationDistrict[]>('/admin/locations');
+    const serverTime = syncServerTime(res.serverTime);
+    return {
+      locations: (res.data ?? []).map((item) => mapAdminLocationDistrict(item)),
+      serverTime,
+    };
+  },
+
+  async superAdminCreateDistrict(input: {
+    name: string;
+    code: string;
+    lat?: number | null;
+    lng?: number | null;
+  }): Promise<District> {
+    const body: Record<string, unknown> = {
+      type: 'district',
+      name: input.name.trim(),
+      code: input.code.trim().toUpperCase(),
+    };
+    if (input.lat !== null && input.lat !== undefined && input.lng !== null && input.lng !== undefined) {
+      body.latitude = input.lat;
+      body.longitude = input.lng;
+    }
+
+    const res = await apiRequest<RawDistrictResource>('/admin/locations', {
+      method: 'POST',
+      body,
+    });
+    syncServerTime(res.serverTime);
+    return mapDistrict(res.data);
+  },
+
+  async superAdminUpdateDistrict(input: {
+    id: string;
+    name: string;
+    code: string;
+    lat?: number | null;
+    lng?: number | null;
+  }): Promise<District> {
+    const body: Record<string, unknown> = {
+      name: input.name.trim(),
+      code: input.code.trim().toUpperCase(),
+    };
+    if (input.lat !== null && input.lat !== undefined && input.lng !== null && input.lng !== undefined) {
+      body.latitude = input.lat;
+      body.longitude = input.lng;
+    }
+
+    const res = await apiRequest<RawDistrictResource>(
+      `/admin/locations/district/${encodeURIComponent(input.id)}`,
+      {
+        method: 'PATCH',
+        body,
+      },
+    );
+    syncServerTime(res.serverTime);
+    return mapDistrict(res.data);
+  },
+
+  async superAdminCreateVillage(input: {
+    districtId: string;
+    name: string;
+    kind: 'DESA' | 'KELURAHAN';
+    opdUnitId?: string | null;
+  }): Promise<Village> {
+    const res = await apiRequest<RawVillageResource>('/admin/locations', {
+      method: 'POST',
+      body: {
+        type: 'village',
+        district_id: Number(input.districtId),
+        name: input.name.trim(),
+        village_type: input.kind,
+        opd_unit_id: toOptionalPositiveInt(input.opdUnitId),
+      },
+    });
+    syncServerTime(res.serverTime);
+    return mapVillage(res.data);
+  },
+
+  async superAdminUpdateVillage(input: {
+    id: string;
+    districtId: string;
+    name: string;
+    kind: 'DESA' | 'KELURAHAN';
+    opdUnitId?: string | null;
+  }): Promise<Village> {
+    const res = await apiRequest<RawVillageResource>(
+      `/admin/locations/village/${encodeURIComponent(input.id)}`,
+      {
+        method: 'PATCH',
+        body: {
+          district_id: Number(input.districtId),
+          name: input.name.trim(),
+          village_type: input.kind,
+          opd_unit_id: toOptionalPositiveInt(input.opdUnitId),
+        },
+      },
+    );
+    syncServerTime(res.serverTime);
+    return mapVillage(res.data);
+  },
+
+  async superAdminCreateUser(input: {
+    name: string;
+    email: string;
+    phone?: string | null;
+    password?: string;
+    role: 'ADMIN_UNIT' | 'PETUGAS' | 'INSPEKTORAT';
+    opdUnitId: string | null;
+  }): Promise<{ user: User; tempPassword: string }> {
+    const tempPassword = input.password?.trim() || generateCompliantTempPassword();
+    const trimmedPhone = input.phone?.trim();
+    const res = await apiRequest<RawUserResource>('/admin/users', {
+      method: 'POST',
+      body: {
+        name: input.name.trim(),
+        email: input.email.trim().toLowerCase(),
+        phone: trimmedPhone ? trimmedPhone : null,
+        password: tempPassword,
+        role: input.role,
+        opd_unit_id:
+          input.role === 'INSPEKTORAT' ? null : toOptionalPositiveInt(input.opdUnitId),
+      },
+    });
+    syncServerTime(res.serverTime);
+    return {
+      user: mapUser(res.data),
+      tempPassword,
+    };
+  },
+
+  async superAdminUpdateUser(input: {
+    userId: string;
+    name: string;
+    phone?: string | null;
+    role: 'WARGA' | 'ADMIN_UNIT' | 'PETUGAS' | 'INSPEKTORAT';
+    opdUnitId: string | null;
+  }): Promise<User> {
+    const body: Record<string, unknown> = {
+      name: input.name.trim(),
+    };
+    if (input.phone !== undefined) {
+      const trimmedPhone = input.phone?.trim();
+      body.phone = trimmedPhone ? trimmedPhone : null;
+    }
+    if (input.role === 'ADMIN_UNIT' || input.role === 'PETUGAS') {
+      const parsedUnitId = toOptionalPositiveInt(input.opdUnitId);
+      if (parsedUnitId !== null) {
+        body.opd_unit_id = parsedUnitId;
+      }
+    }
+
+    const res = await apiRequest<RawUserResource>(
+      `/admin/users/${encodeURIComponent(input.userId)}`,
+      {
+        method: 'PATCH',
+        body,
+      },
+    );
+    syncServerTime(res.serverTime);
+    return mapUser(res.data);
+  },
+
+  async superAdminResetPassword(userId: string): Promise<{ user: User; tempPassword: string }> {
+    const tempPassword = generateCompliantTempPassword();
+    const res = await apiRequest<RawUserResource>(
+      `/admin/users/${encodeURIComponent(userId)}`,
+      {
+        method: 'PATCH',
+        body: {
+          password: tempPassword,
+        },
+      },
+    );
+    syncServerTime(res.serverTime);
+    return {
+      user: mapUser(res.data),
+      tempPassword,
+    };
+  },
+
+  async superAdminToggleUserActive(userId: string, nextIsActive?: boolean): Promise<User> {
+    if (nextIsActive === undefined) {
+      throw new PastaraApiError(
+        422,
+        'VALIDATION_ERROR',
+        'Status aktif pengguna tujuan wajib ditentukan.',
+      );
+    }
+
+    const res = await apiRequest<RawUserResource>(
+      `/admin/users/${encodeURIComponent(userId)}`,
+      {
+        method: 'PATCH',
+        body: {
+          is_active: nextIsActive,
+        },
+      },
+    );
+    syncServerTime(res.serverTime);
+    return mapUser(res.data);
+  },
+
+  async superAdminCreateCategory(input: {
+    name: string;
+    shortName: string;
+    description: string;
+    defaultUnitId: string;
+    slaHours: 24 | 48 | 72;
+    issueType: Category['issueType'];
+    duplicateRadiusMeters: number;
+    geotagToleranceMeters: number;
+    recommendSecret: boolean;
+  }): Promise<Category> {
+    const parsedUnitId = toOptionalPositiveInt(input.defaultUnitId);
+    const res = await apiRequest<RawCategoryResource>('/admin/categories', {
+      method: 'POST',
+      body: {
+        name: input.name.trim(),
+        short_name: input.shortName.trim() || null,
+        description: input.description.trim() || null,
+        default_opd_unit_id: parsedUnitId,
+        route_by_village: parsedUnitId === null,
+        default_sla_hours: input.slaHours,
+        issue_type: input.issueType,
+        duplicate_radius_m: input.duplicateRadiusMeters,
+        geotag_tolerance_m: input.geotagToleranceMeters,
+        recommend_secret: input.recommendSecret,
+      },
+    });
+    syncServerTime(res.serverTime);
+    return mapCategory(res.data);
+  },
+
+  async superAdminUpdateCategory(input: {
+    id: string;
+    defaultUnitId: string;
+    slaHours: 24 | 48 | 72;
+    duplicateRadiusMeters: number;
+    geotagToleranceMeters: number;
+    recommendSecret: boolean;
+  }): Promise<Category> {
+    const body: Record<string, unknown> = {
+      default_sla_hours: input.slaHours,
+      duplicate_radius_m: input.duplicateRadiusMeters,
+      geotag_tolerance_m: input.geotagToleranceMeters,
+      recommend_secret: input.recommendSecret,
+    };
+    const parsedUnitId = toOptionalPositiveInt(input.defaultUnitId);
+    if (parsedUnitId !== null) {
+      body.default_opd_unit_id = parsedUnitId;
+    }
+
+    const res = await apiRequest<RawCategoryResource>(
+      `/admin/categories/${encodeURIComponent(input.id)}`,
+      {
+        method: 'PATCH',
+        body,
+      },
+    );
+    syncServerTime(res.serverTime);
+    return mapCategory(res.data);
+  },
+
+  async superAdminCreateUnit(input: {
+    name: string;
+    code: string;
+    level: OpdUnit['level'];
+  }): Promise<OpdUnit> {
+    const res = await apiRequest<RawOpdUnitResource>('/admin/opd-units', {
+      method: 'POST',
+      body: {
+        name: input.name.trim(),
+        code: input.code.trim().toUpperCase(),
+        level: input.level,
+      },
+    });
+    syncServerTime(res.serverTime);
+    return mapOpdUnit(res.data);
+  },
+
+  async superAdminUpdateUnit(input: {
+    id: string;
+    name: string;
+    code: string;
+    level: OpdUnit['level'];
+  }): Promise<OpdUnit> {
+    const res = await apiRequest<RawOpdUnitResource>(
+      `/admin/opd-units/${encodeURIComponent(input.id)}`,
+      {
+        method: 'PATCH',
+        body: {
+          name: input.name.trim(),
+        },
+      },
+    );
+    syncServerTime(res.serverTime);
+    return mapOpdUnit(res.data);
+  },
+
+  async superAdminToggleUnitActive(unitId: string, nextIsActive?: boolean): Promise<OpdUnit> {
+    if (nextIsActive === undefined) {
+      throw new PastaraApiError(
+        422,
+        'VALIDATION_ERROR',
+        'Status aktif unit tujuan wajib ditentukan.',
+      );
+    }
+
+    const res = await apiRequest<RawOpdUnitResource>(
+      `/admin/opd-units/${encodeURIComponent(unitId)}`,
+      {
+        method: 'PATCH',
+        body: {
+          is_active: nextIsActive,
+        },
+      },
+    );
+    syncServerTime(res.serverTime);
+    return mapOpdUnit(res.data);
+  },
 
   // =========================================================================
   // Fase 1 — M10 Notifications In-App
