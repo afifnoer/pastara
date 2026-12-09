@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -23,10 +23,11 @@ import { ModalDialog } from '@/components/ui/ModalDialog';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useToast } from '@/components/ui/Toast';
 import { isWithinCilacapBounds } from '@/config/regions';
-import { readValidatedPhotos } from '@/lib/fileUpload';
+import { validatePhotoFiles } from '@/lib/fileUpload';
 import { sanitizePublicText } from '@/lib/piiSanitizer';
+import { isLiveApiMode } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
-import { PastaraApiError, type NearbyMatch } from '@/types/pastara';
+import { PastaraApiError, type NearbyMatch, type PhotoUploadItem } from '@/types/pastara';
 import { cn } from '@/lib/cn';
 
 const STEPS = ['Pilih Kategori', 'Lokasi Peta', 'Foto & Rincian', 'Ringkasan'] as const;
@@ -62,26 +63,50 @@ export default function CreateReportPage() {
 
   const [step, setStep] = useState(0);
   const [categoryId, setCategoryId] = useState('');
-  const [districtId, setDistrictId] = useState('kec-cilacap-tengah');
-  const [villageId, setVillageId] = useState('kel-sidanegara');
+  const [districtId, setDistrictId] = useState('');
+  const [villageId, setVillageId] = useState('');
   const [coords, setCoords] = useState({ lat: -7.7165, lng: 109.0154 });
   const [addressHint, setAddressHint] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [isSecret, setIsSecret] = useState(false);
-  const [photos, setPhotos] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<PhotoUploadItem[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
+  const [checkingNearby, setCheckingNearby] = useState(false);
 
   const [nearbyMatches, setNearbyMatches] = useState<NearbyMatch[]>([]);
   const [softModalOpen, setSoftModalOpen] = useState(false);
 
-  const [receipt, setReceipt] = useState<{ ticketCode: string; secretToken?: string } | null>(null);
+  const [receipt, setReceipt] = useState<{
+    ticketCode: string;
+    secretToken?: string;
+    routedUnitName?: string;
+  } | null>(null);
   const [copiedToken, setCopiedToken] = useState(false);
 
+  const liveMode = isLiveApiMode();
   const categories = master?.categories ?? [];
-  const districts = master?.districts ?? [];
+  const districts = useMemo(() => master?.districts ?? [], [master?.districts]);
   const villages = useMemo(() => master?.villages ?? [], [master?.villages]);
   const units = useMemo(() => master?.units ?? [], [master?.units]);
+
+  useEffect(() => {
+    if (districts.length === 0) return;
+    const validDistrict = districts.find((d) => d.id === districtId);
+    if (!validDistrict) {
+      const preferredDistrict =
+        districts.find((d) => d.name.toLowerCase() === 'cilacap tengah') ?? districts[0];
+      setDistrictId(preferredDistrict.id);
+      setCoords({ lat: preferredDistrict.lat, lng: preferredDistrict.lng });
+      const matchingVillages = villages.filter((v) => v.districtId === preferredDistrict.id);
+      const preferredVillage =
+        matchingVillages.find((v) => v.name.toLowerCase() === 'sidanegara') ?? matchingVillages[0];
+      if (preferredVillage) setVillageId(preferredVillage.id);
+    } else if (!villages.some((v) => v.id === villageId && v.districtId === validDistrict.id)) {
+      const firstVillage = villages.find((v) => v.districtId === validDistrict.id);
+      if (firstVillage) setVillageId(firstVillage.id);
+    }
+  }, [districts, villages, districtId, villageId]);
 
   const selectedCategory = categories.find((c) => c.id === categoryId) ?? null;
   const filteredVillages = useMemo(
@@ -93,11 +118,13 @@ export default function CreateReportPage() {
 
   const autoRoutedUnitName = useMemo(() => {
     if (!selectedCategory) return 'Belum dipilih';
-    const unitId =
-      selectedCategory.code === 'CAT-05'
-        ? (selectedVillage?.opdUnitId ?? 'unit-desa-umum')
-        : selectedCategory.defaultUnitId;
-    return units.find((u) => u.id === unitId)?.name ?? 'Unit Kerja';
+    if (selectedCategory.code === 'CAT-05') {
+      const villageUnit =
+        units.find((u) => u.id === selectedVillage?.opdUnitId) ??
+        units.find((u) => u.code === 'DESA_UMUM' || u.id === 'unit-desa-umum');
+      return villageUnit?.name ?? 'Pemerintah Desa/Kelurahan Terpadu';
+    }
+    return units.find((u) => u.id === selectedCategory.defaultUnitId)?.name ?? 'Unit Kerja';
   }, [selectedCategory, selectedVillage, units]);
 
   const autoTitlePreview = useMemo(() => {
@@ -122,7 +149,11 @@ export default function CreateReportPage() {
         'success',
       );
       void queryClient.invalidateQueries({ queryKey: ['public-portal'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-reports'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-map-markers'] });
       void queryClient.invalidateQueries({ queryKey: ['warga-dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['citizen-reports'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
       navigate(`/tiket/${updated.ticketCode}`);
     },
     onError: (err) => {
@@ -142,15 +173,31 @@ export default function CreateReportPage() {
         title,
         description,
         isSecret,
-        photoDataUrls: photos,
+        photoDataUrls: photos.map((p) => p.previewUrl),
+        photoFiles: photos.map((p) => p.file).filter((f): f is File => Boolean(f)),
       }),
     onSuccess: (res) => {
       void queryClient.invalidateQueries({ queryKey: ['public-portal'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-reports'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-map-markers'] });
       void queryClient.invalidateQueries({ queryKey: ['warga-dashboard'] });
-      setReceipt({ ticketCode: res.report.ticketCode, secretToken: res.secretToken });
+      void queryClient.invalidateQueries({ queryKey: ['citizen-reports'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
+      const resolvedUnitName =
+        units.find((u) => u.id === res.report.opdUnitId)?.name ?? autoRoutedUnitName;
+      setReceipt({
+        ticketCode: res.report.ticketCode,
+        secretToken: res.secretToken,
+        routedUnitName: resolvedUnitName,
+      });
     },
     onError: (err) => {
-      setFormError(err instanceof PastaraApiError ? err.message : 'Gagal mengirim laporan.');
+      if (err instanceof PastaraApiError) {
+        const firstField = err.fields ? Object.values(err.fields)[0] : undefined;
+        setFormError(firstField || err.message);
+      } else {
+        setFormError('Gagal mengirim laporan.');
+      }
     },
   });
 
@@ -205,17 +252,28 @@ export default function CreateReportPage() {
         setFormError('Pilih kecamatan dan desa/kelurahan terlebih dahulu.');
         return;
       }
-      const matches = await pastaraService.checkNearbyDuplicates({
-        categoryId,
-        latitude: coords.lat,
-        longitude: coords.lng,
-      });
-      if (matches.length > 0) {
-        setNearbyMatches(matches);
-        setSoftModalOpen(true);
-        return;
+      setCheckingNearby(true);
+      try {
+        const matches = await pastaraService.checkNearbyDuplicates({
+          categoryId,
+          latitude: coords.lat,
+          longitude: coords.lng,
+        });
+        if (matches.length > 0) {
+          setNearbyMatches(matches);
+          setSoftModalOpen(true);
+          return;
+        }
+        setStep(2);
+      } catch (err) {
+        setFormError(
+          err instanceof PastaraApiError
+            ? err.message
+            : 'Gagal memeriksa laporan serupa di sekitar lokasi. Silakan coba lagi.',
+        );
+      } finally {
+        setCheckingNearby(false);
       }
-      setStep(2);
       return;
     }
 
@@ -224,7 +282,12 @@ export default function CreateReportPage() {
         setFormError('Wajib mengunggah minimal 1 foto kondisi lapangan.');
         return;
       }
-      if (title.trim().length > 120) {
+      const trimmedTitle = title.trim();
+      if (trimmedTitle.length > 0 && trimmedTitle.length < 10) {
+        setFormError('Judul laporan minimal 10 karakter (atau kosongkan agar diisi otomatis).');
+        return;
+      }
+      if (trimmedTitle.length > 120) {
         setFormError('Judul laporan maksimal 120 karakter.');
         return;
       }
@@ -239,12 +302,12 @@ export default function CreateReportPage() {
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files?.length) return;
     setFormError(null);
-    const { urls, error } = await readValidatedPhotos(e.target.files, photos.length);
+    const { items, error } = await validatePhotoFiles(e.target.files, photos.length);
     if (error) {
       setFormError(error);
       return;
     }
-    setPhotos((prev) => [...prev, ...urls]);
+    setPhotos((prev) => [...prev, ...items]);
     e.target.value = '';
   };
 
@@ -261,7 +324,10 @@ export default function CreateReportPage() {
             </h1>
             <p className="text-sm text-[#475569]">
               Laporan Anda diteruskan otomatis ke{' '}
-              <strong className="text-[#112B44]">{autoRoutedUnitName}</strong> untuk diverifikasi.
+              <strong className="text-[#112B44]">
+                {receipt.routedUnitName ?? autoRoutedUnitName}
+              </strong>{' '}
+              untuk diverifikasi.
             </p>
           </div>
 
@@ -525,13 +591,13 @@ export default function CreateReportPage() {
               </div>
 
               <div className="flex flex-wrap gap-3">
-                {photos.map((url, idx) => (
+                {photos.map((photo, idx) => (
                   <div
                     key={idx}
                     className="relative h-24 w-36 overflow-clip rounded-xl border border-[#DDE5EE]"
                   >
                     <img
-                      src={url}
+                      src={photo.previewUrl}
                       alt={`Pratinjau foto ${idx + 1}`}
                       className="block h-full w-full object-cover"
                     />
@@ -564,10 +630,10 @@ export default function CreateReportPage() {
                     />
                   </label>
                 )}
-                {photos.length === 0 && (
+                {!liveMode && photos.length === 0 && (
                   <button
                     type="button"
-                    onClick={() => setPhotos(['/images/road-sadabumi.jpg'])}
+                    onClick={() => setPhotos([{ previewUrl: '/images/road-sadabumi.jpg' }])}
                     className="self-end pb-1 text-xs font-semibold text-[#077A57] hover:underline bg-transparent border-0 cursor-pointer"
                   >
                     Gunakan contoh foto lapangan Cilacap
@@ -677,10 +743,10 @@ export default function CreateReportPage() {
               <p className="text-[#112B44] leading-relaxed">{sanitizedPreview}</p>
             </div>
             <div className="flex gap-2.5">
-              {photos.map((url, idx) => (
+              {photos.map((photo, idx) => (
                 <img
                   key={idx}
-                  src={url}
+                  src={photo.previewUrl}
                   alt={`Bukti ${idx + 1}`}
                   className="h-20 w-28 rounded-lg border border-[#DDE5EE] object-cover"
                 />
@@ -703,7 +769,11 @@ export default function CreateReportPage() {
           </Button>
 
           {step < 3 ? (
-            <Button variant="primary" onClick={() => void handleStepNext()}>
+            <Button
+              variant="primary"
+              isLoading={checkingNearby}
+              onClick={() => void handleStepNext()}
+            >
               Lanjutkan
             </Button>
           ) : (
@@ -729,7 +799,9 @@ export default function CreateReportPage() {
           <div className="stable-scroll max-h-64 divide-y divide-[#DDE5EE] rounded-xl border border-[#DDE5EE]">
             {nearbyMatches.map(({ report, distanceMeters }) => {
               const thumb =
-                report.photos.find((p) => p.type === 'BEFORE')?.url ?? '/images/road-sadabumi.jpg';
+                report.beforePhotoUrl ??
+                report.photos.find((p) => p.type === 'BEFORE')?.url ??
+                '/images/road-sadabumi.jpg';
               return (
                 <div key={report.id} className="flex gap-3 p-3.5">
                   <img

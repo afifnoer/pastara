@@ -12,19 +12,31 @@ import {
   YAxis,
 } from 'recharts';
 import { STATUS_FILTER_GROUPS, matchesStatusGroup } from '@/config/statuses';
-import type { Report } from '@/types/pastara';
+import type { DashboardOverviewData, Report } from '@/types/pastara';
 
-export function ReportStatusDonutChart({ reports }: { reports: Report[] }) {
+export function ReportStatusDonutChart({
+  reports,
+  countsByStatus,
+  totalReports,
+}: {
+  reports: Report[];
+  countsByStatus?: DashboardOverviewData['countsByStatus'];
+  totalReports?: number;
+}) {
+  const effectiveTotal = totalReports ?? reports.length;
+
   const data = useMemo(() => {
     return STATUS_FILTER_GROUPS.filter((g) => g.key !== 'ALL')
       .map((g) => ({
         key: g.key,
         name: g.label,
         color: g.dotColor,
-        value: reports.filter((r) => matchesStatusGroup(r.status, g.key)).length,
+        value: countsByStatus
+          ? g.statuses.reduce((sum, st) => sum + (countsByStatus[st] ?? 0), 0)
+          : reports.filter((r) => matchesStatusGroup(r.status, g.key)).length,
       }))
       .filter((item) => item.value > 0);
-  }, [reports]);
+  }, [reports, countsByStatus]);
 
   return (
     <figure className="admin-card m-0 flex h-full flex-col rounded-xl p-5">
@@ -34,11 +46,11 @@ export function ReportStatusDonutChart({ reports }: { reports: Report[] }) {
             Komposisi Status
           </h3>
           <p className="mt-0.5 mb-0 text-[13px] text-[#64748B]">
-            Distribusi penanganan dari total {reports.length} laporan.
+            Distribusi penanganan dari total {effectiveTotal} laporan.
           </p>
         </div>
         <span className="shrink-0 rounded-md bg-[#F8FAFC] px-2 py-1 font-mono text-[12px] font-semibold text-[#425466] ring-1 ring-[#E2E8F0] tabular-nums">
-          {reports.length} tiket
+          {effectiveTotal} tiket
         </span>
       </figcaption>
 
@@ -81,7 +93,7 @@ export function ReportStatusDonutChart({ reports }: { reports: Report[] }) {
 
           <ul className="m-0 list-none space-y-2 p-0 text-[13px] sm:col-span-7">
             {data.map((item) => {
-              const pct = Math.round((item.value / Math.max(1, reports.length)) * 100);
+              const pct = Math.round((item.value / Math.max(1, effectiveTotal)) * 100);
               return (
                 <li
                   key={item.key}
@@ -109,8 +121,33 @@ export function ReportStatusDonutChart({ reports }: { reports: Report[] }) {
   );
 }
 
-export function ReportDailyTrendChart({ reports }: { reports: Report[] }) {
+export function ReportDailyTrendChart({
+  reports,
+  dailyTrend,
+}: {
+  reports: Report[];
+  dailyTrend?: DashboardOverviewData['dailyTrend'];
+}) {
   const data = useMemo(() => {
+    if (dailyTrend) {
+      return dailyTrend.map((point) => {
+        const parsed = new Date(`${point.date}T00:00:00+07:00`);
+        const label = Number.isNaN(parsed.getTime())
+          ? point.date
+          : new Intl.DateTimeFormat('id-ID', {
+              timeZone: 'Asia/Jakarta',
+              day: '2-digit',
+              month: 'short',
+            }).format(parsed);
+        return {
+          sortKey: parsed.getTime(),
+          label,
+          masuk: point.incoming,
+          selesai: point.completed,
+        };
+      });
+    }
+
     const byDay = new Map<string, { sortKey: number; label: string; masuk: number; selesai: number }>();
     reports.forEach((r) => {
       const d = new Date(r.createdAt);
@@ -124,7 +161,7 @@ export function ReportDailyTrendChart({ reports }: { reports: Report[] }) {
     return Array.from(byDay.values())
       .sort((a, b) => a.sortKey - b.sortKey)
       .slice(-10);
-  }, [reports]);
+  }, [reports, dailyTrend]);
 
   return (
     <figure className="admin-card m-0 flex h-full flex-col rounded-xl p-5">

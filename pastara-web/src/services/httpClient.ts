@@ -17,11 +17,15 @@ export function getApiMode(): ApiMode {
     return apiModeOverride;
   }
 
+  // Keep Vitest deterministic even when a developer has VITE_API_MODE=live in local .env
+  if (import.meta.env.MODE === 'test') {
+    return 'mock';
+  }
+
   const raw = String(import.meta.env.VITE_API_MODE ?? '').trim().toLowerCase();
   if (raw === 'live') return 'live';
   if (raw === 'mock') return 'mock';
 
-  // Default to mock when unset or running unit tests without explicit override
   return 'mock';
 }
 
@@ -30,6 +34,9 @@ export function isLiveApiMode(): boolean {
 }
 
 export function getApiBaseUrl(): string {
+  if (import.meta.env.MODE === 'test') {
+    return 'http://localhost:8000/api/v1';
+  }
   const configured = String(import.meta.env.VITE_API_BASE_URL ?? '').trim();
   return (configured || 'http://localhost:8000/api/v1').replace(/\/+$/, '');
 }
@@ -175,6 +182,8 @@ export async function apiRequest<T>(
   let fetchBody: BodyInit | undefined;
   if (options.formData) {
     fetchBody = options.formData;
+  } else if (typeof FormData !== 'undefined' && options.body instanceof FormData) {
+    fetchBody = options.body;
   } else if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
     fetchBody = JSON.stringify(options.body);

@@ -5,12 +5,16 @@ import { sanitizePublicText } from '@/lib/piiSanitizer';
 import { computeGlobalStats, computeOpdScorecards } from '@/lib/scorecard';
 import { addWorkingDays } from '@/lib/sla';
 import { assertValidTransition } from '@/lib/stateMachine';
+import { STATUS_CONFIG } from '@/config/statuses';
 import {
   PastaraApiError,
   type AppNotification,
   type AuditActionType,
   type AuditLog,
+  type BackendStatusGroup,
   type Category,
+  type CitizenReportsFilter,
+  type DashboardOverviewData,
   type District,
   type GlobalStats,
   type NearbyMatch,
@@ -18,6 +22,7 @@ import {
   type OpdUnit,
   type PaginationMeta,
   type PublicReportsFilter,
+  type RatingSubmissionResult,
   type Report,
   type ReportPhoto,
   type ScorecardQueryParams,
@@ -25,6 +30,7 @@ import {
   type UpvoteResult,
   type User,
   type Village,
+  type WatchResult,
 } from '@/types/pastara';
 
 const STORAGE_KEY = 'pastara_test_store_v1';
@@ -143,7 +149,7 @@ function requireAuth(store: PastaraStoreData): User {
   return user;
 }
 
-function matchesStatusGroup(status: TicketStatus, group: PublicReportsFilter['statusGroup']): boolean {
+function matchesStatusGroup(status: TicketStatus, group?: BackendStatusGroup): boolean {
   if (!group) return true;
   switch (group) {
     case 'NOT_STARTED':
@@ -151,9 +157,11 @@ function matchesStatusGroup(status: TicketStatus, group: PublicReportsFilter['st
     case 'IN_PROGRESS':
       return status === 'IN_PROGRESS' || status === 'REOPENED_BY_AUDIT';
     case 'WAITING_CONFIRM':
-      return status === 'PENDING_CITIZEN_SIGN_OFF' || status === 'DISPUTED';
-    case 'APBD':
+      return status === 'PENDING_CITIZEN_SIGN_OFF';
+    case 'BUDGET':
       return status === 'BUDGET_SCHEDULED';
+    case 'DISPUTED':
+      return status === 'DISPUTED';
     case 'DONE':
       return (
         status === 'VERIFIED_CLOSED' ||
@@ -553,6 +561,7 @@ export const mockPastaraService = {
     description: string;
     isSecret: boolean;
     photoDataUrls: string[];
+    photoFiles?: File[];
   }): Promise<{ report: Report; secretToken?: string }> {
     const store = loadStore();
     const me = requireAuth(store);
@@ -714,18 +723,175 @@ export const mockPastaraService = {
     };
   },
 
-  async toggleWatchReport(reportId: string): Promise<Report> {
+  async toggleWatchReport(reportId: string, isWatching?: boolean): Promise<WatchResult> {
     const store = loadStore();
     const me = requireAuth(store);
     const report = store.reports.find((r) => r.id === reportId);
     if (!report) throw new PastaraApiError(404, 'NOT_FOUND', 'Laporan tidak ditemukan.');
-    if (report.watcherIds.includes(me.id)) {
+    const currentlyWatching = report.watcherIds.includes(me.id);
+    const nextWatching = isWatching !== undefined ? isWatching : !currentlyWatching;
+    if (!nextWatching) {
       report.watcherIds = report.watcherIds.filter((id) => id !== me.id);
-    } else {
+    } else if (!currentlyWatching) {
       report.watcherIds.push(me.id);
     }
     saveStore(store);
-    return serializeReportForUser(report, me);
+    return {
+      reportId: report.id,
+      ticketCode: report.ticketCode,
+      isWatching: nextWatching,
+    };
+  },
+
+  async getDashboardOverview(days = 10): Promise<DashboardOverviewData> {
+    const store = loadStore();
+    const me = requireAuth(store);
+
+    let scoped: Report[] = [];
+    let scope = 'SYSTEM';
+    if (me.role === 'WARGA') {
+      scope = 'CITIZEN';
+      scoped = store.reports.filter(
+        (r) => r.reporterId === me.id || (!r.isSecret && r.watcherIds.includes(me.id)),
+      );
+    } else if (me.role === 'ADMIN_UNIT') {
+      scope = 'UNIT';
+      scoped = store.reports.filter((r) => r.opdUnitId === me.opdUnitId);
+    } else if (me.role === 'PETUGAS') {
+      scope = 'OFFICER';
+      scoped = store.reports.filter((r) => r.assignedOfficerId === me.id);
+    } else if (me.role === 'INSPEKTORAT') {
+      scope = 'INSPECTORATE';
+      scoped = store.reports;
+    } else {
+      scope = 'SUPER_ADMIN';
+      scoped = store.reports;
+    }
+
+    const countsByStatus: Record<TicketStatus, number> = {
+      SUBMITTED: 0,
+      ROUTED_TO_UNIT: 0,
+      REJECTED: 0,
+      BUDGET_SCHEDULED: 0,
+      IN_PROGRESS: 0,
+      PENDING_CITIZEN_SIGN_OFF: 0,
+      DISPUTED: 0,
+      REOPENED_BY_AUDIT: 0,
+      VERIFIED_CLOSED: 0,
+      AUTO_VERIFIED_CLOSED: 0,
+      CLOSED_BY_AUDIT: 0,
+    };
+
+    const byDay = new Map<string, { incoming: number; completed: number }>();
+    const catCounts = new Map<string, number>();
+
+    for (const r of scoped) {
+      countsByStatus[r.status] += 1;
+      catCounts.set(r.categoryId, (catCounts.get(r.categoryId) ?? 0) + 1);
+      const dayKey = r.createdAt.slice(0, 10);
+      const bucket = byDay.get(dayKey) ?? { incoming: 0, completed: 0 };
+      bucket.incoming += 1;
+      if (matchesStatusGroup(r.status, 'DONE')) bucket.completed += 1;
+      byDay.set(dayKey, bucket);
+    }
+
+    const dailyTrend = Array.from(byDay.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-Math.max(7, Math.min(30, days)))
+      .map(([date, vals]) => ({ date, ...vals }));
+
+    const byCategory = store.categories
+      .map((c) => ({
+        categoryId: c.id,
+        code: c.code,
+        name: c.name,
+        shortName: c.shortName,
+        count: catCounts.get(c.id) ?? 0,
+      }))
+      .sort((a, b) => b.count - a.count);
+
+    return {
+      scope,
+      totalReports: scoped.length,
+      kpiGroups: {
+        notStarted: countsByStatus.SUBMITTED + countsByStatus.ROUTED_TO_UNIT,
+        inProgress: countsByStatus.IN_PROGRESS + countsByStatus.REOPENED_BY_AUDIT,
+        waitingConfirmOrDisputed: countsByStatus.PENDING_CITIZEN_SIGN_OFF + countsByStatus.DISPUTED,
+        budgetScheduled: countsByStatus.BUDGET_SCHEDULED,
+        done:
+          countsByStatus.VERIFIED_CLOSED +
+          countsByStatus.AUTO_VERIFIED_CLOSED +
+          countsByStatus.CLOSED_BY_AUDIT,
+        rejected: countsByStatus.REJECTED,
+      },
+      countsByStatus,
+      dailyTrend,
+      byCategory,
+      mapPoints: scoped.slice(0, 500).map((r) => ({
+        id: r.id,
+        ticketCode: r.ticketCode,
+        title: r.title,
+        status: r.status,
+        statusLabel: STATUS_CONFIG[r.status].label,
+        latitude: r.latitude,
+        longitude: r.longitude,
+      })),
+    };
+  },
+
+  async listCitizenReports(filter: CitizenReportsFilter): Promise<{
+    reports: Report[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    const q = filter.q?.trim().toLowerCase() ?? '';
+    const page = Math.max(1, filter.page ?? 1);
+    const perPage = Math.max(5, Math.min(50, filter.perPage ?? 10));
+
+    const base =
+      filter.tab === 'watching'
+        ? store.reports.filter(
+            (r) => !r.isSecret && r.watcherIds.includes(me.id) && r.reporterId !== me.id,
+          )
+        : store.reports.filter((r) => r.reporterId === me.id);
+
+    const filtered = base
+      .filter((r) => {
+        if (filter.statusGroup && !matchesStatusGroup(r.status, filter.statusGroup)) return false;
+        if (q) {
+          return (
+            r.ticketCode.toLowerCase().includes(q) ||
+            r.title.toLowerCase().includes(q) ||
+            r.addressHint.toLowerCase().includes(q) ||
+            r.descriptionSanitized.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .map((r) => {
+        const serialized = serializeReportForUser(r, me);
+        serialized.isOwnReport = r.reporterId === me.id;
+        serialized.hasUpvoted = r.upvoterIds.includes(me.id);
+        return serialized;
+      })
+      .sort((a, b) =>
+        filter.sort === 'oldest'
+          ? new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+          : new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
+
+    const total = filtered.length;
+    const lastPage = Math.max(1, Math.ceil(total / perPage));
+    const currentPage = Math.min(page, lastPage);
+    const reports = filtered.slice((currentPage - 1) * perPage, currentPage * perPage);
+
+    return {
+      reports,
+      meta: { currentPage, lastPage, perPage, total },
+      serverTime: getServerTimeIso(),
+    };
   },
 
   async getWargaDashboard(): Promise<{ own: Report[]; watched: Report[]; serverTime: string }> {
@@ -742,9 +908,11 @@ export const mockPastaraService = {
 
   async submitCitizenSignOff(input: {
     reportId: string;
+    ticketCode?: string;
     decision: 'APPROVE' | 'REJECT';
     reason?: string;
     counterPhotos?: string[];
+    counterPhotoFiles?: File[];
     secretToken?: string;
   }): Promise<Report> {
     const store = loadStore();
@@ -867,15 +1035,28 @@ export const mockPastaraService = {
 
   async submitMicroRating(input: {
     reportId: string;
+    ticketCode?: string;
     speedScore: number;
     physicalQualityScore: number;
     comment?: string;
-  }): Promise<Report> {
+    secretToken?: string;
+  }): Promise<RatingSubmissionResult> {
     const store = loadStore();
-    const me = requireAuth(store);
-    const report = store.reports.find((r) => r.id === input.reportId);
+    const me = getCurrentUserFromStore(store);
+    const report = store.reports.find(
+      (r) =>
+        r.id === input.reportId ||
+        (input.ticketCode && r.ticketCode.toUpperCase() === input.ticketCode.trim().toUpperCase()),
+    );
     if (!report) throw new PastaraApiError(404, 'NOT_FOUND', 'Laporan tidak ditemukan.');
-    if (report.reporterId !== me.id) {
+    const byToken = Boolean(
+      report.isSecret &&
+        input.secretToken &&
+        report.secretTokenHash &&
+        hashSecretToken(input.secretToken) === report.secretTokenHash,
+    );
+    const byReporter = Boolean(me && me.id === report.reporterId);
+    if (!byToken && !byReporter) {
       throw new PastaraApiError(403, 'FORBIDDEN', 'Hanya pelapor yang dapat memberi penilaian.');
     }
     if (report.status !== 'VERIFIED_CLOSED') {
@@ -884,24 +1065,32 @@ export const mockPastaraService = {
     if (report.rating) {
       throw new PastaraApiError(409, 'ALREADY_RATED', 'Penilaian untuk tiket ini sudah tercatat.');
     }
+    const createdAt = getServerTimeIso();
     report.rating = {
       reportId: report.id,
       speedScore: input.speedScore,
       physicalQualityScore: input.physicalQualityScore,
       comment: input.comment?.trim() || undefined,
-      createdAt: getServerTimeIso(),
+      createdAt,
     };
     addAudit(store, {
       reportId: report.id,
       ticketCode: report.ticketCode,
-      actorId: me.id,
+      actorId: me?.id ?? report.reporterId,
       actorRole: 'WARGA',
       actorLabel: report.isSecret ? 'Pelapor Rahasia' : 'Warga Pelapor',
       actionType: 'RATED',
       note: `Memberikan penilaian: Kecepatan ${input.speedScore}/5, Mutu Fisik ${input.physicalQualityScore}/5.`,
     });
     saveStore(store);
-    return serializeReportForUser(report, me);
+    return {
+      reportId: report.id,
+      ticketCode: report.ticketCode,
+      speedScore: input.speedScore,
+      physicalQualityScore: input.physicalQualityScore,
+      comment: input.comment?.trim() || undefined,
+      createdAt,
+    };
   },
 
   // Admin unit workspace (M04)

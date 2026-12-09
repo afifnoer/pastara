@@ -221,16 +221,49 @@ export interface UpvoteResult {
   isWatching: boolean;
 }
 
+export interface WatchResult {
+  reportId: string;
+  ticketCode: string;
+  isWatching: boolean;
+}
+
+export interface RatingSubmissionResult {
+  reportId: string;
+  ticketCode: string;
+  speedScore: number;
+  physicalQualityScore: number;
+  comment?: string;
+  createdAt: string;
+}
+
+export type BackendStatusGroup =
+  | 'NOT_STARTED'
+  | 'IN_PROGRESS'
+  | 'WAITING_CONFIRM'
+  | 'BUDGET'
+  | 'DISPUTED'
+  | 'DONE'
+  | 'REJECTED';
+
 export interface PublicReportsFilter {
   q?: string;
   categoryId?: string;
   status?: TicketStatus;
-  statusGroup?: 'NOT_STARTED' | 'IN_PROGRESS' | 'WAITING_CONFIRM' | 'APBD' | 'DONE' | 'REJECTED';
+  statusGroup?: BackendStatusGroup;
   opdUnitId?: string;
   districtId?: string;
   overdueOnly?: boolean;
   hasAfterPhoto?: boolean;
   sortBy?: 'newest' | 'upvotes' | 'sla';
+  page?: number;
+  perPage?: number;
+}
+
+export interface CitizenReportsFilter {
+  tab: 'mine' | 'watching';
+  q?: string;
+  statusGroup?: BackendStatusGroup;
+  sort?: 'newest' | 'oldest';
   page?: number;
   perPage?: number;
 }
