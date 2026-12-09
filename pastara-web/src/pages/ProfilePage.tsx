@@ -105,9 +105,18 @@ const ROLE_META: Record<
   },
 };
 
+const ID_PHONE_REGEX = /^(?:\+62|62|0)8[1-9][0-9]{7,11}$/;
+
 const profileSchema = z.object({
   name: z.string().trim().min(3, 'Nama lengkap minimal 3 karakter.').max(100),
-  phone: z.string().trim().max(24, 'Nomor telepon terlalu panjang.').optional(),
+  phone: z
+    .string()
+    .trim()
+    .max(25, 'Nomor telepon terlalu panjang.')
+    .optional()
+    .refine((v) => !v || ID_PHONE_REGEX.test(v), {
+      message: 'Format nomor HP Indonesia tidak valid (contoh: 081234567890 atau +6281234567890).',
+    }),
 });
 
 const passwordSchema = z
@@ -257,9 +266,19 @@ export default function ProfilePage() {
   };
 
   const onSaveProfile = async (values: z.infer<typeof profileSchema>) => {
-    await pastaraService.updateProfile(values);
-    await refreshUser();
-    notify('Data profil berhasil disimpan.', 'success');
+    try {
+      await pastaraService.updateProfile(values);
+      await refreshUser();
+      notify('Data profil berhasil disimpan.', 'success');
+    } catch (err) {
+      if (err instanceof PastaraApiError) {
+        if (err.fields?.name) profileForm.setError('name', { message: err.fields.name });
+        if (err.fields?.phone) profileForm.setError('phone', { message: err.fields.phone });
+        notify(err.message, 'error');
+      } else {
+        notify('Gagal menyimpan data profil.', 'error');
+      }
+    }
   };
 
   const onChangePassword = async (values: z.infer<typeof passwordSchema>) => {
@@ -268,11 +287,22 @@ export default function ProfilePage() {
       await pastaraService.changePassword({
         oldPassword: values.oldPassword,
         newPassword: values.newPassword,
+        confirmPassword: values.confirmPassword,
       });
       passForm.reset({ oldPassword: '', newPassword: '', confirmPassword: '' });
       notify('Kata sandi berhasil diperbarui.', 'success');
     } catch (err) {
-      setPassError(err instanceof PastaraApiError ? err.message : 'Gagal memperbarui kata sandi.');
+      if (err instanceof PastaraApiError) {
+        if (err.fields?.current_password) {
+          passForm.setError('oldPassword', { message: err.fields.current_password });
+        }
+        if (err.fields?.password) {
+          passForm.setError('newPassword', { message: err.fields.password });
+        }
+        setPassError(err.message);
+      } else {
+        setPassError('Gagal memperbarui kata sandi.');
+      }
     }
   };
 

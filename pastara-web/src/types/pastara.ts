@@ -95,6 +95,7 @@ export interface Category {
 
 export interface District {
   id: string;
+  code?: string;
   name: string;
   lat: number;
   lng: number;
@@ -195,6 +196,86 @@ export interface AppNotification {
   createdAt: string;
 }
 
+export interface ReportPermissions {
+  canUpvote: boolean;
+  canSignOff: boolean;
+  canRate: boolean;
+}
+
+export interface PhotoUploadItem {
+  file?: File;
+  previewUrl: string;
+}
+
+export interface PaginationMeta {
+  currentPage: number;
+  lastPage: number;
+  perPage: number;
+  total: number;
+}
+
+export interface UpvoteResult {
+  reportId: string;
+  ticketCode: string;
+  upvoteCount: number;
+  isWatching: boolean;
+}
+
+export interface PublicReportsFilter {
+  q?: string;
+  categoryId?: string;
+  status?: TicketStatus;
+  statusGroup?: 'NOT_STARTED' | 'IN_PROGRESS' | 'WAITING_CONFIRM' | 'APBD' | 'DONE' | 'REJECTED';
+  opdUnitId?: string;
+  districtId?: string;
+  overdueOnly?: boolean;
+  hasAfterPhoto?: boolean;
+  sortBy?: 'newest' | 'upvotes' | 'sla';
+  page?: number;
+  perPage?: number;
+}
+
+export interface ScorecardQueryParams {
+  month?: number;
+  year?: number;
+  sort?: 'compliance_desc' | 'compliance_asc' | 'name_asc' | 'overdue_desc' | 'dispute_desc';
+}
+
+export interface DashboardOverviewData {
+  scope: string;
+  totalReports: number;
+  kpiGroups: {
+    notStarted: number;
+    inProgress: number;
+    waitingConfirmOrDisputed: number;
+    budgetScheduled: number;
+    done: number;
+    rejected: number;
+  };
+  countsByStatus: Record<TicketStatus, number>;
+  dailyTrend: Array<{
+    date: string;
+    incoming: number;
+    completed: number;
+  }>;
+  byCategory: Array<{
+    categoryId: string;
+    code: string;
+    name: string;
+    shortName: string;
+    count: number;
+  }>;
+  mapPoints: Array<{
+    id: string;
+    ticketCode: string;
+    title: string;
+    status: TicketStatus;
+    statusLabel: string;
+    latitude: number;
+    longitude: number;
+  }>;
+}
+
 export interface Report {
   id: string;
   ticketCode: string;
@@ -224,11 +305,20 @@ export interface Report {
   upvoteCount: number;
   upvoterIds: string[];
   watcherIds: string[];
+  hasUpvoted?: boolean;
+  isOwnReport?: boolean;
+  permissions?: ReportPermissions;
+  beforePhotoUrl?: string | null;
+  afterPhotoUrl?: string | null;
+  afterThumbnailUrl?: string | null;
+  hasBeforeAfterPhotos?: boolean;
   slaStartedAt: string | null;
   slaCycleStartedAt: string | null;
   slaPausedAt: string | null;
   slaDeadlineAt: string | null;
   slaStoppedAt: string | null;
+  slaZone?: SlaZone;
+  slaRemainingSeconds?: number | null;
   signoffDeadlineAt: string | null;
   isSlaOverdue: boolean;
   isMilestoneOverdue: boolean;
@@ -252,6 +342,9 @@ export interface OpdScorecardRow {
   validTickets: number;
   budgetScheduledCount: number;
   verifiedPhysicalCount: number;
+  closedByAuditCount?: number;
+  activeCount?: number;
+  disputedCount?: number;
   overdueCount: number;
   reopenedCount: number;
   rejectedCount: number;
@@ -273,6 +366,7 @@ export interface GlobalStats {
   verifiedPhysical: number;
   closedByAudit: number;
   rejected: number;
+  avgComplianceScore?: number | null;
 }
 
 export interface NearbyMatch {

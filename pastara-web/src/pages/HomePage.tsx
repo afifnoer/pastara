@@ -11,6 +11,7 @@ import { CountUpNumber } from '@/components/ui/CountUpNumber';
 import { Skeleton } from '@/components/ui/Input';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useAuth } from '@/context/AuthContext';
+import { isLiveApiMode } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
 import { cn } from '@/lib/cn';
 
@@ -91,21 +92,27 @@ export default function HomePage() {
   const districtName = (id: string) => districts.find((d) => d.id === id)?.name ?? 'Cilacap';
 
   const avgComplianceScore = useMemo(() => {
+    if (stats?.avgComplianceScore !== undefined && stats?.avgComplianceScore !== null) {
+      return Math.round(stats.avgComplianceScore);
+    }
     const valid = scorecards.filter((s) => s.complianceScore !== null);
     if (valid.length === 0) return null;
     const sum = valid.reduce((acc, s) => acc + (s.complianceScore ?? 0), 0);
     return Math.round(sum / valid.length);
-  }, [scorecards]);
+  }, [stats?.avgComplianceScore, scorecards]);
 
   const scoreGrade = getScoreGrade(avgComplianceScore ?? 0);
 
   const heroProofReport = useMemo(() => {
-    const preferred = reports.find((r) => r.ticketCode === 'PST-PJU20491');
+    const preferred =
+      reports.find((r) => r.ticketCode === 'PST-PJU20491') ??
+      reports.find((r) => r.ticketCode === 'PST-ESCROW01');
     if (preferred) return preferred;
     return (
       reports.find(
         (r) =>
-          r.photos.some((p) => p.type === 'BEFORE') && r.photos.some((p) => p.type === 'AFTER'),
+          r.hasBeforeAfterPhotos ||
+          (r.photos.some((p) => p.type === 'BEFORE') && r.photos.some((p) => p.type === 'AFTER')),
       ) ??
       reports[0] ??
       null
@@ -212,7 +219,11 @@ export default function HomePage() {
                         autoCorrect="off"
                         autoCapitalize="none"
                         spellCheck={false}
-                        placeholder="Masukkan kode tiket (mis. PST-PJU20491)"
+                        placeholder={
+                          isLiveApiMode()
+                            ? 'Masukkan kode tiket (mis. PST-ESCROW01)'
+                            : 'Masukkan kode tiket (mis. PST-PJU20491)'
+                        }
                         className="min-h-[42px] w-full rounded-lg bg-transparent py-2 pr-3 pl-9 font-mono text-sm text-[#112B44] placeholder:font-sans placeholder:text-[#64748B] focus:outline-none"
                       />
                     </div>
@@ -447,7 +458,11 @@ export default function HomePage() {
                   {/* 1. Clean Photo */}
                   <div className="aspect-[16/10] w-full overflow-clip bg-[#EBF1F6]">
                     <img
-                      src={report.photos[0]?.url ?? '/images/road-sadabumi.jpg'}
+                      src={
+                        report.beforePhotoUrl ??
+                        report.photos[0]?.url ??
+                        '/images/road-sadabumi.jpg'
+                      }
                       alt={report.title}
                       loading="lazy"
                       className="block h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"

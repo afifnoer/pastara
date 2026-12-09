@@ -43,13 +43,22 @@ export function formatDurationSeconds(totalSeconds: number): string {
  * Evaluates SLA zone and countdown anchored to serverTimeMs (BR-005..BR-009, BR-037, D-03, D-08).
  */
 export function evaluateSla(report: Report, serverTimeMs: number): SlaSummary {
-  if (report.status === 'BUDGET_SCHEDULED' && report.budgetSchedule) {
+  if (report.status === 'BUDGET_SCHEDULED') {
+    if (report.budgetSchedule) {
+      return {
+        zone: 'APBD',
+        remainingSeconds: 0,
+        elapsedRatio: 0,
+        label: `Masuk Anggaran ${report.budgetSchedule.fiscalYear}, Target ${report.budgetSchedule.targetQuarter}`,
+        shortCountdown: `Anggaran ${report.budgetSchedule.fiscalYear} (${report.budgetSchedule.targetQuarter})`,
+      };
+    }
     return {
       zone: 'APBD',
       remainingSeconds: 0,
       elapsedRatio: 0,
-      label: `Masuk Anggaran ${report.budgetSchedule.fiscalYear}, Target ${report.budgetSchedule.targetQuarter}`,
-      shortCountdown: `Anggaran ${report.budgetSchedule.fiscalYear} (${report.budgetSchedule.targetQuarter})`,
+      label: 'Masuk Jadwal Anggaran APBD',
+      shortCountdown: 'Terjadwal APBD',
     };
   }
 
@@ -68,18 +77,27 @@ export function evaluateSla(report: Report, serverTimeMs: number): SlaSummary {
     };
   }
 
-  if (report.status === 'PENDING_CITIZEN_SIGN_OFF' && report.signoffDeadlineAt) {
-    const remaining = Math.max(
-      0,
-      Math.floor((new Date(report.signoffDeadlineAt).getTime() - serverTimeMs) / 1000),
-    );
-    const hoursLeft = Math.ceil(remaining / 3600);
+  if (report.status === 'PENDING_CITIZEN_SIGN_OFF') {
+    if (report.signoffDeadlineAt) {
+      const remaining = Math.max(
+        0,
+        Math.floor((new Date(report.signoffDeadlineAt).getTime() - serverTimeMs) / 1000),
+      );
+      const hoursLeft = Math.ceil(remaining / 3600);
+      return {
+        zone: 'PAUSED',
+        remainingSeconds: remaining,
+        elapsedRatio: 0,
+        label: `Menunggu Konfirmasi Warga (sisa ${hoursLeft} jam)`,
+        shortCountdown: `Konfirmasi ${formatDurationSeconds(remaining)}`,
+      };
+    }
     return {
       zone: 'PAUSED',
-      remainingSeconds: remaining,
+      remainingSeconds: 0,
       elapsedRatio: 0,
-      label: `Menunggu Konfirmasi Warga (sisa ${hoursLeft} jam)`,
-      shortCountdown: `Konfirmasi ${formatDurationSeconds(remaining)}`,
+      label: 'Menunggu Konfirmasi Warga (batas 72 jam)',
+      shortCountdown: 'Konfirmasi Warga',
     };
   }
 
@@ -93,45 +111,59 @@ export function evaluateSla(report: Report, serverTimeMs: number): SlaSummary {
     };
   }
 
-  if (
-    (report.status === 'IN_PROGRESS' || report.status === 'REOPENED_BY_AUDIT') &&
-    report.slaDeadlineAt &&
-    report.slaCycleStartedAt
-  ) {
-    const startMs = new Date(report.slaCycleStartedAt).getTime();
-    const endMs = new Date(report.slaDeadlineAt).getTime();
-    const totalMs = Math.max(1000, endMs - startMs);
-    const elapsedRatio = (serverTimeMs - startMs) / totalMs;
-    const remainingSeconds = Math.floor((endMs - serverTimeMs) / 1000);
+  if (report.status === 'IN_PROGRESS' || report.status === 'REOPENED_BY_AUDIT') {
+    if (report.slaDeadlineAt) {
+      const endMs = new Date(report.slaDeadlineAt).getTime();
+      const remainingSeconds = Math.floor((endMs - serverTimeMs) / 1000);
+      const totalSeconds = Math.max(3600, (report.slaHours || 72) * 3600);
+      const elapsedRatio = report.slaCycleStartedAt
+        ? (serverTimeMs - new Date(report.slaCycleStartedAt).getTime()) /
+          Math.max(1000, endMs - new Date(report.slaCycleStartedAt).getTime())
+        : 1 - remainingSeconds / totalSeconds;
 
-    if (remainingSeconds <= 0 || report.isSlaOverdue) {
-      const lateHours = Math.max(1, Math.ceil(Math.abs(remainingSeconds) / 3600));
-      return {
-        zone: 'RED',
-        remainingSeconds,
-        elapsedRatio: Math.max(1, elapsedRatio),
-        label: `Terlambat ${lateHours} jam`,
-        shortCountdown: `Terlambat ${lateHours}j`,
-      };
-    }
+      if (remainingSeconds <= 0 || report.isSlaOverdue || report.slaZone === 'RED') {
+        const lateHours = Math.max(1, Math.ceil(Math.abs(remainingSeconds) / 3600));
+        return {
+          zone: 'RED',
+          remainingSeconds,
+          elapsedRatio: Math.max(1, elapsedRatio),
+          label: `Terlambat ${lateHours} jam`,
+          shortCountdown: `Terlambat ${lateHours}j`,
+        };
+      }
 
-    if (elapsedRatio >= 0.7) {
+      const isYellow = report.slaCycleStartedAt
+        ? elapsedRatio >= 0.7
+        : report.slaZone === 'YELLOW' || (report.slaZone !== 'GREEN' && elapsedRatio >= 0.7);
+
+      if (isYellow) {
+        return {
+          zone: 'YELLOW',
+          remainingSeconds,
+          elapsedRatio,
+          label: `Mendekati batas waktu (sisa ${formatDurationSeconds(remainingSeconds)})`,
+          shortCountdown: `Sisa ${formatDurationSeconds(remainingSeconds)}`,
+        };
+      }
+
       return {
-        zone: 'YELLOW',
+        zone: 'GREEN',
         remainingSeconds,
         elapsedRatio,
-        label: `Mendekati batas waktu (sisa ${formatDurationSeconds(remainingSeconds)})`,
+        label: `Batas waktu berjalan (sisa ${formatDurationSeconds(remainingSeconds)})`,
         shortCountdown: `Sisa ${formatDurationSeconds(remainingSeconds)}`,
       };
     }
 
-    return {
-      zone: 'GREEN',
-      remainingSeconds,
-      elapsedRatio,
-      label: `Batas waktu berjalan (sisa ${formatDurationSeconds(remainingSeconds)})`,
-      shortCountdown: `Sisa ${formatDurationSeconds(remainingSeconds)}`,
-    };
+    if (report.isSlaOverdue || report.slaZone === 'RED') {
+      return {
+        zone: 'RED',
+        remainingSeconds: 0,
+        elapsedRatio: 1,
+        label: 'Melewati batas waktu penanganan',
+        shortCountdown: 'Terlambat',
+      };
+    }
   }
 
   return {

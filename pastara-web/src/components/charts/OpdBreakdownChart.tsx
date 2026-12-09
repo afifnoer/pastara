@@ -12,7 +12,7 @@ import type { OpdScorecardRow, Report } from '@/types/pastara';
 
 interface OpdBreakdownChartProps {
   scorecards: OpdScorecardRow[];
-  reports: Report[];
+  reports?: Report[];
   maxUnits?: number;
   height?: number;
   caption?: string;
@@ -31,7 +31,7 @@ function shortenUnitName(name: string): string {
  */
 export function OpdBreakdownChart({
   scorecards,
-  reports,
+  reports = [],
   maxUnits,
   height = 290,
   caption = 'Distribusi status penanganan laporan per unit kerja OPD dan pemerintah desa Kabupaten Cilacap.',
@@ -42,6 +42,18 @@ export function OpdBreakdownChart({
       .slice(0, maxUnits ?? scorecards.length);
 
     return activeRows.map((row) => {
+      if (row.activeCount !== undefined && row.disputedCount !== undefined) {
+        return {
+          name: shortenUnitName(row.unitName),
+          fullName: row.unitName,
+          score: row.complianceScore ?? 0,
+          tuntas: row.verifiedPhysicalCount + (row.closedByAuditCount ?? 0),
+          aktif: row.activeCount,
+          apbd: row.budgetScheduledCount,
+          sengketa: row.disputedCount,
+        };
+      }
+
       const unitReports = reports.filter((r) => r.opdUnitId === row.unitId && r.status !== 'REJECTED');
       const tuntas = unitReports.filter(
         (r) =>

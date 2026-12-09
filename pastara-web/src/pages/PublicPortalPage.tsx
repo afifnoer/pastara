@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -36,6 +36,7 @@ export default function PublicPortalPage() {
   const initialDistrict = searchParams.get('district') || 'ALL';
 
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [categoryId, setCategoryId] = useState<string>(initialCategory);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [districtId, setDistrictId] = useState<string>(initialDistrict);
@@ -46,9 +47,47 @@ export default function PublicPortalPage() {
   const [page, setPage] = useState(1);
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
 
-  const portalQuery = useQuery({
-    queryKey: ['public-portal'],
-    queryFn: () => pastaraService.getPublicPortalData(),
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (!trimmed) {
+      setDebouncedSearch('');
+      return;
+    }
+    const timer = window.setTimeout(() => setDebouncedSearch(trimmed), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const filterParams = useMemo(
+    () => ({
+      categoryId: categoryId !== 'ALL' ? categoryId : undefined,
+      status: statusFilter !== 'ALL' ? (statusFilter as TicketStatus) : undefined,
+      districtId: districtId !== 'ALL' ? districtId : undefined,
+      overdueOnly: overdueOnly || undefined,
+    }),
+    [categoryId, statusFilter, districtId, overdueOnly],
+  );
+
+  const reportsQuery = useQuery({
+    queryKey: ['public-reports', { ...filterParams, q: debouncedSearch, sortBy, page }],
+    queryFn: () =>
+      pastaraService.browsePublicReports({
+        ...filterParams,
+        q: debouncedSearch || undefined,
+        sortBy,
+        page,
+        perPage: PAGE_SIZE,
+      }),
+    placeholderData: keepPreviousData,
+  });
+
+  const markersQuery = useQuery({
+    queryKey: ['public-map-markers', filterParams],
+    queryFn: () => pastaraService.getPublicMapMarkers(filterParams),
+  });
+
+  const scorecardQuery = useQuery({
+    queryKey: ['public-scorecard', 'all'],
+    queryFn: () => pastaraService.getPublicScorecard({ sort: 'compliance_desc' }),
   });
 
   const masterQuery = useQuery({
@@ -63,6 +102,8 @@ export default function PublicPortalPage() {
         `+1 Dukungan dicatat pada ${updated.ticketCode}. Anda otomatis memantau progresnya.`,
         'success',
       );
+      void queryClient.invalidateQueries({ queryKey: ['public-reports'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-map-markers'] });
       void queryClient.invalidateQueries({ queryKey: ['public-portal'] });
       void queryClient.invalidateQueries({ queryKey: ['warga-dashboard'] });
     },
@@ -78,47 +119,61 @@ export default function PublicPortalPage() {
     setSearchParams(next, { replace: true });
   };
 
-  const filteredReports = useMemo(() => {
-    const list = portalQuery.data?.reports ?? [];
-    const q = search.trim().toLowerCase();
-    return list
-      .filter((r) => {
-        if (categoryId !== 'ALL' && r.categoryId !== categoryId) return false;
-        if (statusFilter !== 'ALL' && r.status !== (statusFilter as TicketStatus)) return false;
-        if (districtId !== 'ALL' && r.districtId !== districtId) return false;
-        if (overdueOnly && !r.isSlaOverdue && !r.isMilestoneOverdue) return false;
-        if (q) {
-          return (
-            r.title.toLowerCase().includes(q) ||
-            r.ticketCode.toLowerCase().includes(q) ||
-            r.addressHint.toLowerCase().includes(q)
-          );
-        }
-        return true;
-      })
-      .sort((a, b) => {
-        if (sortBy === 'upvotes') return b.upvoteCount - a.upvoteCount;
-        if (sortBy === 'sla') {
-          const aTime = a.slaDeadlineAt ? new Date(a.slaDeadlineAt).getTime() : Number.MAX_SAFE_INTEGER;
-          const bTime = b.slaDeadlineAt ? new Date(b.slaDeadlineAt).getTime() : Number.MAX_SAFE_INTEGER;
-          return aTime - bTime;
-        }
-        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-      });
-  }, [portalQuery.data?.reports, search, categoryId, statusFilter, districtId, overdueOnly, sortBy]);
+  const pagedReports = useMemo(
+    () => reportsQuery.data?.reports ?? [],
+    [reportsQuery.data?.reports],
+  );
 
-  const totalPages = Math.max(1, Math.ceil(filteredReports.length / PAGE_SIZE));
+  const mapReports = useMemo(() => {
+    const byId = new Map<string, (typeof pagedReports)[number]>();
+    const rawMarkers = markersQuery.data?.reports ?? [];
+    const q = debouncedSearch.trim().toLowerCase();
+
+    for (const marker of rawMarkers) {
+      if (q) {
+        const matches =
+          marker.title.toLowerCase().includes(q) ||
+          marker.ticketCode.toLowerCase().includes(q) ||
+          marker.addressHint.toLowerCase().includes(q);
+        if (!matches) continue;
+      }
+      byId.set(marker.id, marker);
+    }
+
+    // Prefer paged card resources where available because they carry full slaDeadlineAt
+    for (const item of pagedReports) {
+      byId.set(item.id, item);
+    }
+
+    return Array.from(byId.values());
+  }, [markersQuery.data?.reports, pagedReports, debouncedSearch]);
+
+  const totalCount = reportsQuery.data?.meta.total ?? pagedReports.length;
+  const totalPages = Math.max(1, reportsQuery.data?.meta.lastPage ?? 1);
   const safePage = Math.min(page, totalPages);
-  const pagedReports = filteredReports.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const selectedReport =
-    filteredReports.find((r) => r.id === selectedId) ?? filteredReports[0] ?? null;
+    pagedReports.find((r) => r.id === selectedId) ??
+    mapReports.find((r) => r.id === selectedId) ??
+    pagedReports[0] ??
+    mapReports[0] ??
+    null;
+
+  const hasUpvotedSelected = selectedReport
+    ? (selectedReport.hasUpvoted ?? (user ? selectedReport.upvoterIds.includes(user.id) : false))
+    : false;
+  const isOwnSelected = selectedReport
+    ? (selectedReport.isOwnReport ?? (user ? selectedReport.reporterId === user.id : false))
+    : false;
 
   const categories = masterQuery.data?.categories ?? [];
   const districts = masterQuery.data?.districts ?? [];
   const units = masterQuery.data?.units ?? [];
-  const stats = portalQuery.data?.stats;
-  const serverTime = portalQuery.data?.serverTime ?? new Date().toISOString();
+  const stats = scorecardQuery.data?.stats;
+  const serverTime =
+    reportsQuery.data?.serverTime ??
+    markersQuery.data?.serverTime ??
+    new Date().toISOString();
 
   const unitName = (id: string) => units.find((u) => u.id === id)?.name ?? 'Unit Kerja';
   const districtName = (id: string) => districts.find((d) => d.id === id)?.name ?? '';
@@ -137,6 +192,7 @@ export default function PublicPortalPage() {
           clear: () => {
             setCategoryId('ALL');
             updateUrlParam('category', 'ALL');
+            setPage(1);
           },
         }
       : null,
@@ -144,7 +200,10 @@ export default function PublicPortalPage() {
       ? {
           id: 'status',
           label: STATUS_CONFIG[statusFilter as TicketStatus]?.shortLabel ?? statusFilter,
-          clear: () => setStatusFilter('ALL'),
+          clear: () => {
+            setStatusFilter('ALL');
+            setPage(1);
+          },
         }
       : null,
     districtId !== 'ALL'
@@ -154,6 +213,7 @@ export default function PublicPortalPage() {
           clear: () => {
             setDistrictId('ALL');
             updateUrlParam('district', 'ALL');
+            setPage(1);
           },
         }
       : null,
@@ -161,7 +221,10 @@ export default function PublicPortalPage() {
       ? {
           id: 'overdue',
           label: 'Melewati Batas Waktu',
-          clear: () => setOverdueOnly(false),
+          clear: () => {
+            setOverdueOnly(false);
+            setPage(1);
+          },
         }
       : null,
   ].filter(Boolean) as Array<{ id: string; label: string; clear: () => void }>;
@@ -188,7 +251,7 @@ export default function PublicPortalPage() {
               : 'min-h-[44px] flex-1 rounded-lg border border-[#7B8FA6] bg-white px-3 text-[14px] font-semibold text-[#112B44]'
           }
         >
-          Daftar Laporan ({filteredReports.length})
+          Daftar Laporan ({totalCount})
         </button>
         <button
           type="button"
@@ -221,7 +284,7 @@ export default function PublicPortalPage() {
               Peta &amp; Jelajah Cilacap
             </h1>
             <span className="font-mono text-xs font-bold text-[#077A57] tabular-nums">
-              {filteredReports.length} laporan
+              {totalCount} laporan
             </span>
           </div>
 
@@ -342,7 +405,10 @@ export default function PublicPortalPage() {
               <Select
                 aria-label="Urutkan laporan"
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as 'newest' | 'upvotes' | 'sla')}
+                onChange={(e) => {
+                  setSortBy(e.target.value as 'newest' | 'upvotes' | 'sla');
+                  setPage(1);
+                }}
               >
                 <option value="newest">Urut: Terbaru</option>
                 <option value="upvotes">Urut: Dukungan Terbanyak</option>
@@ -352,7 +418,10 @@ export default function PublicPortalPage() {
                 <input
                   type="checkbox"
                   checked={overdueOnly}
-                  onChange={(e) => setOverdueOnly(e.target.checked)}
+                  onChange={(e) => {
+                    setOverdueOnly(e.target.checked);
+                    setPage(1);
+                  }}
                   className="h-4 w-4 accent-[#112B44]"
                 />
                 <span>Melewati Batas Waktu</span>
@@ -385,7 +454,7 @@ export default function PublicPortalPage() {
 
         {/* Report Feed: native scroll on mobile, inner scroll on lg+ desktop */}
         <div className="divide-y divide-[#DDE5EE] lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
-          {portalQuery.isLoading ? (
+          {reportsQuery.isLoading ? (
             <div className="space-y-4 p-4">
               {Array.from({ length: 5 }).map((_, i) => (
                 <div key={i} className="flex gap-3.5">
@@ -398,13 +467,13 @@ export default function PublicPortalPage() {
                 </div>
               ))}
             </div>
-          ) : portalQuery.isError ? (
+          ) : reportsQuery.isError ? (
             <EmptyState
               icon={<MapPin className="h-5 w-5" />}
               title="Gagal memuat daftar laporan"
               description="Periksa koneksi Anda lalu coba muat ulang halaman."
               action={
-                <Button variant="outline" size="sm" onClick={() => void portalQuery.refetch()}>
+                <Button variant="outline" size="sm" onClick={() => void reportsQuery.refetch()}>
                   Muat Ulang
                 </Button>
               }
@@ -419,7 +488,9 @@ export default function PublicPortalPage() {
             pagedReports.map((report) => {
               const isSelected = selectedReport?.id === report.id;
               const thumb =
-                report.photos.find((p) => p.type === 'BEFORE')?.url ?? '/images/road-sadabumi.jpg';
+                report.beforePhotoUrl ??
+                report.photos.find((p) => p.type === 'BEFORE')?.url ??
+                '/images/road-sadabumi.jpg';
               return (
                 <button
                   key={report.id}
@@ -479,7 +550,7 @@ export default function PublicPortalPage() {
         {totalPages > 1 && (
           <div className="flex items-center justify-between border-t border-[#DDE5EE] bg-white px-4 py-2.5 text-xs font-medium text-[#425466] tabular-nums">
             <span>
-              Hal. {safePage} / {totalPages} ({filteredReports.length} laporan)
+              Hal. {safePage} / {totalPages} ({totalCount} laporan)
             </span>
             <div className="flex gap-1.5">
               <Button
@@ -515,7 +586,7 @@ export default function PublicPortalPage() {
         } relative h-[calc(100dvh-130px)] min-h-[460px] bg-[#DCE7EE] lg:col-span-7 lg:h-full lg:min-h-0 lg:overflow-clip xl:col-span-8`}
       >
         <CilacapMap
-          reports={filteredReports}
+          reports={mapReports}
           selectedId={selectedReport?.id}
           onSelectReport={(r) => setSelectedId(r.id)}
           className="h-full w-full"
@@ -535,6 +606,7 @@ export default function PublicPortalPage() {
               <div className="flex gap-3 p-3.5 sm:gap-4 sm:p-4">
                 <img
                   src={
+                    selectedReport.beforePhotoUrl ??
                     selectedReport.photos.find((p) => p.type === 'BEFORE')?.url ??
                     '/images/road-sadabumi.jpg'
                   }
@@ -570,15 +642,15 @@ export default function PublicPortalPage() {
                   variant="outline"
                   onClick={() => handleUpvote(selectedReport.id)}
                   disabled={
-                    user?.role === 'WARGA' &&
-                    (selectedReport.reporterId === user.id ||
-                      selectedReport.upvoterIds.includes(user.id))
+                    upvoteMut.isPending ||
+                    (user !== null && user.role !== 'WARGA') ||
+                    (user?.role === 'WARGA' && (isOwnSelected || hasUpvotedSelected))
                   }
                   className="tabular-nums"
                 >
                   <ChevronUp className="h-4 w-4 text-[#077A57]" strokeWidth={2.2} />
                   <span>
-                    {user && selectedReport.upvoterIds.includes(user.id)
+                    {hasUpvotedSelected
                       ? `Didukung (${selectedReport.upvoteCount})`
                       : `Dukung (${selectedReport.upvoteCount})`}
                   </span>
