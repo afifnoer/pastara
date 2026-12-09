@@ -76,7 +76,10 @@ export interface OpdUnit {
   code: string;
   name: string;
   level: UnitLevel;
+  description?: string | null;
   villageId?: string | null;
+  usersCount?: number;
+  reportsCount?: number;
   isActive: boolean;
 }
 
@@ -87,11 +90,13 @@ export interface Category {
   shortName: string;
   description: string;
   defaultUnitId: string;
+  routeByVillage?: boolean;
   slaHours: 24 | 48 | 72;
   issueType: IssueType;
   duplicateRadiusMeters: number;
   geotagToleranceMeters: number;
   recommendSecret: boolean;
+  isActive?: boolean;
 }
 
 export interface District {
@@ -295,10 +300,78 @@ export interface OfficerTasksFilter {
   perPage?: number;
 }
 
+export type InspectorateTabFilter = 'sla_overdue' | 'milestone_overdue' | 'disputed' | 'all';
+
+export interface InspectorateReportsFilter {
+  tab?: InspectorateTabFilter;
+  opdUnitId?: string;
+  categoryId?: string;
+  q?: string;
+  sort?: 'newest' | 'oldest' | 'sla';
+  page?: number;
+  perPage?: number;
+}
+
+export interface InspectorateSummaryCounts {
+  totalReports: number;
+  secretReports: number;
+  disputedReports: number;
+  slaOverdueReports: number;
+  milestoneOverdueReports: number;
+  avgComplianceScore: number | null;
+}
+
+export interface AdminReportsFilter {
+  q?: string;
+  statusGroup?: BackendStatusGroup;
+  categoryId?: string;
+  opdUnitId?: string;
+  districtId?: string;
+  overdueOnly?: boolean;
+  sort?: 'newest' | 'oldest' | 'sla';
+  page?: number;
+  perPage?: number;
+}
+
+export interface AdminUsersFilter {
+  q?: string;
+  role?: Exclude<UserRole, 'GUEST'>;
+  opdUnitId?: string;
+  isActive?: boolean;
+  page?: number;
+  perPage?: number;
+}
+
+export interface AdminAuditLogsFilter {
+  q?: string;
+  actorRole?: UserRole | 'SYSTEM';
+  actionType?: AuditActionType;
+  page?: number;
+  perPage?: number;
+}
+
+export interface AdminLocationVillage {
+  id: string;
+  districtId: string;
+  opdUnitId: string | null;
+  opdUnitName: string | null;
+  name: string;
+  kind: 'DESA' | 'KELURAHAN';
+}
+
+export interface AdminLocationDistrict {
+  id: string;
+  code: string;
+  name: string;
+  lat: number | null;
+  lng: number | null;
+  villages: AdminLocationVillage[];
+}
+
 export interface ScorecardQueryParams {
   month?: number;
   year?: number;
-  sort?: 'compliance_desc' | 'compliance_asc' | 'name_asc' | 'overdue_desc' | 'dispute_desc';
+  sort?: 'compliance_desc' | 'compliance_asc' | 'name_asc' | 'overdue_desc' | 'dispute_desc' | 'sla_asc';
 }
 
 export interface DashboardOverviewData {

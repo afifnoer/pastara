@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resolvePostLoginRoute } from '@/lib/authRedirect';
 import { validateDocumentFile, validatePhotoFiles } from '@/lib/fileUpload';
 import {
   apiRequest,
@@ -65,6 +66,15 @@ describe('Fase 0 — httpClient', () => {
     expect(
       resolveApiBaseUrl({}, { VITE_API_BASE_URL: '/api/v1/' }),
     ).toBe('/api/v1');
+  });
+
+  it('prevents cross-role post-login redirect to another role workspace', () => {
+    expect(resolvePostLoginRoute('PETUGAS', '/admin-unit')).toBe('/petugas');
+    expect(resolvePostLoginRoute('SUPER_ADMIN', '/inspektorat')).toBe('/super-admin');
+    expect(resolvePostLoginRoute('ADMIN_UNIT', '/admin-unit')).toBe('/admin-unit');
+    expect(resolvePostLoginRoute('WARGA', '/lapor')).toBe('/lapor');
+    expect(resolvePostLoginRoute('PETUGAS', '/tiket/PST-SADA2027')).toBe('/tiket/PST-SADA2027');
+    expect(resolvePostLoginRoute('WARGA', '//evil.example/phish')).toBe('/warga');
   });
 
   it('attaches Bearer token, serializes query params, and parses ApiResponse envelope + pagination meta', async () => {

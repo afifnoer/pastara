@@ -65,6 +65,7 @@ COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
     && chmod +x /usr/local/bin/entrypoint.sh \
+    && printf 'map $http_origin $pastara_storage_cors_origin {\n    default "";\n}\n' > /etc/nginx/pastara-storage-cors.map \
     && mkdir -p \
         /run/nginx \
         /var/log/supervisor \

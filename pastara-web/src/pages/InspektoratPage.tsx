@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
@@ -12,7 +12,7 @@ import { OpdBreakdownChart } from '@/components/charts/OpdBreakdownChart';
 import { RoleDashboardOverview } from '@/components/dashboard/RoleDashboardOverview';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
 import { BeforeAfterSlider } from '@/components/tickets/BeforeAfterSlider';
-import { ReportsTable } from '@/components/tickets/ReportsTable';
+import { ReportsTable, type ReportsTableSortOption } from '@/components/tickets/ReportsTable';
 import { TableActionButton } from '@/components/tickets/TableActionButtons';
 import { Button } from '@/components/ui/Button';
 import { Select, Skeleton, Textarea } from '@/components/ui/Input';
@@ -21,32 +21,129 @@ import { RiskFlag, StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useToast } from '@/components/ui/Toast';
 import { formatWib } from '@/lib/sla';
 import { pastaraService } from '@/services/pastaraService';
-import { PastaraApiError, type Report } from '@/types/pastara';
+import {
+  PastaraApiError,
+  type InspectorateTabFilter,
+  type Report,
+  type ScorecardQueryParams,
+} from '@/types/pastara';
 
 type InspectorTab = 'dashboard' | 'disputed' | 'overdue' | 'milestone' | 'all' | 'scorecard';
+type PeriodPreset = 'all' | 'this_month' | 'last_month' | 'this_year';
+
+function toServerTab(tab: InspectorTab): InspectorateTabFilter {
+  switch (tab) {
+    case 'disputed':
+      return 'disputed';
+    case 'overdue':
+      return 'sla_overdue';
+    case 'milestone':
+      return 'milestone_overdue';
+    default:
+      return 'all';
+  }
+}
+
+function buildPeriodParams(preset: PeriodPreset): Pick<ScorecardQueryParams, 'month' | 'year'> {
+  if (preset === 'all') return {};
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth() + 1;
+  if (preset === 'this_month') return { month, year };
+  if (preset === 'last_month') {
+    return month === 1 ? { month: 12, year: year - 1 } : { month: month - 1, year };
+  }
+  return { year };
+}
 
 export default function InspektoratPage() {
   const queryClient = useQueryClient();
   const { notify } = useToast();
 
   const [tab, setTab] = useState<InspectorTab>('dashboard');
-  const [tribunalReportId, setTribunalReportId] = useState<string | null>(null);
+  const [tablePage, setTablePage] = useState(1);
+  const [tablePerPage, setTablePerPage] = useState(10);
+  const [tableSearch, setTableSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [tableSort, setTableSort] = useState<ReportsTableSortOption>('newest');
+
+  const [scorecardPeriod, setScorecardPeriod] = useState<PeriodPreset>('all');
+  const [scorecardSort, setScorecardSort] = useState<
+    NonNullable<ScorecardQueryParams['sort']>
+  >('compliance_asc');
+
+  const [tribunalReport, setTribunalReport] = useState<Report | null>(null);
+  const [loadingTribunal, setLoadingTribunal] = useState(false);
   const [auditNotes, setAuditNotes] = useState('');
   const [reopenHours, setReopenHours] = useState<24 | 48 | 72>(48);
   const [confirmAction, setConfirmAction] = useState<'REOPEN' | 'CLOSE_VALID' | null>(null);
 
-  const query = useQuery({
-    queryKey: ['inspektorat-dashboard'],
-    queryFn: () => pastaraService.getInspektoratDashboard(),
-  });
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(tableSearch.trim());
+      setTablePage(1);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [tableSearch]);
+
+  const handleSelectTab = (next: InspectorTab) => {
+    setTab(next);
+    setTablePage(1);
+  };
 
   const masterQuery = useQuery({
     queryKey: ['master-data'],
     queryFn: () => pastaraService.getMasterData(),
   });
 
-  const allReports = useMemo(() => query.data?.reports ?? [], [query.data?.reports]);
-  const scorecards = useMemo(() => query.data?.scorecards ?? [], [query.data?.scorecards]);
+  const overviewQuery = useQuery({
+    queryKey: ['dashboard-overview', 'inspectorate'],
+    queryFn: () => pastaraService.getDashboardOverview(10),
+  });
+
+  // Unfiltered scorecard summary powers exact cross-OPD sidebar badge counts
+  const summaryScorecardQuery = useQuery({
+    queryKey: ['inspectorate-scorecard-summary'],
+    queryFn: () => pastaraService.getInspectorateScorecard({ sort: 'compliance_asc' }),
+  });
+
+  const periodParams = useMemo(() => buildPeriodParams(scorecardPeriod), [scorecardPeriod]);
+  const scorecardQuery = useQuery({
+    queryKey: ['inspectorate-scorecard', scorecardPeriod, scorecardSort],
+    queryFn: () =>
+      pastaraService.getInspectorateScorecard({
+        ...periodParams,
+        sort: scorecardSort,
+      }),
+    enabled: tab === 'scorecard',
+  });
+
+  const serverTab = toServerTab(tab);
+  const isTableTab = tab === 'disputed' || tab === 'overdue' || tab === 'milestone' || tab === 'all';
+  const serverSort: 'newest' | 'oldest' | 'sla' =
+    tableSort === 'oldest' ? 'oldest' : tableSort === 'status' ? 'sla' : 'newest';
+
+  const reportsQuery = useQuery({
+    queryKey: [
+      'inspectorate-reports',
+      serverTab,
+      tablePage,
+      tablePerPage,
+      debouncedSearch,
+      serverSort,
+    ],
+    queryFn: () =>
+      pastaraService.listInspectorateReports({
+        tab: serverTab,
+        q: debouncedSearch || undefined,
+        sort: serverSort,
+        page: tablePage,
+        perPage: tablePerPage,
+      }),
+    enabled: isTableTab,
+    placeholderData: (prev) => prev,
+  });
+
   const units = masterQuery.data?.units ?? [];
   const categories = masterQuery.data?.categories ?? [];
   const districts = masterQuery.data?.districts ?? [];
@@ -54,34 +151,74 @@ export default function InspektoratPage() {
 
   const unitName = (id: string) => units.find((u) => u.id === id)?.name ?? 'Unit Kerja';
 
-  const disputedList = useMemo(() => allReports.filter((r) => r.status === 'DISPUTED'), [allReports]);
-  const overdueList = useMemo(() => allReports.filter((r) => r.isSlaOverdue), [allReports]);
-  const milestoneList = useMemo(() => allReports.filter((r) => r.isMilestoneOverdue), [allReports]);
+  const summary = summaryScorecardQuery.data?.summary;
+  const overview = overviewQuery.data;
+  const disputedCount = summary?.disputedReports ?? overview?.countsByStatus.DISPUTED ?? 0;
+  const overdueCount = summary?.slaOverdueReports ?? 0;
+  const milestoneCount = summary?.milestoneOverdueReports ?? 0;
+  const totalReportsCount = overview?.totalReports ?? summary?.totalReports ?? 0;
 
-  const activeReport: Report | null = useMemo(
-    () => (tribunalReportId ? allReports.find((r) => r.id === tribunalReportId) ?? null : null),
-    [allReports, tribunalReportId],
+  const scorecards = useMemo(
+    () => scorecardQuery.data?.scorecards ?? summaryScorecardQuery.data?.scorecards ?? [],
+    [scorecardQuery.data?.scorecards, summaryScorecardQuery.data?.scorecards],
   );
 
+  const tableReports = useMemo(() => reportsQuery.data?.reports ?? [], [reportsQuery.data?.reports]);
+  const activeReport = tribunalReport;
+
+  const openTribunalFromReport = (report: Report) => {
+    setTribunalReport(report);
+    setAuditNotes('');
+    setReopenHours(48);
+  };
+
+  const openTribunalFromMap = async (ticketCode: string) => {
+    setLoadingTribunal(true);
+    try {
+      const detail = await pastaraService.getReportDetail(ticketCode);
+      openTribunalFromReport(detail.report);
+    } catch (err) {
+      notify(
+        err instanceof PastaraApiError
+          ? err.message
+          : 'Gagal memuat detail sanggahan untuk pemeriksaan.',
+        'error',
+      );
+    } finally {
+      setLoadingTribunal(false);
+    }
+  };
+
   const ruleMut = useMutation({
-    mutationFn: (decision: 'REOPEN' | 'CLOSE_VALID') =>
-      pastaraService.inspektoratRuleDispute({
-        reportId: activeReport!.id,
+    mutationFn: (decision: 'REOPEN' | 'CLOSE_VALID') => {
+      if (!activeReport) {
+        throw new PastaraApiError(422, 'VALIDATION_ERROR', 'Tiket sengketa tidak dipilih.');
+      }
+      const pendingDispute = [...activeReport.disputes]
+        .reverse()
+        .find((d) => d.decision === 'PENDING');
+      return pastaraService.inspektoratRuleDispute({
+        reportId: activeReport.id,
+        disputeId: pendingDispute?.id,
         decision,
         auditNotes,
         reopenHours: decision === 'REOPEN' ? reopenHours : undefined,
-      }),
+      });
+    },
     onSuccess: (updated, decision) => {
       setConfirmAction(null);
       setAuditNotes('');
-      setTribunalReportId(null);
+      setTribunalReport(null);
       notify(
         decision === 'REOPEN'
           ? `Putusan Kerjakan Ulang (${reopenHours} jam) ditetapkan untuk ${updated.ticketCode}.`
           : `Putusan Perbaikan Sah ditetapkan untuk ${updated.ticketCode}.`,
         'success',
       );
-      void queryClient.invalidateQueries({ queryKey: ['inspektorat-dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['inspectorate-reports'] });
+      void queryClient.invalidateQueries({ queryKey: ['inspectorate-scorecard'] });
+      void queryClient.invalidateQueries({ queryKey: ['inspectorate-scorecard-summary'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-overview', 'inspectorate'] });
       void queryClient.invalidateQueries({ queryKey: ['public-portal'] });
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
@@ -89,14 +226,9 @@ export default function InspektoratPage() {
       notify(err instanceof PastaraApiError ? err.message : 'Gagal menyimpan putusan.', 'error'),
   });
 
-  const activeList =
-    tab === 'disputed'
-      ? disputedList
-      : tab === 'overdue'
-        ? overdueList
-        : tab === 'milestone'
-          ? milestoneList
-          : allReports;
+  const initialLoading =
+    (tab === 'dashboard' && overviewQuery.isLoading && !overview) ||
+    (tab === 'scorecard' && scorecardQuery.isLoading && scorecards.length === 0);
 
   return (
     <WorkspaceShell
@@ -118,7 +250,7 @@ export default function InspektoratPage() {
       workspaceSubtitle="Awasi keterlambatan penanganan, tinjau sanggahan warga dengan bukti foto lapangan, dan pantau kinerja seluruh dinas."
       escrowNotice="Setiap keputusan pemeriksaan dicatat permanen dan langsung memengaruhi nilai kinerja dinas terkait."
       activeNav={tab}
-      onSelectNav={setTab}
+      onSelectNav={handleSelectTab}
       navItems={[
         {
           id: 'dashboard',
@@ -130,7 +262,7 @@ export default function InspektoratPage() {
           id: 'disputed',
           group: 'Pengawasan',
           label: 'Perlu Diperiksa',
-          count: disputedList.length,
+          count: disputedCount,
           alert: true,
           icon: <Scale className="h-4 w-4" strokeWidth={1.75} />,
         },
@@ -138,7 +270,7 @@ export default function InspektoratPage() {
           id: 'overdue',
           group: 'Pengawasan',
           label: 'Lewat Batas Waktu',
-          count: overdueList.length,
+          count: overdueCount,
           alert: true,
           icon: <Clock className="h-4 w-4" strokeWidth={1.75} />,
         },
@@ -146,14 +278,14 @@ export default function InspektoratPage() {
           id: 'milestone',
           group: 'Pengawasan',
           label: 'Anggaran Terlambat',
-          count: milestoneList.length,
+          count: milestoneCount,
           icon: <CalendarClock className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
           id: 'all',
           group: 'Data & Rapor',
           label: 'Semua Tiket',
-          count: allReports.length,
+          count: totalReportsCount,
           icon: <FileSearch className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
@@ -164,33 +296,71 @@ export default function InspektoratPage() {
         },
       ]}
     >
-      {query.isLoading ? (
+      {initialLoading ? (
         <div className="space-y-4">
           <Skeleton className="h-32 w-full rounded-xl" />
           <Skeleton className="h-80 w-full rounded-xl" />
         </div>
       ) : tab === 'dashboard' ? (
         <RoleDashboardOverview
-          reports={allReports}
+          reports={tableReports}
+          overview={overview}
           categories={categories}
           heading="Ringkasan Pengawasan Kabupaten Cilacap"
           subheading="Grafik kategori laporan lintas dinas dan peta titik status seluruh Kabupaten Cilacap."
           actionSlot={
-            <Button variant="primary" onClick={() => setTab('disputed')}>
-              Periksa Sanggahan ({disputedList.length})
+            <Button variant="primary" isLoading={loadingTribunal} onClick={() => handleSelectTab('disputed')}>
+              Periksa Sanggahan ({disputedCount})
             </Button>
           }
           onSelectMapReport={(r) => {
-            if (r.status === 'DISPUTED') setTribunalReportId(r.id);
+            if (r.status === 'DISPUTED') {
+              void openTribunalFromMap(r.ticketCode);
+            }
           }}
         />
       ) : tab === 'scorecard' ? (
         <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCE3EC] bg-white px-4 py-3">
+            <div className="text-[14px] text-[#425466]">
+              Rapor internal Inspektorat mencakup seluruh laporan (termasuk{' '}
+              <strong className="text-[#112B44]">{scorecardQuery.data?.summary.secretReports ?? summary?.secretReports ?? 0}</strong>{' '}
+              laporan rahasia).
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Select
+                aria-label="Periode rapor internal"
+                value={scorecardPeriod}
+                onChange={(e) => setScorecardPeriod(e.target.value as PeriodPreset)}
+                className="w-44"
+              >
+                <option value="all">Semua Periode</option>
+                <option value="this_month">Bulan Ini</option>
+                <option value="last_month">Bulan Lalu</option>
+                <option value="this_year">Sepanjang Tahun</option>
+              </Select>
+              <Select
+                aria-label="Urutkan rapor dinas"
+                value={scorecardSort}
+                onChange={(e) =>
+                  setScorecardSort(e.target.value as NonNullable<ScorecardQueryParams['sort']>)
+                }
+                className="w-48"
+              >
+                <option value="compliance_asc">Skor Terendah Dulu</option>
+                <option value="compliance_desc">Skor Tertinggi Dulu</option>
+                <option value="overdue_desc">Terlambat Terbanyak</option>
+                <option value="dispute_desc">Sengketa Tertinggi</option>
+                <option value="name_asc">Nama Dinas (A–Z)</option>
+              </Select>
+            </div>
+          </div>
+
           <div className="rounded-2xl border border-[#DCE3EC] bg-white p-6">
             <h2 className="mb-4 text-[19px] font-bold text-[#112B44]">
               Perbandingan Penyelesaian Lintas Dinas
             </h2>
-            <OpdBreakdownChart scorecards={scorecards} reports={allReports} height={310} />
+            <OpdBreakdownChart scorecards={scorecards} reports={[]} height={310} />
           </div>
 
           <div className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-white">
@@ -265,15 +435,39 @@ export default function InspektoratPage() {
         </div>
       ) : (
         <ReportsTable
-          reports={activeList}
+          reports={tableReports}
           categories={categories}
           districts={districts}
           villages={villages}
           units={units}
           showUnitColumn
-          showStatusFilter={tab === 'all'}
-          selectedReportId={tribunalReportId}
+          showStatusFilter={false}
+          selectedReportId={tribunalReport?.id ?? null}
           emptyMessage="Tidak ada laporan pada daftar ini."
+          serverMode={{
+            meta: reportsQuery.data?.meta ?? {
+              currentPage: tablePage,
+              lastPage: 1,
+              perPage: tablePerPage,
+              total: tableReports.length,
+            },
+            pageSize: tablePerPage,
+            search: tableSearch,
+            statusGroup: 'ALL',
+            sortBy: tableSort,
+            isLoading: reportsQuery.isFetching,
+            onPageChange: setTablePage,
+            onPageSizeChange: (nextSize) => {
+              setTablePerPage(nextSize);
+              setTablePage(1);
+            },
+            onSearchChange: setTableSearch,
+            onStatusGroupChange: () => {},
+            onSortChange: (nextSort) => {
+              setTableSort(nextSort);
+              setTablePage(1);
+            },
+          }}
           renderRowAction={(report) =>
             report.status === 'DISPUTED' ? (
               <TableActionButton
@@ -286,10 +480,7 @@ export default function InspektoratPage() {
                     aria-hidden="true"
                   />
                 }
-                onClick={() => {
-                  setTribunalReportId(report.id);
-                  setAuditNotes('');
-                }}
+                onClick={() => openTribunalFromReport(report)}
               >
                 Periksa
               </TableActionButton>
@@ -301,7 +492,7 @@ export default function InspektoratPage() {
       {/* Modal Pemeriksaan Bukti 3 Foto & Putusan Inspektorat */}
       <ModalDialog
         open={Boolean(activeReport)}
-        onClose={() => setTribunalReportId(null)}
+        onClose={() => setTribunalReport(null)}
         title={activeReport ? `Pemeriksaan Sanggahan ${activeReport.ticketCode}` : 'Pemeriksaan'}
         className="max-w-4xl"
       >
@@ -310,17 +501,19 @@ export default function InspektoratPage() {
             const before = activeReport.photos.find((p) => p.type === 'BEFORE');
             const after = [...activeReport.photos]
               .reverse()
-              .find((p) => p.type === 'AFTER' && p.cycle === activeReport.currentCycle);
+              .find((p) => p.type === 'AFTER' && p.cycle === activeReport.currentCycle)
+              ?? [...activeReport.photos].reverse().find((p) => p.type === 'AFTER');
             const disputePhoto = [...activeReport.photos]
               .reverse()
-              .find((p) => p.type === 'DISPUTE' && p.cycle === activeReport.currentCycle);
+              .find((p) => p.type === 'DISPUTE' && p.cycle === activeReport.currentCycle)
+              ?? [...activeReport.photos].reverse().find((p) => p.type === 'DISPUTE');
             const disputeRec = [...activeReport.disputes]
               .reverse()
               .find((d) => d.decision === 'PENDING');
 
             return (
               <div className="space-y-5 text-[15px]">
-                <div className="rounded-xl border border-[#DCE3EC] bg-[#F4F7FA] p-4 space-y-1.5">
+                <div className="space-y-1.5 rounded-xl border border-[#DCE3EC] bg-[#F4F7FA] p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusIndicator status={activeReport.status} />
                     {activeReport.geotagWarning && (
@@ -334,7 +527,7 @@ export default function InspektoratPage() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-3 text-[14px]">
+                <div className="grid grid-cols-1 gap-4 text-[14px] md:grid-cols-3">
                   <figure className="m-0 space-y-1.5">
                     <img
                       src={before?.url ?? '/images/drain-sidareja.jpg'}
@@ -342,7 +535,7 @@ export default function InspektoratPage() {
                       className="block aspect-[16/10] w-full rounded-xl border border-[#DCE3EC] object-cover"
                     />
                     <figcaption className="font-semibold text-[#112B44]">
-                      1. Kondisi Awal ({before ? formatWib(before.uploadedAt).split(',')[0] : 'tanpa tanggal'})
+                      1. Kondisi Awal ({before?.uploadedAt ? formatWib(before.uploadedAt).split(',')[0] : formatWib(activeReport.createdAt).split(',')[0]})
                     </figcaption>
                   </figure>
                   <figure className="m-0 space-y-1.5">

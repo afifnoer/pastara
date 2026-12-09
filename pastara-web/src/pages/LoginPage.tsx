@@ -9,8 +9,9 @@ import { PastaraLogo } from '@/components/brand/PastaraLogo';
 import { Button } from '@/components/ui/Button';
 import { FieldError, Input, PasswordInput } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
-import { getDefaultRouteForRole, useAuth } from '@/context/AuthContext';
+import { useAuth } from '@/context/AuthContext';
 import { DEMO_ACCOUNTS_INFO } from '@/data/cilacapSeed';
+import { resolvePostLoginRoute } from '@/lib/authRedirect';
 import { isLiveApiMode } from '@/services/httpClient';
 import { resetSimulationData } from '@/services/pastaraService';
 import { PastaraApiError } from '@/types/pastara';
@@ -59,7 +60,7 @@ export default function LoginPage() {
       const user = await login(values.email, values.password);
       notify(`Selamat datang, ${user.name}.`, 'success');
       const from = (location.state as { from?: string } | null)?.from;
-      navigate(from ?? getDefaultRouteForRole(user.role), { replace: true });
+      navigate(resolvePostLoginRoute(user.role, from), { replace: true });
     } catch (err) {
       setServerError(
         err instanceof PastaraApiError

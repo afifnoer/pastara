@@ -8,6 +8,10 @@ import { assertValidTransition } from '@/lib/stateMachine';
 import { STATUS_CONFIG } from '@/config/statuses';
 import {
   PastaraApiError,
+  type AdminAuditLogsFilter,
+  type AdminLocationDistrict,
+  type AdminReportsFilter,
+  type AdminUsersFilter,
   type AppNotification,
   type AuditActionType,
   type AuditLog,
@@ -17,6 +21,8 @@ import {
   type DashboardOverviewData,
   type District,
   type GlobalStats,
+  type InspectorateReportsFilter,
+  type InspectorateSummaryCounts,
   type NearbyMatch,
   type OfficerTasksFilter,
   type OpdScorecardRow,
@@ -1799,8 +1805,132 @@ export const mockPastaraService = {
     };
   },
 
+  async listInspectorateReports(filter: InspectorateReportsFilter = {}): Promise<{
+    reports: Report[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'INSPEKTORAT') {
+      throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Hanya Auditor Inspektorat yang dapat mengakses halaman ini.');
+    }
+
+    const q = filter.q?.trim().toLowerCase() ?? '';
+    const page = Math.max(1, filter.page ?? 1);
+    const perPage = Math.max(5, Math.min(50, filter.perPage ?? 10));
+    const finalStatuses: TicketStatus[] = ['REJECTED', 'VERIFIED_CLOSED', 'AUTO_VERIFIED_CLOSED', 'CLOSED_BY_AUDIT'];
+
+    const filtered = store.reports
+      .filter((r) => {
+        if (filter.tab === 'disputed' && r.status !== 'DISPUTED') return false;
+        if (filter.tab === 'sla_overdue' && (finalStatuses.includes(r.status) || !r.isSlaOverdue)) return false;
+        if (filter.tab === 'milestone_overdue' && (r.status !== 'BUDGET_SCHEDULED' || !r.isMilestoneOverdue)) {
+          return false;
+        }
+        if (filter.opdUnitId && r.opdUnitId !== filter.opdUnitId) return false;
+        if (filter.categoryId && r.categoryId !== filter.categoryId) return false;
+        if (q) {
+          return (
+            r.ticketCode.toLowerCase().includes(q) ||
+            r.title.toLowerCase().includes(q) ||
+            r.descriptionSanitized.toLowerCase().includes(q) ||
+            r.addressHint.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .map((r) => serializeReportForUser(r, me))
+      .sort((a, b) => {
+        if (filter.sort === 'oldest') {
+          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        }
+        if (filter.sort === 'sla') {
+          const aTime = a.slaDeadlineAt ? new Date(a.slaDeadlineAt).getTime() : Number.MAX_SAFE_INTEGER;
+          const bTime = b.slaDeadlineAt ? new Date(b.slaDeadlineAt).getTime() : Number.MAX_SAFE_INTEGER;
+          return aTime - bTime;
+        }
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+
+    const total = filtered.length;
+    const lastPage = Math.max(1, Math.ceil(total / perPage));
+    const currentPage = Math.min(page, lastPage);
+    return {
+      reports: filtered.slice((currentPage - 1) * perPage, currentPage * perPage),
+      meta: { currentPage, lastPage, perPage, total },
+      serverTime: getServerTimeIso(),
+    };
+  },
+
+  async getInspectorateScorecard(params: ScorecardQueryParams = {}): Promise<{
+    stats: GlobalStats;
+    summary: InspectorateSummaryCounts;
+    scorecards: OpdScorecardRow[];
+    serverTime: string;
+  }> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'INSPEKTORAT') {
+      throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Hanya Auditor Inspektorat yang dapat mengakses halaman ini.');
+    }
+
+    const reports = store.reports.filter((r) => {
+      if (!params.year && !params.month) return true;
+      const d = new Date(r.createdAt);
+      if (params.year && d.getFullYear() !== params.year) return false;
+      if (params.month && d.getMonth() + 1 !== params.month) return false;
+      return true;
+    });
+
+    const stats = computeGlobalStats(reports);
+    const scorecards = computeOpdScorecards(store.units, reports, store.auditLogs);
+    const scored = scorecards.filter((row) => row.complianceScore !== null);
+    const avgComplianceScore =
+      scored.length > 0
+        ? Math.round((scored.reduce((acc, row) => acc + (row.complianceScore ?? 0), 0) / scored.length) * 100) / 100
+        : null;
+
+    const finalStatuses: TicketStatus[] = ['REJECTED', 'VERIFIED_CLOSED', 'AUTO_VERIFIED_CLOSED', 'CLOSED_BY_AUDIT'];
+    const summary: InspectorateSummaryCounts = {
+      totalReports: reports.length,
+      secretReports: reports.filter((r) => r.isSecret).length,
+      disputedReports: reports.filter((r) => r.status === 'DISPUTED').length,
+      slaOverdueReports: reports.filter((r) => !finalStatuses.includes(r.status) && r.isSlaOverdue).length,
+      milestoneOverdueReports: reports.filter(
+        (r) => r.status === 'BUDGET_SCHEDULED' && r.isMilestoneOverdue,
+      ).length,
+      avgComplianceScore,
+    };
+
+    const sorted = [...scorecards].sort((a, b) => {
+      switch (params.sort) {
+        case 'compliance_desc':
+          return (b.complianceScore ?? -1) - (a.complianceScore ?? -1);
+        case 'overdue_desc':
+          return b.overdueCount - a.overdueCount;
+        case 'dispute_desc':
+          return (b.disputeRate ?? -1) - (a.disputeRate ?? -1);
+        case 'sla_asc':
+          return (a.slaComplianceRate ?? 999) - (b.slaComplianceRate ?? 999);
+        case 'name_asc':
+          return a.unitName.localeCompare(b.unitName);
+        default:
+          return (a.complianceScore ?? 999) - (b.complianceScore ?? 999);
+      }
+    });
+
+    return {
+      stats: { ...stats, avgComplianceScore },
+      summary,
+      scorecards: sorted,
+      serverTime: getServerTimeIso(),
+    };
+  },
+
   async inspektoratRuleDispute(input: {
     reportId: string;
+    disputeId?: string;
     decision: 'REOPEN' | 'CLOSE_VALID';
     auditNotes: string;
     reopenHours?: 24 | 48 | 72;
@@ -1927,9 +2057,318 @@ export const mockPastaraService = {
     };
   },
 
+  async listAdminReports(filter: AdminReportsFilter = {}): Promise<{
+    reports: Report[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') {
+      throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Hanya Super Admin yang dapat mengakses halaman ini.');
+    }
+
+    const groupStatuses: Record<BackendStatusGroup, TicketStatus[]> = {
+      NOT_STARTED: ['SUBMITTED', 'ROUTED_TO_UNIT'],
+      IN_PROGRESS: ['IN_PROGRESS', 'REOPENED_BY_AUDIT'],
+      WAITING_CONFIRM: ['PENDING_CITIZEN_SIGN_OFF', 'DISPUTED'],
+      BUDGET: ['BUDGET_SCHEDULED'],
+      DISPUTED: ['DISPUTED'],
+      DONE: ['VERIFIED_CLOSED', 'AUTO_VERIFIED_CLOSED', 'CLOSED_BY_AUDIT'],
+      REJECTED: ['REJECTED'],
+    };
+
+    const q = filter.q?.trim().toLowerCase() ?? '';
+    const page = Math.max(1, filter.page ?? 1);
+    const perPage = Math.max(5, Math.min(50, filter.perPage ?? 10));
+
+    const filtered = store.reports
+      .filter((r) => {
+        if (filter.statusGroup) {
+          if (!groupStatuses[filter.statusGroup].includes(r.status)) return false;
+        }
+        if (filter.categoryId && r.categoryId !== filter.categoryId) return false;
+        if (filter.opdUnitId && r.opdUnitId !== filter.opdUnitId) return false;
+        if (filter.districtId && r.districtId !== filter.districtId) return false;
+        if (filter.overdueOnly && !r.isSlaOverdue && !r.isMilestoneOverdue) return false;
+        if (q) {
+          return (
+            r.ticketCode.toLowerCase().includes(q) ||
+            r.title.toLowerCase().includes(q) ||
+            r.descriptionSanitized.toLowerCase().includes(q) ||
+            r.addressHint.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .map((r) => serializeReportForUser(r, me))
+      .sort((a, b) => {
+        if (filter.sort === 'oldest') {
+          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        }
+        if (filter.sort === 'sla') {
+          const aTime = a.slaDeadlineAt ? new Date(a.slaDeadlineAt).getTime() : Number.MAX_SAFE_INTEGER;
+          const bTime = b.slaDeadlineAt ? new Date(b.slaDeadlineAt).getTime() : Number.MAX_SAFE_INTEGER;
+          return aTime - bTime;
+        }
+        return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+      });
+
+    const total = filtered.length;
+    const lastPage = Math.max(1, Math.ceil(total / perPage));
+    const currentPage = Math.min(page, lastPage);
+    return {
+      reports: filtered.slice((currentPage - 1) * perPage, currentPage * perPage),
+      meta: { currentPage, lastPage, perPage, total },
+      serverTime: getServerTimeIso(),
+    };
+  },
+
+  async listAdminUsers(filter: AdminUsersFilter = {}): Promise<{
+    users: User[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') {
+      throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Hanya Super Admin yang dapat mengakses halaman ini.');
+    }
+
+    const q = filter.q?.trim().toLowerCase() ?? '';
+    const page = Math.max(1, filter.page ?? 1);
+    const perPage = Math.max(5, Math.min(50, filter.perPage ?? 20));
+
+    const filtered = store.users.filter((u) => {
+      if (filter.role && u.role !== filter.role) return false;
+      if (filter.opdUnitId && u.opdUnitId !== filter.opdUnitId) return false;
+      if (filter.isActive !== undefined && u.isActive !== filter.isActive) return false;
+      if (q) {
+        return (
+          u.name.toLowerCase().includes(q) ||
+          u.email.toLowerCase().includes(q) ||
+          (u.phone?.toLowerCase().includes(q) ?? false)
+        );
+      }
+      return true;
+    });
+
+    const total = filtered.length;
+    const lastPage = Math.max(1, Math.ceil(total / perPage));
+    const currentPage = Math.min(page, lastPage);
+    return {
+      users: filtered.slice((currentPage - 1) * perPage, currentPage * perPage),
+      meta: { currentPage, lastPage, perPage, total },
+      serverTime: getServerTimeIso(),
+    };
+  },
+
+  async listAdminAuditLogs(filter: AdminAuditLogsFilter = {}): Promise<{
+    auditLogs: AuditLog[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN' && me.role !== 'INSPEKTORAT') {
+      throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
+    }
+
+    const q = filter.q?.trim().toLowerCase() ?? '';
+    const page = Math.max(1, filter.page ?? 1);
+    const perPage = Math.max(5, Math.min(50, filter.perPage ?? 20));
+
+    const filtered = store.auditLogs.filter((l) => {
+      if (filter.actorRole && l.actorRole !== filter.actorRole) return false;
+      if (filter.actionType && l.actionType !== filter.actionType) return false;
+      if (q) {
+        return (
+          (l.ticketCode?.toLowerCase().includes(q) ?? false) ||
+          l.actorLabel.toLowerCase().includes(q) ||
+          l.note.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+
+    const total = filtered.length;
+    const lastPage = Math.max(1, Math.ceil(total / perPage));
+    const currentPage = Math.min(page, lastPage);
+    return {
+      auditLogs: filtered.slice((currentPage - 1) * perPage, currentPage * perPage),
+      meta: { currentPage, lastPage, perPage, total },
+      serverTime: getServerTimeIso(),
+    };
+  },
+
+  async superAdminListUnits(): Promise<OpdUnit[]> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
+    return [...store.units];
+  },
+
+  async superAdminListCategories(): Promise<Category[]> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
+    return [...store.categories];
+  },
+
+  async superAdminListLocations(): Promise<{
+    locations: AdminLocationDistrict[];
+    serverTime: string;
+  }> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') {
+      throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
+    }
+    const locations: AdminLocationDistrict[] = store.districts.map((d) => ({
+      id: d.id,
+      code: d.code ?? d.name.slice(0, 6).toUpperCase().replace(/[^A-Z0-9]/g, ''),
+      name: d.name,
+      lat: d.lat,
+      lng: d.lng,
+      villages: store.villages
+        .filter((v) => v.districtId === d.id)
+        .map((v) => ({
+          id: v.id,
+          districtId: v.districtId,
+          opdUnitId: v.opdUnitId,
+          opdUnitName: v.opdUnitId
+            ? (store.units.find((u) => u.id === v.opdUnitId)?.name ?? null)
+            : null,
+          name: v.name,
+          kind: v.kind,
+        })),
+    }));
+    return { locations, serverTime: getServerTimeIso() };
+  },
+
+  async superAdminCreateDistrict(input: {
+    name: string;
+    code: string;
+    lat?: number | null;
+    lng?: number | null;
+  }): Promise<District> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
+    const code = input.code.trim().toUpperCase();
+    if (store.districts.some((d) => (d.code ?? '').toUpperCase() === code)) {
+      throw new PastaraApiError(422, 'DUPLICATE_DISTRICT', 'Kode kecamatan sudah terdaftar.');
+    }
+    const district: District = {
+      id: `dist-${Date.now()}`,
+      code,
+      name: input.name.trim(),
+      lat: input.lat ?? -7.7188,
+      lng: input.lng ?? 109.0154,
+    };
+    store.districts.push(district);
+    addAudit(store, {
+      reportId: null,
+      actorId: me.id,
+      actorRole: 'SUPER_ADMIN',
+      actorLabel: 'Super Admin',
+      actionType: 'UNIT_UPDATED',
+      note: `Kecamatan baru ${district.name} (${code}) ditambahkan.`,
+    });
+    saveStore(store);
+    return { ...district };
+  },
+
+  async superAdminUpdateDistrict(input: {
+    id: string;
+    name: string;
+    code: string;
+    lat?: number | null;
+    lng?: number | null;
+  }): Promise<District> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
+    const district = store.districts.find((d) => d.id === input.id);
+    if (!district) throw new PastaraApiError(404, 'NOT_FOUND', 'Kecamatan tidak ditemukan.');
+    district.name = input.name.trim();
+    district.code = input.code.trim().toUpperCase();
+    if (input.lat !== undefined && input.lat !== null) district.lat = input.lat;
+    if (input.lng !== undefined && input.lng !== null) district.lng = input.lng;
+    addAudit(store, {
+      reportId: null,
+      actorId: me.id,
+      actorRole: 'SUPER_ADMIN',
+      actorLabel: 'Super Admin',
+      actionType: 'UNIT_UPDATED',
+      note: `Data Kecamatan ${district.name} (${district.code}) diperbarui.`,
+    });
+    saveStore(store);
+    return { ...district };
+  },
+
+  async superAdminCreateVillage(input: {
+    districtId: string;
+    name: string;
+    kind: 'DESA' | 'KELURAHAN';
+    opdUnitId?: string | null;
+  }): Promise<Village> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
+    const village: Village = {
+      id: `vil-${Date.now()}`,
+      districtId: input.districtId,
+      name: input.name.trim(),
+      kind: input.kind,
+      opdUnitId: input.opdUnitId || null,
+    };
+    store.villages.push(village);
+    addAudit(store, {
+      reportId: null,
+      actorId: me.id,
+      actorRole: 'SUPER_ADMIN',
+      actorLabel: 'Super Admin',
+      actionType: 'UNIT_UPDATED',
+      note: `Wilayah ${village.kind} ${village.name} ditambahkan.`,
+    });
+    saveStore(store);
+    return { ...village };
+  },
+
+  async superAdminUpdateVillage(input: {
+    id: string;
+    districtId: string;
+    name: string;
+    kind: 'DESA' | 'KELURAHAN';
+    opdUnitId?: string | null;
+  }): Promise<Village> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
+    const village = store.villages.find((v) => v.id === input.id);
+    if (!village) throw new PastaraApiError(404, 'NOT_FOUND', 'Desa/Kelurahan tidak ditemukan.');
+    village.districtId = input.districtId;
+    village.name = input.name.trim();
+    village.kind = input.kind;
+    village.opdUnitId = input.opdUnitId || null;
+    addAudit(store, {
+      reportId: null,
+      actorId: me.id,
+      actorRole: 'SUPER_ADMIN',
+      actorLabel: 'Super Admin',
+      actionType: 'UNIT_UPDATED',
+      note: `Data ${village.kind} ${village.name} diperbarui.`,
+    });
+    saveStore(store);
+    return { ...village };
+  },
+
   async superAdminCreateUser(input: {
     name: string;
     email: string;
+    phone?: string | null;
+    password?: string;
     role: 'ADMIN_UNIT' | 'PETUGAS' | 'INSPEKTORAT';
     opdUnitId: string | null;
   }): Promise<{ user: User; tempPassword: string }> {
@@ -1943,11 +2382,12 @@ export const mockPastaraService = {
     if ((input.role === 'ADMIN_UNIT' || input.role === 'PETUGAS') && !input.opdUnitId) {
       throw new PastaraApiError(422, 'UNIT_REQUIRED', 'Admin Unit dan Petugas wajib terikat pada satu unit kerja.');
     }
-    const tempPassword = `Pst${Math.random().toString(36).slice(2, 8)}9`;
+    const tempPassword = input.password?.trim() || `Pst${Math.random().toString(36).slice(2, 8).padEnd(6, 'x')}9`;
     const user: User = {
       id: `usr-${Date.now()}`,
       name: input.name.trim(),
       email: normalized,
+      phone: input.phone?.trim() || undefined,
       role: input.role,
       opdUnitId: input.role === 'INSPEKTORAT' ? null : input.opdUnitId,
       isActive: true,
@@ -1970,6 +2410,7 @@ export const mockPastaraService = {
   async superAdminUpdateUser(input: {
     userId: string;
     name: string;
+    phone?: string | null;
     role: 'WARGA' | 'ADMIN_UNIT' | 'PETUGAS' | 'INSPEKTORAT';
     opdUnitId: string | null;
   }): Promise<User> {
@@ -1999,6 +2440,9 @@ export const mockPastaraService = {
       }
     }
     target.name = input.name.trim() || target.name;
+    if (input.phone !== undefined) {
+      target.phone = input.phone?.trim() || undefined;
+    }
     target.role = input.role;
     target.opdUnitId =
       input.role === 'ADMIN_UNIT' || input.role === 'PETUGAS' ? input.opdUnitId : null;
@@ -2020,7 +2464,7 @@ export const mockPastaraService = {
     if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
     const target = store.users.find((u) => u.id === userId);
     if (!target) throw new PastaraApiError(404, 'NOT_FOUND', 'Pengguna tidak ditemukan.');
-    const tempPassword = `Pst${Math.random().toString(36).slice(2, 8)}8`;
+    const tempPassword = `Pst${Math.random().toString(36).slice(2, 8).padEnd(6, 'x')}8`;
     store.passwords[target.email.toLowerCase()] = tempPassword;
     addAudit(store, {
       reportId: null,
@@ -2034,7 +2478,7 @@ export const mockPastaraService = {
     return { user: { ...target }, tempPassword };
   },
 
-  async superAdminToggleUserActive(userId: string): Promise<User> {
+  async superAdminToggleUserActive(userId: string, nextIsActive?: boolean): Promise<User> {
     const store = loadStore();
     const me = requireAuth(store);
     if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
@@ -2042,7 +2486,8 @@ export const mockPastaraService = {
     if (!target) throw new PastaraApiError(404, 'NOT_FOUND', 'Pengguna tidak ditemukan.');
     if (target.id === me.id) throw new PastaraApiError(409, 'SELF_DEACTIVATE', 'Tidak dapat menonaktifkan akun sendiri.');
 
-    if (target.isActive && target.role === 'PETUGAS') {
+    const desired = nextIsActive ?? !target.isActive;
+    if (!desired && target.role === 'PETUGAS') {
       const hasActiveTasks = store.reports.some(
         (r) =>
           r.assignedOfficerId === target.id &&
@@ -2057,7 +2502,7 @@ export const mockPastaraService = {
       }
     }
 
-    target.isActive = !target.isActive;
+    target.isActive = desired;
     const action: AuditActionType = target.isActive ? 'USER_UPDATED' : 'USER_DEACTIVATED';
     addAudit(store, {
       reportId: null,
@@ -2206,13 +2651,14 @@ export const mockPastaraService = {
     return { ...unit };
   },
 
-  async superAdminToggleUnitActive(unitId: string): Promise<OpdUnit> {
+  async superAdminToggleUnitActive(unitId: string, nextIsActive?: boolean): Promise<OpdUnit> {
     const store = loadStore();
     const me = requireAuth(store);
     if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
     const unit = store.units.find((u) => u.id === unitId);
     if (!unit) throw new PastaraApiError(404, 'NOT_FOUND', 'Unit kerja tidak ditemukan.');
-    if (unit.isActive) {
+    const desired = nextIsActive ?? !unit.isActive;
+    if (!desired) {
       const hasActive = store.reports.some(
         (r) =>
           r.opdUnitId === unit.id &&
@@ -2226,7 +2672,7 @@ export const mockPastaraService = {
         );
       }
     }
-    unit.isActive = !unit.isActive;
+    unit.isActive = desired;
     addAudit(store, {
       reportId: null,
       actorId: me.id,
