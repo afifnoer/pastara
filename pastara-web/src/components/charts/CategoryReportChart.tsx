@@ -9,11 +9,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type { Category, Report } from '@/types/pastara';
+import type { Category, DashboardOverviewData, Report } from '@/types/pastara';
 
 interface CategoryReportChartProps {
   reports: Report[];
   categories: Category[];
+  byCategory?: DashboardOverviewData['byCategory'];
+  totalReports?: number;
   title?: string;
   subtitle?: string;
 }
@@ -21,10 +23,22 @@ interface CategoryReportChartProps {
 export function CategoryReportChart({
   reports,
   categories,
+  byCategory,
+  totalReports,
   title = 'Distribusi per Kategori',
   subtitle = 'Jumlah laporan berdasarkan kategori masalah.',
 }: CategoryReportChartProps) {
   const data = useMemo(() => {
+    if (byCategory) {
+      return [...byCategory]
+        .map((item) => ({
+          id: item.categoryId,
+          name: item.shortName || item.name,
+          total: item.count,
+        }))
+        .sort((a, b) => b.total - a.total);
+    }
+
     const counts = new Map<string, number>();
     reports.forEach((r) => {
       counts.set(r.categoryId, (counts.get(r.categoryId) ?? 0) + 1);
@@ -36,8 +50,9 @@ export function CategoryReportChart({
         total: counts.get(cat.id) ?? 0,
       }))
       .sort((a, b) => b.total - a.total);
-  }, [reports, categories]);
+  }, [reports, categories, byCategory]);
 
+  const effectiveTotal = totalReports ?? (byCategory ? data.reduce((s, d) => s + d.total, 0) : reports.length);
   const maxCount = Math.max(1, ...data.map((d) => d.total));
 
   return (
@@ -47,7 +62,7 @@ export function CategoryReportChart({
         <p className="mt-0.5 mb-0 text-[13px] text-[#64748B]">{subtitle}</p>
       </figcaption>
 
-      {reports.length === 0 ? (
+      {effectiveTotal === 0 ? (
         <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-8 text-center text-[13.5px] text-[#64748B]">
           Belum ada laporan tercatat pada lingkup ini.
         </div>

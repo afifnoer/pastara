@@ -7,6 +7,7 @@ import {
 import {
   mapAuditLog,
   mapCategory,
+  mapDashboardOverview,
   mapDistrict,
   mapNotification,
   mapOpdUnit,
@@ -15,6 +16,7 @@ import {
   mapUser,
   mapVillage,
   type RawCategoryResource,
+  type RawDashboardOverviewResponse,
   type RawDistrictResource,
   type RawNotificationResource,
   type RawOpdUnitResource,
@@ -29,17 +31,22 @@ import {
   type AppNotification,
   type AuditLog,
   type Category,
+  type CitizenReportsFilter,
+  type DashboardOverviewData,
   type District,
   type GlobalStats,
+  type NearbyMatch,
   type OpdScorecardRow,
   type OpdUnit,
   type PaginationMeta,
   type PublicReportsFilter,
+  type RatingSubmissionResult,
   type Report,
   type ScorecardQueryParams,
   type UpvoteResult,
   type User,
   type Village,
+  type WatchResult,
 } from '@/types/pastara';
 
 export type PastaraServiceContract = typeof mockPastaraService;
@@ -264,7 +271,7 @@ export const livePastaraService: PastaraServiceContract = {
         q: filter.q?.trim() || undefined,
         category_id: filter.categoryId || undefined,
         status: filter.status || undefined,
-        status_group: !filter.status ? filter.statusGroup || undefined : undefined,
+        status_group: !filter.status && filter.statusGroup ? filter.statusGroup.toLowerCase() : undefined,
         opd_unit_id: filter.opdUnitId || undefined,
         district_id: filter.districtId || undefined,
         overdue_only: filter.overdueOnly ? 1 : undefined,
@@ -296,7 +303,7 @@ export const livePastaraService: PastaraServiceContract = {
       query: {
         category_id: filter.categoryId || undefined,
         status: filter.status || undefined,
-        status_group: !filter.status ? filter.statusGroup || undefined : undefined,
+        status_group: !filter.status && filter.statusGroup ? filter.statusGroup.toLowerCase() : undefined,
         opd_unit_id: filter.opdUnitId || undefined,
         district_id: filter.districtId || undefined,
         overdue_only: filter.overdueOnly ? 1 : undefined,
@@ -425,10 +432,102 @@ export const livePastaraService: PastaraServiceContract = {
   },
 
   // =========================================================================
-  // Fase 3 — M03 & M06 Citizen Reporting, Escrow Sign-Off & Rating
+  // Fase 3 — M03 & M06 Citizen Reporting, Dashboard Overview, Sign-Off & Rating
   // =========================================================================
-  checkNearbyDuplicates: () => notImplementedYet('checkNearbyDuplicates'),
-  createReport: () => notImplementedYet('createReport'),
+  async checkNearbyDuplicates(params: {
+    categoryId: string;
+    latitude: number;
+    longitude: number;
+  }): Promise<NearbyMatch[]> {
+    const res = await apiRequest<{
+      radius_m: number;
+      matches: Array<RawReportResource & { distance_m: number }>;
+    }>('/reports/nearby', {
+      query: {
+        category_id: params.categoryId,
+        latitude: params.latitude,
+        longitude: params.longitude,
+      },
+    });
+    const serverTime = syncServerTime(res.serverTime);
+
+    return (res.data.matches ?? []).map((item) => ({
+      report: mapReport(item, serverTime),
+      distanceMeters: Number(item.distance_m ?? 0),
+    }));
+  },
+
+  async createReport(input: {
+    categoryId: string;
+    districtId: string;
+    villageId: string;
+    latitude: number;
+    longitude: number;
+    addressHint: string;
+    title?: string;
+    description: string;
+    isSecret: boolean;
+    photoDataUrls: string[];
+    photoFiles?: File[];
+  }): Promise<{ report: Report; secretToken?: string }> {
+    const files = input.photoFiles ?? [];
+    if (files.length < 1 || files.length > 3) {
+      throw new PastaraApiError(
+        422,
+        'VALIDATION_ERROR',
+        'Wajib mengunggah 1 sampai 3 file foto kondisi lapangan (JPG/PNG/WEBP).',
+      );
+    }
+
+    const formData = new FormData();
+    formData.append('category_id', String(input.categoryId));
+    formData.append('district_id', String(input.districtId));
+    formData.append('village_id', String(input.villageId));
+    formData.append('latitude', String(input.latitude));
+    formData.append('longitude', String(input.longitude));
+    if (input.addressHint.trim()) {
+      formData.append('address_detail', input.addressHint.trim());
+    }
+    if (input.title?.trim()) {
+      formData.append('title', input.title.trim());
+    }
+    formData.append('description', input.description.trim());
+    formData.append('is_secret', input.isSecret ? '1' : '0');
+    for (const file of files) {
+      formData.append('photos[]', file);
+    }
+
+    const res = await apiRequest<
+      RawReportResource & {
+        secret_token?: string;
+      }
+    >('/reports', {
+      method: 'POST',
+      formData,
+    });
+    const serverTime = syncServerTime(res.serverTime);
+
+    const mapped = mapReport(
+      {
+        ...res.data,
+        title: res.data.title ?? input.title?.trim() ?? 'Laporan Warga',
+        category: res.data.category ?? { id: input.categoryId },
+        location: res.data.location ?? {
+          latitude: input.latitude,
+          longitude: input.longitude,
+          district: { id: input.districtId },
+          village: { id: input.villageId },
+          address_detail: input.addressHint.trim() || null,
+        },
+      },
+      serverTime,
+    );
+
+    return {
+      report: mapped,
+      secretToken: res.data.secret_token,
+    };
+  },
 
   async upvoteReport(reportId: string): Promise<UpvoteResult> {
     const res = await apiRequest<{
@@ -448,10 +547,172 @@ export const livePastaraService: PastaraServiceContract = {
       isWatching: Boolean(res.data.is_watching),
     };
   },
-  toggleWatchReport: () => notImplementedYet('toggleWatchReport'),
-  getWargaDashboard: () => notImplementedYet('getWargaDashboard'),
-  submitCitizenSignOff: () => notImplementedYet('submitCitizenSignOff'),
-  submitMicroRating: () => notImplementedYet('submitMicroRating'),
+
+  async toggleWatchReport(reportId: string, isWatching = false): Promise<WatchResult> {
+    const res = await apiRequest<{
+      report_id: number | string;
+      ticket_code: string;
+      is_watching: boolean;
+    }>(`/reports/${encodeURIComponent(reportId)}/watch`, {
+      method: 'PATCH',
+      body: {
+        is_watching: isWatching,
+      },
+    });
+    syncServerTime(res.serverTime);
+
+    return {
+      reportId: String(res.data.report_id),
+      ticketCode: res.data.ticket_code,
+      isWatching: Boolean(res.data.is_watching),
+    };
+  },
+
+  async getDashboardOverview(days = 10): Promise<DashboardOverviewData> {
+    const res = await apiRequest<RawDashboardOverviewResponse>('/dashboard/overview', {
+      query: { days },
+    });
+    syncServerTime(res.serverTime);
+    return mapDashboardOverview(res.data);
+  },
+
+  async listCitizenReports(filter: CitizenReportsFilter): Promise<{
+    reports: Report[];
+    meta: PaginationMeta;
+    serverTime: string;
+  }> {
+    const res = await apiRequest<RawReportResource[]>('/citizen/reports', {
+      query: {
+        tab: filter.tab,
+        q: filter.q?.trim() || undefined,
+        status_group: filter.statusGroup ? filter.statusGroup.toLowerCase() : undefined,
+        sort: filter.sort === 'oldest' ? 'oldest' : 'latest',
+        page: filter.page ?? 1,
+        per_page: filter.perPage ?? 10,
+      },
+    });
+    const serverTime = syncServerTime(res.serverTime);
+    const reports = (res.data ?? []).map((raw) => mapReport(raw, serverTime));
+    const meta: PaginationMeta = res.meta ?? {
+      currentPage: filter.page ?? 1,
+      lastPage: 1,
+      perPage: filter.perPage ?? 10,
+      total: reports.length,
+    };
+
+    return { reports, meta, serverTime };
+  },
+
+  async getWargaDashboard(): Promise<{ own: Report[]; watched: Report[]; serverTime: string }> {
+    const [ownRes, watchedRes] = await Promise.all([
+      apiRequest<RawReportResource[]>('/citizen/reports', {
+        query: { tab: 'mine', per_page: 50, sort: 'latest' },
+      }),
+      apiRequest<RawReportResource[]>('/citizen/reports', {
+        query: { tab: 'watching', per_page: 50, sort: 'latest' },
+      }),
+    ]);
+    const serverTime = syncServerTime(ownRes.serverTime ?? watchedRes.serverTime);
+
+    return {
+      own: (ownRes.data ?? []).map((raw) => mapReport(raw, serverTime)),
+      watched: (watchedRes.data ?? []).map((raw) => mapReport(raw, serverTime)),
+      serverTime,
+    };
+  },
+
+  async submitCitizenSignOff(input: {
+    reportId: string;
+    ticketCode?: string;
+    decision: 'APPROVE' | 'REJECT';
+    reason?: string;
+    counterPhotos?: string[];
+    counterPhotoFiles?: File[];
+    secretToken?: string;
+  }): Promise<Report> {
+    const code = (input.ticketCode ?? input.reportId).trim().toUpperCase();
+    const cleanToken = input.secretToken?.trim().toUpperCase();
+
+    if (input.decision === 'APPROVE') {
+      const res = await apiRequest<RawReportResource>(
+        `/reports/${encodeURIComponent(code)}/sign-off/approve`,
+        {
+          method: 'POST',
+          body: cleanToken ? { secret_token: cleanToken } : {},
+        },
+      );
+      const serverTime = syncServerTime(res.serverTime);
+      return mapReport(res.data, serverTime);
+    }
+
+    const files = input.counterPhotoFiles ?? [];
+    if (files.length < 1 || files.length > 3) {
+      throw new PastaraApiError(
+        422,
+        'VALIDATION_ERROR',
+        'Wajib mengunggah 1 sampai 3 foto kondisi lapangan terbaru untuk mengajukan veto.',
+      );
+    }
+
+    const formData = new FormData();
+    formData.append('reason', (input.reason ?? '').trim());
+    for (const file of files) {
+      formData.append('photos[]', file);
+    }
+    if (cleanToken) {
+      formData.append('secret_token', cleanToken);
+    }
+
+    const res = await apiRequest<RawReportResource>(
+      `/reports/${encodeURIComponent(code)}/sign-off/reject`,
+      {
+        method: 'POST',
+        formData,
+      },
+    );
+    const serverTime = syncServerTime(res.serverTime);
+    return mapReport(res.data, serverTime);
+  },
+
+  async submitMicroRating(input: {
+    reportId: string;
+    ticketCode?: string;
+    speedScore: number;
+    physicalQualityScore: number;
+    comment?: string;
+    secretToken?: string;
+  }): Promise<RatingSubmissionResult> {
+    const code = (input.ticketCode ?? input.reportId).trim().toUpperCase();
+    const cleanToken = input.secretToken?.trim().toUpperCase();
+    const trimmedComment = input.comment?.trim();
+
+    const res = await apiRequest<{
+      report_id: number | string;
+      ticket_code: string;
+      speed_score: number;
+      physical_quality_score: number;
+      comment?: string | null;
+      created_at: string;
+    }>(`/reports/${encodeURIComponent(code)}/rating`, {
+      method: 'POST',
+      body: {
+        speed_score: input.speedScore,
+        physical_quality_score: input.physicalQualityScore,
+        comment: trimmedComment ? trimmedComment : null,
+        ...(cleanToken ? { secret_token: cleanToken } : {}),
+      },
+    });
+    syncServerTime(res.serverTime);
+
+    return {
+      reportId: String(res.data.report_id),
+      ticketCode: res.data.ticket_code,
+      speedScore: Number(res.data.speed_score),
+      physicalQualityScore: Number(res.data.physical_quality_score),
+      comment: res.data.comment ?? undefined,
+      createdAt: res.data.created_at,
+    };
+  },
 
   // =========================================================================
   // Fase 4 — M04 Admin Unit
