@@ -6,6 +6,8 @@ import {
   getAuthToken,
   isLiveApiMode,
   onUnauthorized,
+  resolveApiBaseUrl,
+  resolveApiMode,
   setApiModeOverride,
   setAuthToken,
 } from '@/services/httpClient';
@@ -41,6 +43,28 @@ describe('Fase 0 — httpClient', () => {
     expect(isLiveApiMode()).toBe(true);
     setApiModeOverride('mock');
     expect(isLiveApiMode()).toBe(false);
+  });
+
+  it('prefers runtime window.__PASTARA_ENV__ over build-time Vite env for Docker/Dokploy', () => {
+    expect(
+      resolveApiMode({ VITE_API_MODE: 'live' }, { VITE_API_MODE: 'mock' }),
+    ).toBe('live');
+    expect(
+      resolveApiMode({}, { VITE_API_MODE: 'live' }),
+    ).toBe('live');
+    expect(
+      resolveApiMode({}, {}),
+    ).toBe('mock');
+
+    expect(
+      resolveApiBaseUrl(
+        { VITE_API_BASE_URL: 'https://staging.afiefnoer.my.id/api/v1/' },
+        { VITE_API_BASE_URL: 'http://localhost:8000/api/v1' },
+      ),
+    ).toBe('https://staging.afiefnoer.my.id/api/v1');
+    expect(
+      resolveApiBaseUrl({}, { VITE_API_BASE_URL: '/api/v1/' }),
+    ).toBe('/api/v1');
   });
 
   it('attaches Bearer token, serializes query params, and parses ApiResponse envelope + pagination meta', async () => {
