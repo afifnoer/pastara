@@ -233,6 +233,39 @@ dialog.pastara-dialog::backdrop {
   }
 }
 
+.pastara-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background-color: #112B44;
+  color: #FFFFFF;
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 12px;
+  border: 2.5px solid #FFFFFF;
+  box-shadow: 0 0 0 3px rgba(17, 43, 68, 0.22), 0 6px 14px rgba(17, 43, 68, 0.28);
+  transition: transform 0.15s ease;
+}
+
+.pastara-cluster:hover {
+  transform: scale(1.08);
+}
+
+.pastara-map-tooltip.leaflet-tooltip {
+  background: #FFFFFF;
+  border: 1px solid #DCE3EC;
+  border-radius: 10px;
+  color: #112B44;
+  padding: 8px 10px;
+  box-shadow: 0 10px 26px -8px rgba(17, 43, 68, 0.24);
+  font-family: var(--font-sans);
+}
+
+.pastara-map-tooltip.leaflet-tooltip-top::before {
+  border-top-color: #FFFFFF;
+}
+
 .marker-cluster-small,
 .marker-cluster-medium,
 .marker-cluster-large {
