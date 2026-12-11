@@ -23,6 +23,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -137,4 +138,55 @@ it('rejects UPDATE and DELETE on audit_logs via PostgreSQL trigger trg_audit_log
         ->toThrow(LogicException::class);
 
     expect(AuditLog::find($log->id))->not->toBeNull();
+});
+
+it('publishes authentic WebP photos, valid RKA PDFs, full 24-district coverage, and complete audit lifecycles', function (): void {
+    Storage::fake('public');
+
+    $this->seed(CilacapSimulationSeeder::class);
+
+    $disk = Storage::disk('public');
+
+    // Every seeded report photo & thumbnail exists and is a genuine multi-KB WebP asset
+    $photos = ReportPhoto::all();
+    expect($photos)->not->toBeEmpty();
+
+    foreach ($photos as $photo) {
+        $disk->assertExists($photo->file_path);
+        $disk->assertExists($photo->thumbnail_path);
+
+        $fullBytes = (string) $disk->get($photo->file_path);
+        $thumbBytes = (string) $disk->get($photo->thumbnail_path);
+
+        expect(strlen($fullBytes))->toBeGreaterThan(5000)
+            ->and(substr($fullBytes, 0, 4))->toBe('RIFF')
+            ->and(substr($fullBytes, 8, 4))->toBe('WEBP')
+            ->and(strlen($thumbBytes))->toBeGreaterThan(2000)
+            ->and(substr($thumbBytes, 0, 4))->toBe('RIFF')
+            ->and(substr($thumbBytes, 8, 4))->toBe('WEBP');
+    }
+
+    // Valid readable RKA PDF document exists with page content
+    $pdfPath = 'documents/2026/11/rka-dpupr-sadabumi-2027.pdf';
+    $disk->assertExists($pdfPath);
+    $pdfBytes = (string) $disk->get($pdfPath);
+    expect($pdfBytes)->toStartWith('%PDF-1.4')
+        ->and($pdfBytes)->toContain('/Type /Page')
+        ->and($pdfBytes)->toContain('RKA-DPUPR-2027-014');
+
+    // All 24 Cilacap districts & all 8 active OPD/Desa units have seeded reports + cached scorecards
+    $coveredDistricts = Report::query()->distinct('district_id')->count('district_id');
+    expect($coveredDistricts)->toBe(24);
+
+    foreach (OpdUnit::active()->get() as $unit) {
+        $unitReports = Report::query()->where('opd_unit_id', $unit->id)->count();
+        expect($unitReports)->toBeGreaterThan(0, "Unit {$unit->code} has no seeded reports")
+            ->and($unit->cached_compliance_score)->not->toBeNull("Unit {$unit->code} missing cached compliance score");
+    }
+
+    // No generic boilerplate titles and complete chronological audit timelines for non-routed tickets
+    expect(Report::query()->where('title', 'like', '%#0%')->count())->toBe(0);
+
+    $closedSample = Report::with('auditLogs')->where('status', ReportStatus::VERIFIED_CLOSED->value)->firstOrFail();
+    expect($closedSample->auditLogs->count())->toBeGreaterThanOrEqual(5);
 });
