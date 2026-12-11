@@ -67,6 +67,7 @@ export interface User {
   role: Exclude<UserRole, 'GUEST'>;
   opdUnitId: string | null;
   isActive: boolean;
+  activeTasksCount?: number;
   createdAt: string;
 }
 
@@ -75,7 +76,10 @@ export interface OpdUnit {
   code: string;
   name: string;
   level: UnitLevel;
+  description?: string | null;
   villageId?: string | null;
+  usersCount?: number;
+  reportsCount?: number;
   isActive: boolean;
 }
 
@@ -86,15 +90,18 @@ export interface Category {
   shortName: string;
   description: string;
   defaultUnitId: string;
+  routeByVillage?: boolean;
   slaHours: 24 | 48 | 72;
   issueType: IssueType;
   duplicateRadiusMeters: number;
   geotagToleranceMeters: number;
   recommendSecret: boolean;
+  isActive?: boolean;
 }
 
 export interface District {
   id: string;
+  code?: string;
   name: string;
   lat: number;
   lng: number;
@@ -195,6 +202,213 @@ export interface AppNotification {
   createdAt: string;
 }
 
+export interface ReportPermissions {
+  canUpvote: boolean;
+  canSignOff: boolean;
+  canRate: boolean;
+}
+
+export interface PhotoUploadItem {
+  file?: File;
+  previewUrl: string;
+}
+
+export interface PaginationMeta {
+  currentPage: number;
+  lastPage: number;
+  perPage: number;
+  total: number;
+}
+
+export interface UpvoteResult {
+  reportId: string;
+  ticketCode: string;
+  upvoteCount: number;
+  isWatching: boolean;
+}
+
+export interface WatchResult {
+  reportId: string;
+  ticketCode: string;
+  isWatching: boolean;
+}
+
+export interface RatingSubmissionResult {
+  reportId: string;
+  ticketCode: string;
+  speedScore: number;
+  physicalQualityScore: number;
+  comment?: string;
+  createdAt: string;
+}
+
+export type BackendStatusGroup =
+  | 'NOT_STARTED'
+  | 'IN_PROGRESS'
+  | 'WAITING_CONFIRM'
+  | 'BUDGET'
+  | 'DISPUTED'
+  | 'DONE'
+  | 'REJECTED';
+
+export interface PublicReportsFilter {
+  q?: string;
+  categoryId?: string;
+  status?: TicketStatus;
+  statusGroup?: BackendStatusGroup;
+  opdUnitId?: string;
+  districtId?: string;
+  overdueOnly?: boolean;
+  hasAfterPhoto?: boolean;
+  sortBy?: 'newest' | 'upvotes' | 'sla';
+  page?: number;
+  perPage?: number;
+}
+
+export interface CitizenReportsFilter {
+  tab: 'mine' | 'watching';
+  q?: string;
+  statusGroup?: BackendStatusGroup;
+  sort?: 'newest' | 'oldest';
+  page?: number;
+  perPage?: number;
+}
+
+export type UnitInboxTab =
+  | 'verification'
+  | 'in_progress'
+  | 'apbd'
+  | 'sign_off'
+  | 'disputed'
+  | 'closed'
+  | 'rejected';
+
+export interface UnitReportsFilter {
+  tab?: UnitInboxTab;
+  categoryId?: string;
+  overdueOnly?: boolean;
+  q?: string;
+  sort?: 'newest' | 'oldest' | 'sla';
+  page?: number;
+  perPage?: number;
+}
+
+export interface OfficerTasksFilter {
+  status?: 'active' | 'reopened' | 'history';
+  q?: string;
+  page?: number;
+  perPage?: number;
+}
+
+export type InspectorateTabFilter = 'sla_overdue' | 'milestone_overdue' | 'disputed' | 'all';
+
+export interface InspectorateReportsFilter {
+  tab?: InspectorateTabFilter;
+  opdUnitId?: string;
+  categoryId?: string;
+  q?: string;
+  sort?: 'newest' | 'oldest' | 'sla';
+  page?: number;
+  perPage?: number;
+}
+
+export interface InspectorateSummaryCounts {
+  totalReports: number;
+  secretReports: number;
+  disputedReports: number;
+  slaOverdueReports: number;
+  milestoneOverdueReports: number;
+  avgComplianceScore: number | null;
+}
+
+export interface AdminReportsFilter {
+  q?: string;
+  statusGroup?: BackendStatusGroup;
+  categoryId?: string;
+  opdUnitId?: string;
+  districtId?: string;
+  overdueOnly?: boolean;
+  sort?: 'newest' | 'oldest' | 'sla';
+  page?: number;
+  perPage?: number;
+}
+
+export interface AdminUsersFilter {
+  q?: string;
+  role?: Exclude<UserRole, 'GUEST'>;
+  opdUnitId?: string;
+  isActive?: boolean;
+  page?: number;
+  perPage?: number;
+}
+
+export interface AdminAuditLogsFilter {
+  q?: string;
+  actorRole?: UserRole | 'SYSTEM';
+  actionType?: AuditActionType;
+  page?: number;
+  perPage?: number;
+}
+
+export interface AdminLocationVillage {
+  id: string;
+  districtId: string;
+  opdUnitId: string | null;
+  opdUnitName: string | null;
+  name: string;
+  kind: 'DESA' | 'KELURAHAN';
+}
+
+export interface AdminLocationDistrict {
+  id: string;
+  code: string;
+  name: string;
+  lat: number | null;
+  lng: number | null;
+  villages: AdminLocationVillage[];
+}
+
+export interface ScorecardQueryParams {
+  month?: number;
+  year?: number;
+  sort?: 'compliance_desc' | 'compliance_asc' | 'name_asc' | 'overdue_desc' | 'dispute_desc' | 'sla_asc';
+}
+
+export interface DashboardOverviewData {
+  scope: string;
+  totalReports: number;
+  kpiGroups: {
+    notStarted: number;
+    inProgress: number;
+    waitingConfirmOrDisputed: number;
+    budgetScheduled: number;
+    done: number;
+    rejected: number;
+  };
+  countsByStatus: Record<TicketStatus, number>;
+  dailyTrend: Array<{
+    date: string;
+    incoming: number;
+    completed: number;
+  }>;
+  byCategory: Array<{
+    categoryId: string;
+    code: string;
+    name: string;
+    shortName: string;
+    count: number;
+  }>;
+  mapPoints: Array<{
+    id: string;
+    ticketCode: string;
+    title: string;
+    status: TicketStatus;
+    statusLabel: string;
+    latitude: number;
+    longitude: number;
+  }>;
+}
+
 export interface Report {
   id: string;
   ticketCode: string;
@@ -224,11 +438,20 @@ export interface Report {
   upvoteCount: number;
   upvoterIds: string[];
   watcherIds: string[];
+  hasUpvoted?: boolean;
+  isOwnReport?: boolean;
+  permissions?: ReportPermissions;
+  beforePhotoUrl?: string | null;
+  afterPhotoUrl?: string | null;
+  afterThumbnailUrl?: string | null;
+  hasBeforeAfterPhotos?: boolean;
   slaStartedAt: string | null;
   slaCycleStartedAt: string | null;
   slaPausedAt: string | null;
   slaDeadlineAt: string | null;
   slaStoppedAt: string | null;
+  slaZone?: SlaZone;
+  slaRemainingSeconds?: number | null;
   signoffDeadlineAt: string | null;
   isSlaOverdue: boolean;
   isMilestoneOverdue: boolean;
@@ -252,6 +475,9 @@ export interface OpdScorecardRow {
   validTickets: number;
   budgetScheduledCount: number;
   verifiedPhysicalCount: number;
+  closedByAuditCount?: number;
+  activeCount?: number;
+  disputedCount?: number;
   overdueCount: number;
   reopenedCount: number;
   rejectedCount: number;
@@ -273,6 +499,7 @@ export interface GlobalStats {
   verifiedPhysical: number;
   closedByAudit: number;
   rejected: number;
+  avgComplianceScore?: number | null;
 }
 
 export interface NearbyMatch {

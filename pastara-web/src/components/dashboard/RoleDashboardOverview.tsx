@@ -4,28 +4,41 @@ import { CategoryReportChart } from '@/components/charts/CategoryReportChart';
 import { ReportDailyTrendChart, ReportStatusDonutChart } from '@/components/charts/StatusTrendCharts';
 import { MiniStatusMap } from '@/components/map/MiniStatusMap';
 import { matchesStatusGroup, type StatusGroupKey } from '@/config/statuses';
-import type { Category, Report } from '@/types/pastara';
+import type { Category, DashboardOverviewData, Report } from '@/types/pastara';
 
 interface RoleDashboardOverviewProps {
   reports: Report[];
   categories: Category[];
+  overview?: DashboardOverviewData | null;
   heading: string;
   subheading: string;
   actionSlot?: ReactNode;
   onSelectMapReport?: (report: Report) => void;
+  onSelectMapTicketCode?: (ticketCode: string) => void;
   onSelectStatusGroup?: (group: StatusGroupKey) => void;
 }
 
 export function RoleDashboardOverview({
   reports,
   categories,
+  overview,
   heading,
   subheading,
   actionSlot,
   onSelectMapReport,
+  onSelectMapTicketCode,
   onSelectStatusGroup,
 }: RoleDashboardOverviewProps) {
   const counts = useMemo(() => {
+    if (overview) {
+      return {
+        notStarted: overview.kpiGroups.notStarted,
+        inProgress: overview.kpiGroups.inProgress,
+        waitingOrDisputed: overview.kpiGroups.waitingConfirmOrDisputed,
+        done: overview.kpiGroups.done,
+      };
+    }
+
     let notStarted = 0;
     let inProgress = 0;
     let waitingOrDisputed = 0;
@@ -43,9 +56,9 @@ export function RoleDashboardOverview({
     });
 
     return { notStarted, inProgress, waitingOrDisputed, done };
-  }, [reports]);
+  }, [reports, overview]);
 
-  const total = reports.length;
+  const total = overview ? overview.totalReports : reports.length;
   const pct = (value: number) => (total > 0 ? Math.round((value / total) * 100) : 0);
 
   const kpiCards = [
@@ -177,17 +190,31 @@ export function RoleDashboardOverview({
       {/* Row 1: Daily Trend Area Chart + Status Composition Donut Chart */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         <div className="xl:col-span-7">
-          <ReportDailyTrendChart reports={reports} />
+          <ReportDailyTrendChart reports={reports} dailyTrend={overview?.dailyTrend} />
         </div>
         <div className="xl:col-span-5">
-          <ReportStatusDonutChart reports={reports} />
+          <ReportStatusDonutChart
+            reports={reports}
+            countsByStatus={overview?.countsByStatus}
+            totalReports={overview?.totalReports}
+          />
         </div>
       </div>
 
       {/* Row 2: Category Bar Chart + Interactive Mini Status Map */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <CategoryReportChart reports={reports} categories={categories} />
-        <MiniStatusMap reports={reports} onSelectReport={onSelectMapReport} />
+        <CategoryReportChart
+          reports={reports}
+          categories={categories}
+          byCategory={overview?.byCategory}
+          totalReports={overview?.totalReports}
+        />
+        <MiniStatusMap
+          reports={reports}
+          mapPoints={overview?.mapPoints}
+          onSelectReport={onSelectMapReport}
+          onSelectTicketCode={onSelectMapTicketCode}
+        />
       </div>
     </div>
   );

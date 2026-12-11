@@ -9,10 +9,23 @@ import { PastaraLogo } from '@/components/brand/PastaraLogo';
 import { Button } from '@/components/ui/Button';
 import { FieldError, Input, PasswordInput } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
-import { getDefaultRouteForRole, useAuth } from '@/context/AuthContext';
+import { useAuth } from '@/context/AuthContext';
 import { DEMO_ACCOUNTS_INFO } from '@/data/cilacapSeed';
+import { resolvePostLoginRoute } from '@/lib/authRedirect';
+import { isLiveApiMode } from '@/services/httpClient';
 import { resetSimulationData } from '@/services/pastaraService';
 import { PastaraApiError } from '@/types/pastara';
+
+const LIVE_DEV_ACCOUNTS_INFO = [
+  { role: 'Warga (Pelapor Uji)', email: 'warga.demo@pastara.id', password: 'Pastara2027!' },
+  { role: 'Admin Unit · DPUPR', email: 'admin.dpupr@pastara.id', password: 'Pastara2027!' },
+  { role: 'Admin Unit · Dishub', email: 'admin.dishub@pastara.id', password: 'Pastara2027!' },
+  { role: 'Admin Desa Sadabumi', email: 'admin.sadabumi@pastara.id', password: 'Pastara2027!' },
+  { role: 'Petugas · DPUPR', email: 'petugas.dpupr@pastara.id', password: 'Pastara2027!' },
+  { role: 'Petugas · Dishub', email: 'petugas.dishub@pastara.id', password: 'Pastara2027!' },
+  { role: 'Auditor Inspektorat', email: 'auditor.inspektorat@pastara.id', password: 'Pastara2027!' },
+  { role: 'Super Admin', email: 'superadmin@pastara.id', password: 'Pastara2027!' },
+];
 
 const loginSchema = z.object({
   email: z.string().email('Masukkan alamat email yang benar.'),
@@ -28,6 +41,9 @@ export default function LoginPage() {
   const location = useLocation();
   const [serverError, setServerError] = useState<string | null>(null);
   const [showAccounts, setShowAccounts] = useState(false);
+  const liveMode = isLiveApiMode();
+  const showDemoPanel = !liveMode || !import.meta.env.PROD;
+  const quickFillAccounts = liveMode ? LIVE_DEV_ACCOUNTS_INFO : DEMO_ACCOUNTS_INFO;
 
   const {
     register,
@@ -44,7 +60,7 @@ export default function LoginPage() {
       const user = await login(values.email, values.password);
       notify(`Selamat datang, ${user.name}.`, 'success');
       const from = (location.state as { from?: string } | null)?.from;
-      navigate(from ?? getDefaultRouteForRole(user.role), { replace: true });
+      navigate(resolvePostLoginRoute(user.role, from), { replace: true });
     } catch (err) {
       setServerError(
         err instanceof PastaraApiError
@@ -134,64 +150,68 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#DCE3EC] bg-white p-4 shadow-[0_12px_30px_-20px_rgba(17,43,68,0.16)]">
-          <button
-            type="button"
-            onClick={() => setShowAccounts((v) => !v)}
-            aria-expanded={showAccounts}
-            className="flex min-h-[44px] w-full cursor-pointer items-center justify-between border-0 bg-transparent px-1 text-left text-[14px] font-semibold text-[#112B44] transition-colors hover:text-[#077A57]"
-          >
-            <span>Daftar akun uji coba per peran</span>
-            {showAccounts ? (
-              <ChevronUp className="h-4 w-4 text-[#425466]" aria-hidden="true" />
-            ) : (
-              <ChevronDown className="h-4 w-4 text-[#425466]" aria-hidden="true" />
-            )}
-          </button>
+        {showDemoPanel && (
+          <div className="rounded-xl border border-[#DCE3EC] bg-white p-4 shadow-[0_12px_30px_-20px_rgba(17,43,68,0.16)]">
+            <button
+              type="button"
+              onClick={() => setShowAccounts((v) => !v)}
+              aria-expanded={showAccounts}
+              className="flex min-h-[44px] w-full cursor-pointer items-center justify-between border-0 bg-transparent px-1 text-left text-[14px] font-semibold text-[#112B44] transition-colors hover:text-[#077A57]"
+            >
+              <span>{liveMode ? 'Daftar akun seed pengembangan per peran' : 'Daftar akun uji coba per peran'}</span>
+              {showAccounts ? (
+                <ChevronUp className="h-4 w-4 text-[#425466]" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-[#425466]" aria-hidden="true" />
+              )}
+            </button>
 
-          {showAccounts && (
-            <div className="mt-3 space-y-2 border-t border-[#DCE3EC] pt-3">
-              <p className="m-0 text-[13px] text-[#425466]">
-                Klik tombol Isi untuk memasukkan email dan kata sandi ke kolom di atas, lalu tekan
-                tombol Masuk.
-              </p>
-              <div className="divide-y divide-[#DCE3EC] rounded-lg border border-[#DCE3EC]">
-                {DEMO_ACCOUNTS_INFO.map((acc) => (
-                  <div key={acc.email} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-                    <div className="min-w-0">
-                      <div className="text-[14px] font-bold text-[#112B44]">{acc.role}</div>
-                      <div className="truncate font-mono text-[12px] text-[#425466]">{acc.email}</div>
+            {showAccounts && (
+              <div className="mt-3 space-y-2 border-t border-[#DCE3EC] pt-3">
+                <p className="m-0 text-[13px] text-[#425466]">
+                  Klik tombol Isi untuk memasukkan email dan kata sandi ke kolom di atas, lalu tekan
+                  tombol Masuk.
+                </p>
+                <div className="divide-y divide-[#DCE3EC] rounded-lg border border-[#DCE3EC]">
+                  {quickFillAccounts.map((acc) => (
+                    <div key={acc.email} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <div className="min-w-0">
+                        <div className="text-[14px] font-bold text-[#112B44]">{acc.role}</div>
+                        <div className="truncate font-mono text-[12px] text-[#425466]">{acc.email}</div>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setValue('email', acc.email, { shouldValidate: true });
+                          setValue('password', acc.password, { shouldValidate: true });
+                          setServerError(null);
+                        }}
+                      >
+                        Isi
+                      </Button>
                     </div>
+                  ))}
+                </div>
+                {!liveMode && (
+                  <div className="pt-2">
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="ghost"
                       onClick={() => {
-                        setValue('email', acc.email, { shouldValidate: true });
-                        setValue('password', acc.password, { shouldValidate: true });
-                        setServerError(null);
+                        resetSimulationData();
+                        notify('Data simulasi Cilacap telah dikembalikan ke kondisi awal.', 'info');
                       }}
                     >
-                      Isi
+                      <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                      <span>Reset Data Simulasi</span>
                     </Button>
                   </div>
-                ))}
+                )}
               </div>
-              <div className="pt-2">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    resetSimulationData();
-                    notify('Data simulasi Cilacap telah dikembalikan ke kondisi awal.', 'info');
-                  }}
-                >
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  <span>Reset Data Simulasi</span>
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

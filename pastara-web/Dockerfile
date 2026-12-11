@@ -22,6 +22,9 @@ RUN npm run build
 FROM nginx:1.27-alpine
 
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/40-env-config.sh /docker-entrypoint.d/40-env-config.sh
+RUN sed -i 's/\r$//' /docker-entrypoint.d/40-env-config.sh \
+    && chmod +x /docker-entrypoint.d/40-env-config.sh
 COPY --from=builder /app/dist /usr/share/nginx/html
 
 EXPOSE 80

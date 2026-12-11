@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarClock,
   CheckCircle2,
@@ -7,6 +7,7 @@ import {
   Inbox,
   LayoutDashboard,
   ListChecks,
+  Paperclip,
   Scale,
   SlidersHorizontal,
   Wrench,
@@ -14,7 +15,11 @@ import {
 } from 'lucide-react';
 import { RoleDashboardOverview } from '@/components/dashboard/RoleDashboardOverview';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
-import { ReportsTable } from '@/components/tickets/ReportsTable';
+import {
+  ReportsTable,
+  type ReportsTableServerMode,
+  type ReportsTableSortOption,
+} from '@/components/tickets/ReportsTable';
 import { SlaCountdown } from '@/components/tickets/SlaCountdown';
 import { TableActionButton } from '@/components/tickets/TableActionButtons';
 import { Button } from '@/components/ui/Button';
@@ -23,9 +28,17 @@ import { ModalDialog } from '@/components/ui/ModalDialog';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { TabsBar } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
-import { REJECTION_REASONS } from '@/config/statuses';
+import { REJECTION_REASONS, type StatusGroupKey } from '@/config/statuses';
+import { useAuth } from '@/context/AuthContext';
+import { validateDocumentFile } from '@/lib/fileUpload';
+import { isLiveApiMode } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
-import { PastaraApiError, type Report, type TicketStatus } from '@/types/pastara';
+import {
+  PastaraApiError,
+  type Report,
+  type TicketStatus,
+  type UnitInboxTab,
+} from '@/types/pastara';
 
 type AdminNavTab =
   | 'dashboard'
@@ -50,29 +63,75 @@ const TAB_STATUS_MAP: Partial<Record<AdminNavTab, TicketStatus[]>> = {
   rejected: ['REJECTED'],
 };
 
+const NAV_TO_UNIT_API_TAB: Partial<Record<AdminNavTab, UnitInboxTab>> = {
+  verify: 'verification',
+  progress: 'in_progress',
+  apbd: 'apbd',
+  signoff: 'sign_off',
+  disputed: 'disputed',
+  closed: 'closed',
+  rejected: 'rejected',
+};
+
+function getJakartaDateInfo() {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const year = Number(parts.find((p) => p.type === 'year')?.value ?? 2026);
+  const month = Number(parts.find((p) => p.type === 'month')?.value ?? 12);
+  const day = Number(parts.find((p) => p.type === 'day')?.value ?? 9);
+  const currentQuarter = `${year}-Q${Math.floor((month - 1) / 3) + 1}`;
+  const tomorrow = new Date(Date.UTC(year, month - 1, day + 1));
+  const tomorrowWib = tomorrow.toISOString().slice(0, 10);
+  return { year, currentQuarter, tomorrowWib };
+}
+
+function getApiErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof PastaraApiError) {
+    const firstField = err.fields ? Object.values(err.fields)[0] : undefined;
+    return firstField || err.message;
+  }
+  return fallback;
+}
+
 /**
  * Admin Unit Verification & Dual-Track Disposition Workspace (M04: FR-016..FR-024).
  * Strictly enforces Escrow Guard (BR-001): ZERO "Selesai/Tutup" button anywhere.
  */
 export default function AdminUnitPage() {
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const jakartaDate = useMemo(() => getJakartaDateInfo(), []);
+  const liveMode = isLiveApiMode();
 
   const [navTab, setNavTab] = useState<AdminNavTab>('dashboard');
   const [managedReportId, setManagedReportId] = useState<string | null>(null);
   const [actionTab, setActionTab] = useState<DispositionAction>('track1');
 
+  const [serverSearch, setServerSearch] = useState('');
+  const [serverStatusGroup, setServerStatusGroup] = useState<StatusGroupKey>('ALL');
+  const [serverSort, setServerSort] = useState<ReportsTableSortOption>('newest');
+  const [serverPage, setServerPage] = useState(1);
+  const [serverPageSize, setServerPageSize] = useState(10);
+
   const [officerId, setOfficerId] = useState('');
   const [assignNote, setAssignNote] = useState('');
 
-  const [fiscalYear, setFiscalYear] = useState(2027);
+  const [fiscalYear, setFiscalYear] = useState(jakartaDate.year + 1);
   const [rkaRef, setRkaRef] = useState('');
   const [quarter, setQuarter] = useState<'Q1' | 'Q2' | 'Q3' | 'Q4'>('Q2');
   const [estBudget, setEstBudget] = useState('');
   const [apbdNotes, setApbdNotes] = useState('');
+  const [apbdProofFile, setApbdProofFile] = useState<File | null>(null);
 
+  const [milestoneQuarter, setMilestoneQuarter] = useState(jakartaDate.currentQuarter);
   const [milestoneNote, setMilestoneNote] = useState('');
-  const [milestoneDoc, setMilestoneDoc] = useState('');
+  const [milestoneProofFile, setMilestoneProofFile] = useState<File | null>(null);
+  const [milestoneAttachFile, setMilestoneAttachFile] = useState<File | null>(null);
   const [execDate, setExecDate] = useState('');
   const [execOfficerId, setExecOfficerId] = useState('');
 
@@ -86,9 +145,61 @@ export default function AdminUnitPage() {
   const [newOfficerId, setNewOfficerId] = useState('');
   const [changeReason, setChangeReason] = useState('');
 
+  const isServerTableTab = liveMode && navTab !== 'dashboard';
+  const effectiveUnitApiTab: UnitInboxTab | undefined = useMemo(() => {
+    if (navTab !== 'all') return NAV_TO_UNIT_API_TAB[navTab];
+    switch (serverStatusGroup) {
+      case 'NOT_STARTED':
+        return 'verification';
+      case 'IN_PROGRESS':
+        return 'in_progress';
+      case 'BUDGET':
+        return 'apbd';
+      case 'WAITING_CONFIRM':
+        return 'sign_off';
+      case 'DISPUTED':
+        return 'disputed';
+      case 'DONE':
+        return 'closed';
+      case 'REJECTED':
+        return 'rejected';
+      default:
+        return undefined;
+    }
+  }, [navTab, serverStatusGroup]);
+
   const wsQuery = useQuery({
     queryKey: ['admin-workspace'],
     queryFn: () => pastaraService.getAdminUnitWorkspace(),
+  });
+
+  const overviewQuery = useQuery({
+    queryKey: ['dashboard-overview', user?.id],
+    queryFn: () => pastaraService.getDashboardOverview(10),
+    enabled: Boolean(user),
+  });
+
+  const unitTabQuery = useQuery({
+    queryKey: [
+      'unit-reports',
+      {
+        tab: effectiveUnitApiTab ?? 'all',
+        q: serverSearch,
+        sort: serverSort,
+        page: serverPage,
+        perPage: serverPageSize,
+      },
+    ],
+    queryFn: () =>
+      pastaraService.listUnitReports({
+        tab: effectiveUnitApiTab,
+        q: serverSearch || undefined,
+        sort: serverSort === 'oldest' ? 'oldest' : 'newest',
+        page: serverPage,
+        perPage: serverPageSize,
+      }),
+    enabled: isServerTableTab,
+    placeholderData: keepPreviousData,
   });
 
   const masterQuery = useQuery({
@@ -99,20 +210,28 @@ export default function AdminUnitPage() {
   const allReports = useMemo(() => wsQuery.data?.reports ?? [], [wsQuery.data?.reports]);
   const officers = useMemo(() => wsQuery.data?.officers ?? [], [wsQuery.data?.officers]);
   const unit = wsQuery.data?.unit;
-  const serverTime = wsQuery.data?.serverTime ?? new Date().toISOString();
+  const serverTime =
+    unitTabQuery.data?.serverTime ?? wsQuery.data?.serverTime ?? new Date().toISOString();
   const categories = masterQuery.data?.categories ?? [];
   const districts = masterQuery.data?.districts ?? [];
   const villages = masterQuery.data?.villages ?? [];
   const otherUnits = (masterQuery.data?.units ?? []).filter((u) => u.isActive && u.id !== unit?.id);
 
-  const activeReport: Report | null = useMemo(
-    () => (managedReportId ? allReports.find((r) => r.id === managedReportId) ?? null : null),
-    [allReports, managedReportId],
-  );
+  const activeReport: Report | null = useMemo(() => {
+    if (!managedReportId) return null;
+    return (
+      unitTabQuery.data?.reports.find((r) => r.id === managedReportId) ??
+      allReports.find((r) => r.id === managedReportId) ??
+      null
+    );
+  }, [unitTabQuery.data?.reports, allReports, managedReportId]);
 
   const invalidateAll = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin-workspace'] });
+    void queryClient.invalidateQueries({ queryKey: ['unit-reports'] });
+    void queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
     void queryClient.invalidateQueries({ queryKey: ['public-portal'] });
+    void queryClient.invalidateQueries({ queryKey: ['public-reports'] });
     void queryClient.invalidateQueries({ queryKey: ['notifications'] });
   };
 
@@ -129,7 +248,7 @@ export default function AdminUnitPage() {
       setManagedReportId(null);
       invalidateAll();
     },
-    onError: (err) => notify(err instanceof PastaraApiError ? err.message : 'Gagal menugaskan.', 'error'),
+    onError: (err) => notify(getApiErrorMessage(err, 'Gagal menugaskan.'), 'error'),
   });
 
   const apbdMut = useMutation({
@@ -140,32 +259,40 @@ export default function AdminUnitPage() {
         proposalRefNumber: rkaRef,
         targetQuarter: quarter,
         estimatedBudget: estBudget ? Number(estBudget) : null,
+        documentProofName: apbdProofFile?.name ?? null,
+        documentProofFile: apbdProofFile,
         notes: apbdNotes,
       }),
     onSuccess: (r) => {
       notify(`Laporan ${r.ticketCode} dijadwalkan masuk anggaran ${fiscalYear} (${quarter}).`, 'success');
       setRkaRef('');
+      setEstBudget('');
       setApbdNotes('');
+      setApbdProofFile(null);
       setManagedReportId(null);
       invalidateAll();
     },
-    onError: (err) => notify(err instanceof PastaraApiError ? err.message : 'Gagal menjadwalkan anggaran.', 'error'),
+    onError: (err) => notify(getApiErrorMessage(err, 'Gagal menjadwalkan anggaran.'), 'error'),
   });
 
   const milestoneMut = useMutation({
     mutationFn: () =>
       pastaraService.adminUpdateMilestone({
         reportId: activeReport!.id,
+        quarterLabel: milestoneQuarter,
         note: milestoneNote,
-        documentName: milestoneDoc.trim() || null,
+        documentName: milestoneAttachFile?.name ?? milestoneProofFile?.name ?? null,
+        documentProofFile: milestoneProofFile,
+        attachmentFile: milestoneAttachFile,
       }),
     onSuccess: () => {
       notify('Pembaruan progres anggaran tersimpan.', 'success');
       setMilestoneNote('');
-      setMilestoneDoc('');
+      setMilestoneProofFile(null);
+      setMilestoneAttachFile(null);
       invalidateAll();
     },
-    onError: (err) => notify(err instanceof PastaraApiError ? err.message : 'Gagal memperbarui progres.', 'error'),
+    onError: (err) => notify(getApiErrorMessage(err, 'Gagal memperbarui progres.'), 'error'),
   });
 
   const execMut = useMutation({
@@ -181,7 +308,7 @@ export default function AdminUnitPage() {
       setManagedReportId(null);
       invalidateAll();
     },
-    onError: (err) => notify(err instanceof PastaraApiError ? err.message : 'Gagal memulai pengerjaan.', 'error'),
+    onError: (err) => notify(getApiErrorMessage(err, 'Gagal memulai pengerjaan.'), 'error'),
   });
 
   const rerouteMut = useMutation({
@@ -198,7 +325,7 @@ export default function AdminUnitPage() {
       setManagedReportId(null);
       invalidateAll();
     },
-    onError: (err) => notify(err instanceof PastaraApiError ? err.message : 'Gagal mengalihkan dinas.', 'error'),
+    onError: (err) => notify(getApiErrorMessage(err, 'Gagal mengalihkan dinas.'), 'error'),
   });
 
   const rejectMut = useMutation({
@@ -215,7 +342,7 @@ export default function AdminUnitPage() {
       setManagedReportId(null);
       invalidateAll();
     },
-    onError: (err) => notify(err instanceof PastaraApiError ? err.message : 'Gagal menolak laporan.', 'error'),
+    onError: (err) => notify(getApiErrorMessage(err, 'Gagal menolak laporan.'), 'error'),
   });
 
   const changeOfficerMut = useMutation({
@@ -228,22 +355,100 @@ export default function AdminUnitPage() {
     onSuccess: () => {
       notify('Petugas lapangan berhasil diganti.', 'success');
       setChangeReason('');
+      setNewOfficerId('');
       invalidateAll();
     },
-    onError: (err) => notify(err instanceof PastaraApiError ? err.message : 'Gagal mengganti petugas.', 'error'),
+    onError: (err) => notify(getApiErrorMessage(err, 'Gagal mengganti petugas.'), 'error'),
   });
 
   const countByTab = (t: AdminNavTab) => {
+    const overview = overviewQuery.data;
+    if (overview) {
+      if (t === 'all' || t === 'dashboard') return overview.totalReports;
+      const statuses = TAB_STATUS_MAP[t] ?? [];
+      return statuses.reduce((sum, st) => sum + (overview.countsByStatus[st] ?? 0), 0);
+    }
     const statuses = TAB_STATUS_MAP[t];
     if (!statuses) return allReports.length;
     return allReports.filter((r) => statuses.includes(r.status)).length;
   };
 
   const tabReports = useMemo(() => {
+    if (isServerTableTab) {
+      return unitTabQuery.data?.reports ?? [];
+    }
     if (navTab === 'all' || navTab === 'dashboard') return allReports;
     const statuses = TAB_STATUS_MAP[navTab] ?? [];
     return allReports.filter((r) => statuses.includes(r.status));
-  }, [allReports, navTab]);
+  }, [isServerTableTab, unitTabQuery.data?.reports, allReports, navTab]);
+
+  const handleNavChange = (nextTab: AdminNavTab) => {
+    setNavTab(nextTab);
+    setServerSearch('');
+    setServerStatusGroup('ALL');
+    setServerSort('newest');
+    setServerPage(1);
+  };
+
+  const serverMode: ReportsTableServerMode | undefined = isServerTableTab
+    ? {
+        meta: unitTabQuery.data?.meta ?? {
+          currentPage: serverPage,
+          lastPage: 1,
+          perPage: serverPageSize,
+          total: tabReports.length,
+        },
+        search: serverSearch,
+        statusGroup: serverStatusGroup,
+        sortBy: serverSort,
+        pageSize: serverPageSize,
+        isLoading: unitTabQuery.isFetching,
+        onSearchChange: (nextQ) => {
+          setServerSearch(nextQ);
+          setServerPage(1);
+        },
+        onStatusGroupChange: (nextGroup) => {
+          setServerStatusGroup(nextGroup);
+          setServerPage(1);
+        },
+        onSortChange: (nextSort) => {
+          setServerSort(nextSort);
+          setServerPage(1);
+        },
+        onPageChange: setServerPage,
+        onPageSizeChange: (nextSize) => {
+          setServerPageSize(nextSize);
+          setServerPage(1);
+        },
+      }
+    : undefined;
+
+  const quarterOptions = useMemo(() => {
+    const years = [jakartaDate.year, jakartaDate.year + 1, jakartaDate.year + 2];
+    const items: string[] = [];
+    for (const y of years) {
+      for (const q of ['Q1', 'Q2', 'Q3', 'Q4'] as const) {
+        items.push(`${y}-${q}`);
+      }
+    }
+    return items;
+  }, [jakartaDate.year]);
+
+  const handlePickDocument = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    setter: (file: File | null) => void,
+  ) => {
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    const { file, error } = validateDocumentFile(picked);
+    if (error) {
+      notify(error, 'error');
+      e.target.value = '';
+      return;
+    }
+    setter(file ?? null);
+    e.target.value = '';
+  };
 
   const canManageStatus = (status: TicketStatus) =>
     status === 'ROUTED_TO_UNIT' ||
@@ -264,7 +469,7 @@ export default function AdminUnitPage() {
       workspaceSubtitle="Kelola laporan yang masuk ke dinas Anda, tugaskan petugas lapangan, atau jadwalkan proyek ke anggaran tahun depan."
       escrowNotice="Admin Unit tidak dapat menutup laporan secara sepihak. Laporan hanya selesai setelah dikonfirmasi warga atau diputus Inspektorat."
       activeNav={navTab}
-      onSelectNav={(t) => setNavTab(t)}
+      onSelectNav={handleNavChange}
       navItems={[
         {
           id: 'dashboard',
@@ -276,7 +481,7 @@ export default function AdminUnitPage() {
           id: 'all',
           group: 'Daftar Laporan',
           label: 'Semua Tiket',
-          count: allReports.length,
+          count: countByTab('all'),
           icon: <ListChecks className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
@@ -340,10 +545,11 @@ export default function AdminUnitPage() {
         <RoleDashboardOverview
           reports={allReports}
           categories={categories}
+          overview={overviewQuery.data}
           heading={`Dashboard ${unit?.name ?? 'Unit Kerja'}`}
           subheading="Grafik jumlah laporan per kategori dan peta warna status di wilayah penanganan unit Anda."
           actionSlot={
-            <Button variant="primary" onClick={() => setNavTab('verify')}>
+            <Button variant="primary" onClick={() => handleNavChange('verify')}>
               Tinjau Laporan Masuk ({countByTab('verify')})
             </Button>
           }
@@ -353,11 +559,13 @@ export default function AdminUnitPage() {
         />
       ) : (
         <ReportsTable
+          key={navTab}
           reports={tabReports}
           categories={categories}
           districts={districts}
           villages={villages}
           showStatusFilter={navTab === 'all'}
+          serverMode={serverMode}
           selectedReportId={managedReportId}
           emptyMessage="Tidak ada laporan pada kategori ini."
           renderRowAction={(report) =>
@@ -426,6 +634,7 @@ export default function AdminUnitPage() {
                         {officers.map((o) => (
                           <option key={o.id} value={o.id}>
                             {o.name}
+                            {o.activeTasksCount !== undefined ? ` (${o.activeTasksCount} tugas aktif)` : ''}
                           </option>
                         ))}
                       </Select>
@@ -464,8 +673,11 @@ export default function AdminUnitPage() {
                           value={fiscalYear}
                           onChange={(e) => setFiscalYear(Number(e.target.value))}
                         >
-                          <option value={2027}>2027</option>
-                          <option value={2028}>2028</option>
+                          {[jakartaDate.year, jakartaDate.year + 1, jakartaDate.year + 2].map((y) => (
+                            <option key={y} value={y}>
+                              {y}
+                            </option>
+                          ))}
                         </Select>
                       </div>
                       <div>
@@ -521,9 +733,42 @@ export default function AdminUnitPage() {
                         placeholder="Jelaskan alasan perbaikan harus melalui anggaran tahun depan..."
                       />
                     </div>
+                    <div className="space-y-1.5">
+                      <label htmlFor="apbd-doc" className="block font-semibold text-[#112B44]">
+                        Dokumen Bukti Usulan RKA/DPA (PDF / JPG / PNG, maks. 5 MB — opsional saat awal)
+                      </label>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <label
+                          htmlFor="apbd-doc"
+                          className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-lg border border-[#7B8FA6] bg-white px-3.5 text-sm font-semibold text-[#112B44] hover:bg-[#F4F7FA]"
+                        >
+                          <Paperclip className="h-4 w-4 text-[#475569]" strokeWidth={1.85} />
+                          <span>{apbdProofFile ? 'Ganti Berkas' : 'Pilih Berkas PDF / Gambar'}</span>
+                          <input
+                            id="apbd-doc"
+                            type="file"
+                            accept="application/pdf,image/jpeg,image/png"
+                            onChange={(e) => handlePickDocument(e, setApbdProofFile)}
+                            className="sr-only"
+                          />
+                        </label>
+                        {apbdProofFile && (
+                          <span className="inline-flex items-center gap-2 rounded-md bg-[#ECFDF5] px-2.5 py-1 font-mono text-xs font-semibold text-[#065F46]">
+                            <span>{apbdProofFile.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => setApbdProofFile(null)}
+                              className="border-0 bg-transparent text-[#991B1B] underline cursor-pointer"
+                            >
+                              Hapus
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                    </div>
                     <Button
                       variant="primary"
-                      disabled={!rkaRef.trim() || apbdNotes.trim().length < 20}
+                      disabled={rkaRef.trim().length < 3 || apbdNotes.trim().length < 20}
                       isLoading={apbdMut.isPending}
                       onClick={() => apbdMut.mutate()}
                     >
@@ -570,7 +815,7 @@ export default function AdminUnitPage() {
                     </div>
                     <div>
                       <label htmlFor="rr-reason" className="mb-1.5 block font-semibold text-[#112B44]">
-                        Alasan Pengalihan (minimal 10 karakter)
+                        Alasan Pengalihan (minimal 20 karakter)
                       </label>
                       <Textarea
                         id="rr-reason"
@@ -581,7 +826,7 @@ export default function AdminUnitPage() {
                     </div>
                     <Button
                       variant="primary"
-                      disabled={!rerouteUnitId || rerouteReason.trim().length < 10}
+                      disabled={!rerouteUnitId || rerouteReason.trim().length < 20}
                       isLoading={rerouteMut.isPending}
                       onClick={() => rerouteMut.mutate()}
                     >
@@ -652,11 +897,11 @@ export default function AdminUnitPage() {
                 <Input
                   value={changeReason}
                   onChange={(e) => setChangeReason(e.target.value)}
-                  placeholder="Alasan penggantian petugas (minimal 5 karakter)"
+                  placeholder="Alasan penggantian petugas (minimal 10 karakter)"
                 />
                 <Button
                   variant="primary"
-                  disabled={!newOfficerId || changeReason.trim().length < 5}
+                  disabled={!newOfficerId || changeReason.trim().length < 10}
                   isLoading={changeOfficerMut.isPending}
                   onClick={() => changeOfficerMut.mutate()}
                 >
@@ -669,20 +914,63 @@ export default function AdminUnitPage() {
               <div className="space-y-5">
                 <div className="space-y-3 border-b border-[#E8EDF3] pb-5">
                   <h4 className="font-bold text-[#112B44]">Tambah Catatan Progres Anggaran</h4>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="ms-quarter" className="mb-1 block text-sm font-semibold text-[#112B44]">
+                        Periode Triwulan (YYYY-Q1..Q4)
+                      </label>
+                      <Select
+                        id="ms-quarter"
+                        value={milestoneQuarter}
+                        onChange={(e) => setMilestoneQuarter(e.target.value)}
+                      >
+                        {quarterOptions.map((qLabel) => (
+                          <option key={qLabel} value={qLabel}>
+                            {qLabel}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                  </div>
                   <Textarea
                     rows={2}
                     value={milestoneNote}
                     onChange={(e) => setMilestoneNote(e.target.value)}
-                    placeholder="Contoh: Usulan sudah disetujui dalam rapat pembahasan anggaran..."
+                    placeholder="Contoh: Usulan sudah disetujui dalam rapat pembahasan anggaran (minimal 20 karakter)..."
                   />
-                  <Input
-                    value={milestoneDoc}
-                    onChange={(e) => setMilestoneDoc(e.target.value)}
-                    placeholder="Nama dokumen pendukung (opsional)"
-                  />
+                  <div className="flex flex-wrap gap-3">
+                    <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg border border-[#7B8FA6] bg-white px-3 text-xs font-semibold text-[#112B44] hover:bg-[#F4F7FA]">
+                      <Paperclip className="h-3.5 w-3.5 text-[#475569]" />
+                      <span>
+                        {milestoneProofFile
+                          ? `Bukti Usulan: ${milestoneProofFile.name}`
+                          : 'Unggah Bukti Usulan RKA/DPA (opsional)'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="application/pdf,image/jpeg,image/png"
+                        onChange={(e) => handlePickDocument(e, setMilestoneProofFile)}
+                        className="sr-only"
+                      />
+                    </label>
+                    <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg border border-[#7B8FA6] bg-white px-3 text-xs font-semibold text-[#112B44] hover:bg-[#F4F7FA]">
+                      <Paperclip className="h-3.5 w-3.5 text-[#475569]" />
+                      <span>
+                        {milestoneAttachFile
+                          ? `Lampiran Progres: ${milestoneAttachFile.name}`
+                          : 'Unggah Lampiran Progres (opsional)'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="application/pdf,image/jpeg,image/png"
+                        onChange={(e) => handlePickDocument(e, setMilestoneAttachFile)}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
                   <Button
                     variant="outline"
-                    disabled={milestoneNote.trim().length < 10}
+                    disabled={milestoneNote.trim().length < 20}
                     isLoading={milestoneMut.isPending}
                     onClick={() => milestoneMut.mutate()}
                   >
@@ -695,6 +983,7 @@ export default function AdminUnitPage() {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Input
                       type="date"
+                      min={jakartaDate.tomorrowWib}
                       value={execDate}
                       onChange={(e) => setExecDate(e.target.value)}
                       aria-label="Target tanggal selesai"
@@ -707,6 +996,7 @@ export default function AdminUnitPage() {
                       {officers.map((o) => (
                         <option key={o.id} value={o.id}>
                           {o.name}
+                          {o.activeTasksCount !== undefined ? ` (${o.activeTasksCount} tugas aktif)` : ''}
                         </option>
                       ))}
                     </Select>

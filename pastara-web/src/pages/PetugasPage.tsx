@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Camera,
   CheckCircle2,
+  Crosshair,
   LayoutDashboard,
   ListChecks,
   Navigation,
@@ -12,7 +13,11 @@ import {
 } from 'lucide-react';
 import { RoleDashboardOverview } from '@/components/dashboard/RoleDashboardOverview';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
-import { ReportsTable } from '@/components/tickets/ReportsTable';
+import {
+  ReportsTable,
+  type ReportsTableServerMode,
+  type ReportsTableSortOption,
+} from '@/components/tickets/ReportsTable';
 import { SlaCountdown } from '@/components/tickets/SlaCountdown';
 import { TableActionButton } from '@/components/tickets/TableActionButtons';
 import { Button } from '@/components/ui/Button';
@@ -20,28 +25,73 @@ import { Skeleton, Textarea } from '@/components/ui/Input';
 import { ModalDialog } from '@/components/ui/ModalDialog';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useToast } from '@/components/ui/Toast';
+import type { StatusGroupKey } from '@/config/statuses';
 import { useAuth } from '@/context/AuthContext';
-import { readValidatedPhotos } from '@/lib/fileUpload';
+import { validatePhotoFiles } from '@/lib/fileUpload';
+import { isLiveApiMode } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
-import { PastaraApiError, type Report } from '@/types/pastara';
+import { PastaraApiError, type PhotoUploadItem, type Report } from '@/types/pastara';
 
 type PetugasTab = 'dashboard' | 'active' | 'reopened' | 'all';
+
+function getApiErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof PastaraApiError) {
+    const firstField = err.fields ? Object.values(err.fields)[0] : undefined;
+    return firstField || err.message;
+  }
+  return fallback;
+}
 
 export default function PetugasPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const { notify } = useToast();
+  const liveMode = isLiveApiMode();
 
   const [tab, setTab] = useState<PetugasTab>('dashboard');
   const [selectedTask, setSelectedTask] = useState<Report | null>(null);
   const [progressNote, setProgressNote] = useState('');
+  const [progressPhotos, setProgressPhotos] = useState<PhotoUploadItem[]>([]);
   const [afterNote, setAfterNote] = useState('');
-  const [afterPhotos, setAfterPhotos] = useState<string[]>([]);
+  const [afterPhotos, setAfterPhotos] = useState<PhotoUploadItem[]>([]);
   const [simulateFarGps, setSimulateFarGps] = useState(false);
+  const [deviceCoords, setDeviceCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [locatingGps, setLocatingGps] = useState(false);
+
+  const [serverSearch, setServerSearch] = useState('');
+  const [serverStatusGroup, setServerStatusGroup] = useState<StatusGroupKey>('ALL');
+  const [serverSort, setServerSort] = useState<ReportsTableSortOption>('newest');
+  const [serverPage, setServerPage] = useState(1);
+  const [serverPageSize, setServerPageSize] = useState(10);
+
+  const isServerTab = liveMode && (tab === 'active' || tab === 'reopened');
 
   const tasksQuery = useQuery({
     queryKey: ['petugas-tasks'],
     queryFn: () => pastaraService.getPetugasTasks(),
+  });
+
+  const overviewQuery = useQuery({
+    queryKey: ['dashboard-overview', user?.id],
+    queryFn: () => pastaraService.getDashboardOverview(10),
+    enabled: Boolean(user),
+  });
+
+  const officerTabQuery = useQuery({
+    queryKey: [
+      'officer-tasks',
+      tab === 'reopened' ? 'reopened' : 'active',
+      { q: serverSearch, page: serverPage, perPage: serverPageSize },
+    ],
+    queryFn: () =>
+      pastaraService.listOfficerTasks({
+        status: tab === 'reopened' ? 'reopened' : 'active',
+        q: serverSearch || undefined,
+        page: serverPage,
+        perPage: serverPageSize,
+      }),
+    enabled: isServerTab,
+    placeholderData: keepPreviousData,
   });
 
   const masterQuery = useQuery({
@@ -51,13 +101,20 @@ export default function PetugasPage() {
 
   const progressMut = useMutation({
     mutationFn: (reportId: string) =>
-      pastaraService.petugasAddProgress({ reportId, note: progressNote }),
+      pastaraService.petugasAddProgress({
+        reportId,
+        note: progressNote,
+        photoDataUrls: progressPhotos.map((p) => p.previewUrl),
+        photoFiles: progressPhotos.map((p) => p.file).filter((f): f is File => Boolean(f)),
+      }),
     onSuccess: () => {
       notify('Catatan perkembangan lapangan berhasil disimpan.', 'success');
       setProgressNote('');
+      setProgressPhotos([]);
+      void queryClient.invalidateQueries({ queryKey: ['petugas-tasks'] });
+      void queryClient.invalidateQueries({ queryKey: ['officer-tasks'] });
     },
-    onError: (err) =>
-      notify(err instanceof PastaraApiError ? err.message : 'Gagal menyimpan catatan.', 'error'),
+    onError: (err) => notify(getApiErrorMessage(err, 'Gagal menyimpan catatan.'), 'error'),
   });
 
   const uploadMut = useMutation({
@@ -65,13 +122,19 @@ export default function PetugasPage() {
       pastaraService.petugasUploadAfterEvidence({
         reportId: report.id,
         actionNote: afterNote,
-        photoDataUrls: afterPhotos,
-        capturedLat: report.latitude + (simulateFarGps ? 0.0058 : 0.0002),
-        capturedLng: report.longitude + (simulateFarGps ? 0.001 : 0.0001),
+        photoDataUrls: afterPhotos.map((p) => p.previewUrl),
+        photoFiles: afterPhotos.map((p) => p.file).filter((f): f is File => Boolean(f)),
+        capturedLat: liveMode
+          ? (deviceCoords?.lat ?? null)
+          : report.latitude + (simulateFarGps ? 0.0058 : 0.0002),
+        capturedLng: liveMode
+          ? (deviceCoords?.lng ?? null)
+          : report.longitude + (simulateFarGps ? 0.001 : 0.0001),
       }),
     onSuccess: (res) => {
       setAfterNote('');
       setAfterPhotos([]);
+      setDeviceCoords(null);
       setSelectedTask(null);
       if (res.geotagWarning) {
         notify(
@@ -85,10 +148,12 @@ export default function PetugasPage() {
         );
       }
       void queryClient.invalidateQueries({ queryKey: ['petugas-tasks'] });
+      void queryClient.invalidateQueries({ queryKey: ['officer-tasks'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
       void queryClient.invalidateQueries({ queryKey: ['public-portal'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-reports'] });
     },
-    onError: (err) =>
-      notify(err instanceof PastaraApiError ? err.message : 'Gagal mengirim bukti foto.', 'error'),
+    onError: (err) => notify(getApiErrorMessage(err, 'Gagal mengirim bukti foto.'), 'error'),
   });
 
   const activeTasks = useMemo(() => tasksQuery.data?.reports ?? [], [tasksQuery.data?.reports]);
@@ -100,33 +165,116 @@ export default function PetugasPage() {
     () => activeTasks.filter((t) => t.status === 'REOPENED_BY_AUDIT'),
     [activeTasks],
   );
-  const serverTime = tasksQuery.data?.serverTime ?? new Date().toISOString();
+  const serverTime =
+    officerTabQuery.data?.serverTime ?? tasksQuery.data?.serverTime ?? new Date().toISOString();
 
   const categories = masterQuery.data?.categories ?? [];
   const districts = masterQuery.data?.districts ?? [];
   const villages = masterQuery.data?.villages ?? [];
 
-  const handleAfterFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleProgressFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files?.length) return;
-    const { urls, error } = await readValidatedPhotos(e.target.files, afterPhotos.length);
+    const { items, error } = await validatePhotoFiles(e.target.files, progressPhotos.length);
     if (error) {
       notify(error, 'error');
       return;
     }
-    setAfterPhotos((prev) => [...prev, ...urls]);
+    setProgressPhotos((prev) => [...prev, ...items]);
     e.target.value = '';
+  };
+
+  const handleAfterFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files?.length) return;
+    const { items, error } = await validatePhotoFiles(e.target.files, afterPhotos.length);
+    if (error) {
+      notify(error, 'error');
+      return;
+    }
+    setAfterPhotos((prev) => [...prev, ...items]);
+    e.target.value = '';
+  };
+
+  const handleCaptureGps = () => {
+    if (!navigator.geolocation) {
+      notify('Peramban tidak mendukung GPS perangkat.', 'info');
+      return;
+    }
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setDeviceCoords({
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6)),
+        });
+        setLocatingGps(false);
+        notify('Koordinat GPS perangkat berhasil dicatat.', 'success');
+      },
+      () => {
+        setLocatingGps(false);
+        notify('Izin GPS ditolak atau tidak tersedia. Bukti tetap dapat dikirim.', 'info');
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
   };
 
   const openTaskModal = (task: Report) => {
     setSelectedTask(task);
     setProgressNote('');
+    setProgressPhotos([]);
     setAfterNote('');
     setAfterPhotos([]);
     setSimulateFarGps(false);
+    setDeviceCoords(null);
   };
 
-  const displayedList =
-    tab === 'reopened' ? reopenedTasks : tab === 'active' ? activeTasks : allAssigned;
+  const handleTabChange = (nextTab: PetugasTab) => {
+    setTab(nextTab);
+    setServerSearch('');
+    setServerStatusGroup('ALL');
+    setServerSort('newest');
+    setServerPage(1);
+  };
+
+  const displayedList = isServerTab
+    ? (officerTabQuery.data?.reports ?? (tab === 'reopened' ? reopenedTasks : activeTasks))
+    : tab === 'reopened'
+      ? reopenedTasks
+      : tab === 'active'
+        ? activeTasks
+        : allAssigned;
+
+  const serverMode: ReportsTableServerMode | undefined = isServerTab
+    ? {
+        meta: officerTabQuery.data?.meta ?? {
+          currentPage: serverPage,
+          lastPage: 1,
+          perPage: serverPageSize,
+          total: displayedList.length,
+        },
+        search: serverSearch,
+        statusGroup: serverStatusGroup,
+        sortBy: serverSort,
+        pageSize: serverPageSize,
+        isLoading: officerTabQuery.isFetching,
+        onSearchChange: (nextQ) => {
+          setServerSearch(nextQ);
+          setServerPage(1);
+        },
+        onStatusGroupChange: (nextGroup) => {
+          setServerStatusGroup(nextGroup);
+          setServerPage(1);
+        },
+        onSortChange: (nextSort) => {
+          setServerSort(nextSort);
+          setServerPage(1);
+        },
+        onPageChange: setServerPage,
+        onPageSizeChange: (nextSize) => {
+          setServerPageSize(nextSize);
+          setServerPage(1);
+        },
+      }
+    : undefined;
 
   return (
     <WorkspaceShell
@@ -144,7 +292,7 @@ export default function PetugasPage() {
       workspaceSubtitle="Pantau lokasi tugas pada peta, perbarui progres pengerjaan, dan unggah foto hasil perbaikan untuk dikonfirmasi warga."
       escrowNotice="Setelah foto bukti perbaikan diunggah, laporan akan menunggu konfirmasi warga (tidak bisa ditutup sepihak)."
       activeNav={tab}
-      onSelectNav={setTab}
+      onSelectNav={handleTabChange}
       navItems={[
         {
           id: 'dashboard',
@@ -185,10 +333,11 @@ export default function PetugasPage() {
         <RoleDashboardOverview
           reports={allAssigned}
           categories={categories}
+          overview={overviewQuery.data}
           heading="Ringkasan Tugas Lapangan"
           subheading="Sebaran laporan yang ditugaskan kepada Anda menurut kategori dan status di peta."
           actionSlot={
-            <Button variant="primary" onClick={() => setTab('active')}>
+            <Button variant="primary" onClick={() => handleTabChange('active')}>
               Buka Tugas Aktif ({activeTasks.length})
             </Button>
           }
@@ -200,11 +349,13 @@ export default function PetugasPage() {
         />
       ) : (
         <ReportsTable
+          key={tab}
           reports={displayedList}
           categories={categories}
           districts={districts}
           villages={villages}
           showStatusFilter={tab === 'all'}
+          serverMode={serverMode}
           emptyMessage="Belum ada tugas lapangan pada daftar ini."
           renderRowAction={(report) =>
             report.status === 'IN_PROGRESS' || report.status === 'REOPENED_BY_AUDIT' ? (
@@ -259,7 +410,7 @@ export default function PetugasPage() {
             {/* Catatan Progres */}
             <div className="space-y-2.5 border-b border-[#E8EDF3] pb-5">
               <label htmlFor="petugas-prog" className="block font-semibold text-[#112B44]">
-                Catatan Progres Lapangan (opsional)
+                Catatan Progres Lapangan (opsional, minimal 10 karakter)
               </label>
               <Textarea
                 id="petugas-prog"
@@ -268,6 +419,41 @@ export default function PetugasPage() {
                 onChange={(e) => setProgressNote(e.target.value)}
                 placeholder="Contoh: Tim tiba di lokasi dan sedang mengganti komponen lampu..."
               />
+              <div className="flex flex-wrap items-center gap-2.5">
+                {progressPhotos.map((photo, idx) => (
+                  <div
+                    key={idx}
+                    className="relative h-14 w-20 overflow-clip rounded-lg border border-[#DCE3EC]"
+                  >
+                    <img
+                      src={photo.previewUrl}
+                      alt={`Foto progres ${idx + 1}`}
+                      className="block h-full w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setProgressPhotos((prev) => prev.filter((_, i) => i !== idx))}
+                      aria-label="Hapus foto progres"
+                      className="absolute top-0.5 right-0.5 flex h-5 w-5 cursor-pointer items-center justify-center rounded bg-[#112B44]/85 text-white border-0"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+                {progressPhotos.length < 3 && (
+                  <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-[#7B8FA6] bg-[#F4F7FA] px-3 text-xs font-semibold text-[#112B44] hover:bg-[#EBF1F6]">
+                    <Camera className="h-3.5 w-3.5 text-[#475569]" strokeWidth={1.75} />
+                    <span>Foto Progres ({progressPhotos.length}/3)</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      onChange={handleProgressFile}
+                      className="sr-only"
+                    />
+                  </label>
+                )}
+              </div>
               <Button
                 size="sm"
                 variant="outline"
@@ -286,13 +472,13 @@ export default function PetugasPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
-                {afterPhotos.map((url, idx) => (
+                {afterPhotos.map((photo, idx) => (
                   <div
                     key={idx}
                     className="relative h-20 w-28 overflow-clip rounded-xl border border-[#DCE3EC]"
                   >
                     <img
-                      src={url}
+                      src={photo.previewUrl}
                       alt={`Foto hasil ${idx + 1}`}
                       className="block h-full w-full object-cover"
                     />
@@ -322,10 +508,10 @@ export default function PetugasPage() {
                   </label>
                 )}
 
-                {afterPhotos.length === 0 && (
+                {!liveMode && afterPhotos.length === 0 && (
                   <button
                     type="button"
-                    onClick={() => setAfterPhotos(['/images/pju-after.jpg'])}
+                    onClick={() => setAfterPhotos([{ previewUrl: '/images/pju-after.jpg' }])}
                     className="cursor-pointer border-0 bg-transparent text-[14px] font-semibold text-[#077A57] hover:underline"
                   >
                     Gunakan contoh foto hasil perbaikan
@@ -333,26 +519,52 @@ export default function PetugasPage() {
                 )}
               </div>
 
-              <label className="flex cursor-pointer items-center gap-2.5 text-[14px] text-[#425466]">
-                <input
-                  type="checkbox"
-                  checked={simulateFarGps}
-                  onChange={(e) => setSimulateFarGps(e.target.checked)}
-                  className="h-4 w-4 accent-[#112B44]"
-                />
-                <span>Simulasikan foto diambil jauh dari lokasi (uji peringatan jarak)</span>
-              </label>
+              {liveMode ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#DCE3EC] bg-[#F8FAFC] px-3.5 py-2.5 text-[13px]">
+                  <span className="text-[#425466]">
+                    {deviceCoords ? (
+                      <>
+                        GPS perangkat tercatat:{' '}
+                        <strong className="font-mono text-[#065F46]">
+                          {deviceCoords.lat}, {deviceCoords.lng}
+                        </strong>
+                      </>
+                    ) : (
+                      'GPS perangkat opsional sebagai cadangan jika EXIF foto tidak tersedia.'
+                    )}
+                  </span>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    isLoading={locatingGps}
+                    onClick={handleCaptureGps}
+                  >
+                    <Crosshair className="h-3.5 w-3.5" />
+                    <span>Ambil GPS Perangkat</span>
+                  </Button>
+                </div>
+              ) : (
+                <label className="flex cursor-pointer items-center gap-2.5 text-[14px] text-[#425466]">
+                  <input
+                    type="checkbox"
+                    checked={simulateFarGps}
+                    onChange={(e) => setSimulateFarGps(e.target.checked)}
+                    className="h-4 w-4 accent-[#112B44]"
+                  />
+                  <span>Simulasikan foto diambil jauh dari lokasi (uji peringatan jarak)</span>
+                </label>
+              )}
 
               <div>
                 <label htmlFor="petugas-after-note" className="mb-1.5 block font-semibold text-[#112B44]">
-                  Keterangan Hasil Perbaikan (minimal 10 karakter)
+                  Keterangan Hasil Perbaikan (minimal 20 karakter)
                 </label>
                 <Textarea
                   id="petugas-after-note"
                   rows={3}
                   value={afterNote}
                   onChange={(e) => setAfterNote(e.target.value)}
-                  placeholder="Jelaskan perbaikan yang telah dikerjakan di lapangan..."
+                  placeholder="Jelaskan perbaikan yang telah dikerjakan di lapangan (minimal 20 karakter)..."
                 />
               </div>
 
@@ -362,7 +574,7 @@ export default function PetugasPage() {
                 </Button>
                 <Button
                   variant="emerald"
-                  disabled={afterPhotos.length < 1 || afterNote.trim().length < 10}
+                  disabled={afterPhotos.length < 1 || afterNote.trim().length < 20}
                   isLoading={uploadMut.isPending}
                   onClick={() => uploadMut.mutate(selectedTask)}
                 >

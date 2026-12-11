@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -15,7 +15,11 @@ import {
 } from 'lucide-react';
 import { RoleDashboardOverview } from '@/components/dashboard/RoleDashboardOverview';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
-import { ReportsTable } from '@/components/tickets/ReportsTable';
+import {
+  ReportsTable,
+  type ReportsTableServerMode,
+  type ReportsTableSortOption,
+} from '@/components/tickets/ReportsTable';
 import { TableActionButton, TableDetailLink } from '@/components/tickets/TableActionButtons';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
@@ -25,7 +29,9 @@ import { useToast } from '@/components/ui/Toast';
 import type { StatusGroupKey } from '@/config/statuses';
 import { useAuth } from '@/context/AuthContext';
 import { formatWib } from '@/lib/sla';
+import { isLiveApiMode } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
+import { PastaraApiError, type BackendStatusGroup } from '@/types/pastara';
 
 type WargaTab = 'dashboard' | 'own' | 'watched' | 'all';
 
@@ -58,10 +64,44 @@ export default function WargaDashboardPage() {
   const [tab, setTab] = useState<WargaTab>('dashboard');
   const [drillFilter, setDrillFilter] = useState<StatusGroupKey>('ALL');
   const [tableKey, setTableKey] = useState(0);
+  const [serverSearch, setServerSearch] = useState('');
+  const [serverStatusGroup, setServerStatusGroup] = useState<StatusGroupKey>('ALL');
+  const [serverSort, setServerSort] = useState<ReportsTableSortOption>('newest');
+  const [serverPage, setServerPage] = useState(1);
+  const [serverPageSize, setServerPageSize] = useState(10);
+
+  const liveMode = isLiveApiMode();
+  const isServerTab = liveMode && (tab === 'own' || tab === 'watched');
 
   const query = useQuery({
     queryKey: ['warga-dashboard'],
     queryFn: () => pastaraService.getWargaDashboard(),
+  });
+
+  const overviewQuery = useQuery({
+    queryKey: ['dashboard-overview', user?.id],
+    queryFn: () => pastaraService.getDashboardOverview(10),
+    enabled: Boolean(user),
+  });
+
+  const citizenTabQuery = useQuery({
+    queryKey: [
+      'citizen-reports',
+      tab === 'watched' ? 'watching' : 'mine',
+      { serverSearch, serverStatusGroup, serverSort, serverPage, serverPageSize },
+    ],
+    queryFn: () =>
+      pastaraService.listCitizenReports({
+        tab: tab === 'watched' ? 'watching' : 'mine',
+        q: serverSearch || undefined,
+        statusGroup:
+          serverStatusGroup !== 'ALL' ? (serverStatusGroup as BackendStatusGroup) : undefined,
+        sort: serverSort === 'oldest' ? 'oldest' : 'newest',
+        page: serverPage,
+        perPage: serverPageSize,
+      }),
+    enabled: isServerTab,
+    placeholderData: keepPreviousData,
   });
 
   const masterQuery = useQuery({
@@ -70,10 +110,15 @@ export default function WargaDashboardPage() {
   });
 
   const unwatchMut = useMutation({
-    mutationFn: (reportId: string) => pastaraService.toggleWatchReport(reportId),
+    mutationFn: (reportId: string) => pastaraService.toggleWatchReport(reportId, false),
     onSuccess: () => {
       notify('Anda berhenti memantau laporan ini.', 'info');
       void queryClient.invalidateQueries({ queryKey: ['warga-dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['citizen-reports'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
+    },
+    onError: (err) => {
+      notify(err instanceof PastaraApiError ? err.message : 'Gagal memperbarui pemantauan.', 'error');
     },
   });
 
@@ -97,20 +142,65 @@ export default function WargaDashboardPage() {
 
   const pendingSignOffTickets = own.filter((r) => r.status === 'PENDING_CITIZEN_SIGN_OFF');
   const recentReports = allRelated.slice(0, 4);
-  const activeList = tab === 'own' ? own : tab === 'watched' ? watched : allRelated;
+  const activeList = isServerTab
+    ? (citizenTabQuery.data?.reports ?? (tab === 'own' ? own : watched))
+    : tab === 'own'
+      ? own
+      : tab === 'watched'
+        ? watched
+        : allRelated;
   const currentMeta = TAB_META[tab];
 
   const handleNavChange = (nextTab: WargaTab) => {
     setTab(nextTab);
     setDrillFilter('ALL');
+    setServerSearch('');
+    setServerStatusGroup('ALL');
+    setServerSort('newest');
+    setServerPage(1);
     setTableKey((k) => k + 1);
   };
 
   const handleDrillDown = (group: StatusGroupKey) => {
     setDrillFilter(group);
+    setServerStatusGroup(group);
+    setServerPage(1);
     setTableKey((k) => k + 1);
     setTab('all');
   };
+
+  const serverMode: ReportsTableServerMode | undefined = isServerTab
+    ? {
+        meta: citizenTabQuery.data?.meta ?? {
+          currentPage: serverPage,
+          lastPage: 1,
+          perPage: serverPageSize,
+          total: activeList.length,
+        },
+        search: serverSearch,
+        statusGroup: serverStatusGroup,
+        sortBy: serverSort,
+        pageSize: serverPageSize,
+        isLoading: citizenTabQuery.isFetching,
+        onSearchChange: (nextQ) => {
+          setServerSearch(nextQ);
+          setServerPage(1);
+        },
+        onStatusGroupChange: (nextGroup) => {
+          setServerStatusGroup(nextGroup);
+          setServerPage(1);
+        },
+        onSortChange: (nextSort) => {
+          setServerSort(nextSort);
+          setServerPage(1);
+        },
+        onPageChange: setServerPage,
+        onPageSizeChange: (nextSize) => {
+          setServerPageSize(nextSize);
+          setServerPage(1);
+        },
+      }
+    : undefined;
 
   return (
     <WorkspaceShell
@@ -156,12 +246,16 @@ export default function WargaDashboardPage() {
           <Button
             size="sm"
             variant="secondary"
-            onClick={() => void query.refetch()}
+            onClick={() => {
+              void query.refetch();
+              void overviewQuery.refetch();
+              if (isServerTab) void citizenTabQuery.refetch();
+            }}
             aria-label="Muat ulang data dashboard"
             title="Muat ulang data"
           >
             <RefreshCw
-              className={`h-3.5 w-3.5 text-[#425466] ${query.isFetching ? 'motion-safe:animate-spin' : ''}`}
+              className={`h-3.5 w-3.5 text-[#425466] ${query.isFetching || overviewQuery.isFetching || citizenTabQuery.isFetching ? 'motion-safe:animate-spin' : ''}`}
               strokeWidth={1.85}
               aria-hidden="true"
             />
@@ -212,6 +306,7 @@ export default function WargaDashboardPage() {
             <RoleDashboardOverview
               reports={allRelated}
               categories={categories}
+              overview={overviewQuery.data}
               heading="Ringkasan Laporan Anda"
               subheading="Klik kartu status untuk melihat daftar tiket terkait, atau tinjau grafik dan peta lokasi."
               actionSlot={
@@ -222,6 +317,7 @@ export default function WargaDashboardPage() {
               }
               onSelectStatusGroup={handleDrillDown}
               onSelectMapReport={(report) => navigate(`/tiket/${report.ticketCode}`)}
+              onSelectMapTicketCode={(ticketCode) => navigate(`/tiket/${ticketCode}`)}
             />
 
             {/* Recent Reports Quick-Action Card */}
@@ -274,7 +370,7 @@ export default function WargaDashboardPage() {
 
                       <div className="flex shrink-0 items-center gap-2 pl-9 sm:pl-0">
                         {report.status === 'PENDING_CITIZEN_SIGN_OFF' &&
-                          report.reporterId === user?.id && (
+                          (report.isOwnReport ?? report.reporterId === user?.id) && (
                             <TableActionButton
                               intent="emerald"
                               icon={
@@ -308,6 +404,7 @@ export default function WargaDashboardPage() {
             defaultStatusGroup={drillFilter}
             defaultPageSize={10}
             showUnitColumn
+            serverMode={serverMode}
             emptyMessage={
               tab === 'own'
                 ? 'Anda belum membuat laporan. Klik "Buat Laporan" untuk mulai melapor.'
@@ -316,7 +413,7 @@ export default function WargaDashboardPage() {
             renderRowAction={(report) => (
               <>
                 {report.status === 'PENDING_CITIZEN_SIGN_OFF' &&
-                  report.reporterId === user?.id && (
+                  (report.isOwnReport ?? report.reporterId === user?.id) && (
                     <TableActionButton
                       intent="emerald"
                       icon={

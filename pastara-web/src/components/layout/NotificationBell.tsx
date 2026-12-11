@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 import { pastaraService } from '@/services/pastaraService';
 import { formatWib } from '@/lib/sla';
 
@@ -13,14 +14,17 @@ export function NotificationBell() {
   const panelRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
-  const { data: notifications = [] } = useQuery({
-    queryKey: ['notifications'],
-    queryFn: () => pastaraService.getNotifications(),
+  const { data: feed } = useQuery({
+    queryKey: ['notifications', user?.id ?? 'guest'],
+    queryFn: () => pastaraService.getNotificationFeed(),
+    enabled: Boolean(user),
     refetchInterval: 30_000,
   });
 
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
+  const notifications = feed?.items ?? [];
+  const unreadCount = feed?.unreadCount ?? notifications.filter((n) => !n.isRead).length;
 
   const markReadMut = useMutation({
     mutationFn: (id: string) => pastaraService.markNotificationRead(id),

@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -26,9 +26,24 @@ import {
 import { cn } from '@/lib/cn';
 import { downloadReportsExcel } from '@/lib/exportReports';
 import { formatWib } from '@/lib/sla';
-import type { Category, District, OpdUnit, Report, Village } from '@/types/pastara';
+import type { Category, District, OpdUnit, PaginationMeta, Report, Village } from '@/types/pastara';
 
-type SortOption = 'newest' | 'oldest' | 'status';
+export type ReportsTableSortOption = 'newest' | 'oldest' | 'status';
+
+export interface ReportsTableServerMode {
+  meta: PaginationMeta;
+  search: string;
+  statusGroup: StatusGroupKey;
+  sortBy: ReportsTableSortOption;
+  pageSize: number;
+  isLoading?: boolean;
+  statusCounts?: Partial<Record<StatusGroupKey, number>>;
+  onSearchChange: (q: string) => void;
+  onStatusGroupChange: (group: StatusGroupKey) => void;
+  onSortChange: (sort: ReportsTableSortOption) => void;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (perPage: number) => void;
+}
 
 interface ReportsTableProps {
   reports: Report[];
@@ -47,6 +62,7 @@ interface ReportsTableProps {
   showUnitColumn?: boolean;
   renderRowAction?: (report: Report) => ReactNode;
   selectedReportId?: string | null;
+  serverMode?: ReportsTableServerMode;
 }
 
 export function ReportsTable({
@@ -66,13 +82,72 @@ export function ReportsTable({
   showUnitColumn = false,
   renderRowAction,
   selectedReportId,
+  serverMode,
 }: ReportsTableProps) {
-  const [query, setQuery] = useState('');
-  const [statusGroup, setStatusGroup] = useState<StatusGroupKey>(defaultStatusGroup);
-  const [sortBy, setSortBy] = useState<SortOption>('newest');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(defaultPageSize);
+  const [localQuery, setLocalQuery] = useState(serverMode?.search ?? '');
+  const [localStatusGroup, setLocalStatusGroup] = useState<StatusGroupKey>(defaultStatusGroup);
+  const [localSortBy, setLocalSortBy] = useState<ReportsTableSortOption>('newest');
+  const [localPage, setLocalPage] = useState(1);
+  const [localPageSize, setLocalPageSize] = useState(defaultPageSize);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!serverMode) return;
+    setLocalQuery(serverMode.search);
+  }, [serverMode?.search]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!serverMode) return;
+    if (localQuery === serverMode.search) return;
+    if (!localQuery.trim()) {
+      serverMode.onSearchChange('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      serverMode.onSearchChange(localQuery.trim());
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [localQuery]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const query = localQuery;
+  const statusGroup = serverMode ? serverMode.statusGroup : localStatusGroup;
+  const sortBy = serverMode ? serverMode.sortBy : localSortBy;
+  const pageSize = serverMode ? serverMode.pageSize : localPageSize;
+
+  const setStatusGroup = (next: StatusGroupKey) => {
+    if (serverMode) {
+      serverMode.onStatusGroupChange(next);
+    } else {
+      setLocalStatusGroup(next);
+      setLocalPage(1);
+    }
+  };
+
+  const setSortBy = (next: ReportsTableSortOption) => {
+    if (serverMode) {
+      serverMode.onSortChange(next);
+    } else {
+      setLocalSortBy(next);
+      setLocalPage(1);
+    }
+  };
+
+  const setPage = (next: number) => {
+    if (serverMode) {
+      serverMode.onPageChange(next);
+    } else {
+      setLocalPage(next);
+    }
+  };
+
+  const setPageSize = (next: number) => {
+    if (serverMode) {
+      serverMode.onPageSizeChange(next);
+    } else {
+      setLocalPageSize(next);
+      setLocalPage(1);
+    }
+  };
 
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const distMap = useMemo(() => new Map(districts.map((d) => [d.id, d.name])), [districts]);
@@ -81,7 +156,15 @@ export function ReportsTable({
 
   const statusCounts = useMemo(() => {
     const counts = new Map<StatusGroupKey, number>();
-    counts.set('ALL', reports.length);
+    if (serverMode?.statusCounts) {
+      STATUS_FILTER_GROUPS.forEach((g) => {
+        const val = serverMode.statusCounts?.[g.key];
+        if (val !== undefined) counts.set(g.key, val);
+      });
+      return counts;
+    }
+
+    counts.set('ALL', serverMode ? serverMode.meta.total : reports.length);
     STATUS_FILTER_GROUPS.forEach((g) => {
       if (g.key === 'ALL') return;
       counts.set(
@@ -90,9 +173,21 @@ export function ReportsTable({
       );
     });
     return counts;
-  }, [reports]);
+  }, [reports, serverMode]);
 
   const filteredAndSorted = useMemo(() => {
+    if (serverMode) {
+      if (sortBy === 'status') {
+        return [...reports].sort((a, b) =>
+          STATUS_CONFIG[a.status].shortLabel.localeCompare(
+            STATUS_CONFIG[b.status].shortLabel,
+            'id-ID',
+          ),
+        );
+      }
+      return reports;
+    }
+
     const q = query.trim().toLowerCase();
     const list = reports.filter((r) => {
       if (!matchesStatusGroup(r.status, statusGroup)) return false;
@@ -124,21 +219,33 @@ export function ReportsTable({
       }
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
-  }, [reports, query, statusGroup, sortBy, catMap, distMap, vilMap, unitMap]);
+  }, [reports, query, statusGroup, sortBy, catMap, distMap, vilMap, unitMap, serverMode]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredAndSorted.length / pageSize));
-  const safePage = Math.min(page, totalPages);
+  const totalItems = serverMode ? serverMode.meta.total : filteredAndSorted.length;
+  const totalPages = serverMode
+    ? Math.max(1, serverMode.meta.lastPage)
+    : Math.max(1, Math.ceil(filteredAndSorted.length / pageSize));
+  const safePage = serverMode
+    ? Math.min(Math.max(1, serverMode.meta.currentPage), totalPages)
+    : Math.min(localPage, totalPages);
   const paginated = useMemo(() => {
+    if (serverMode) return filteredAndSorted;
     const start = (safePage - 1) * pageSize;
     return filteredAndSorted.slice(start, start + pageSize);
-  }, [filteredAndSorted, safePage, pageSize]);
+  }, [filteredAndSorted, safePage, pageSize, serverMode]);
 
   const hasActiveFilter = statusGroup !== 'ALL' || query.trim() !== '';
 
   const resetFilters = () => {
-    setQuery('');
-    setStatusGroup('ALL');
-    setPage(1);
+    setLocalQuery('');
+    if (serverMode) {
+      serverMode.onSearchChange('');
+      serverMode.onStatusGroupChange('ALL');
+      serverMode.onPageChange(1);
+    } else {
+      setLocalStatusGroup('ALL');
+      setLocalPage(1);
+    }
   };
 
   const handleCopyCode = (ticketCode: string) => {
@@ -164,13 +271,14 @@ export function ReportsTable({
   };
 
   const toggleDateSort = () => {
-    setSortBy((prev) => (prev === 'newest' ? 'oldest' : 'newest'));
-    setPage(1);
+    setSortBy(sortBy === 'newest' ? 'oldest' : 'newest');
   };
 
-  const quickChips = STATUS_FILTER_GROUPS.filter(
-    (g) => g.key === 'ALL' || (statusCounts.get(g.key) ?? 0) > 0 || g.key === statusGroup,
-  );
+  const quickChips = STATUS_FILTER_GROUPS.filter((g) => {
+    if (g.key === 'ALL' || g.key === statusGroup) return true;
+    if (serverMode && !serverMode.statusCounts) return true;
+    return (statusCounts.get(g.key) ?? 0) > 0;
+  });
   const hasRowAction = Boolean(renderRowAction);
 
   return (
@@ -193,8 +301,8 @@ export function ReportsTable({
                   type="search"
                   value={query}
                   onChange={(e) => {
-                    setQuery(e.target.value);
-                    setPage(1);
+                    setLocalQuery(e.target.value);
+                    if (!serverMode) setLocalPage(1);
                   }}
                   placeholder="Cari kode tiket, lokasi, atau isi laporan..."
                   className="pl-10"
@@ -210,7 +318,6 @@ export function ReportsTable({
                     value={statusGroup}
                     onChange={(e) => {
                       setStatusGroup(e.target.value as StatusGroupKey);
-                      setPage(1);
                     }}
                     aria-label="Filter berdasarkan status laporan"
                   >
@@ -227,8 +334,7 @@ export function ReportsTable({
                 <Select
                   value={sortBy}
                   onChange={(e) => {
-                    setSortBy(e.target.value as SortOption);
-                    setPage(1);
+                    setSortBy(e.target.value as ReportsTableSortOption);
                   }}
                   aria-label="Urutkan laporan"
                 >
@@ -268,7 +374,6 @@ export function ReportsTable({
                     aria-pressed={active}
                     onClick={() => {
                       setStatusGroup(chip.key);
-                      setPage(1);
                     }}
                     className={cn(
                       'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] font-semibold transition-colors',
@@ -285,14 +390,16 @@ export function ReportsTable({
                       />
                     )}
                     <span>{chip.label}</span>
-                    <span
-                      className={cn(
-                        'font-mono text-[11px] tabular-nums',
-                        active ? 'text-white/80' : 'text-[#64748B]',
-                      )}
-                    >
-                      {count}
-                    </span>
+                    {statusCounts.has(chip.key) && (
+                      <span
+                        className={cn(
+                          'font-mono text-[11px] tabular-nums',
+                          active ? 'text-white/80' : 'text-[#64748B]',
+                        )}
+                      >
+                        {count}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -416,7 +523,9 @@ export function ReportsTable({
                 const isSelected = selectedReportId === report.id;
                 const shortDate = formatWib(report.createdAt).split(',')[0];
                 const thumb =
-                  report.photos.find((p) => p.type === 'BEFORE')?.url ?? report.photos[0]?.url;
+                  report.beforePhotoUrl ??
+                  report.photos.find((p) => p.type === 'BEFORE')?.url ??
+                  report.photos[0]?.url;
                 const isCopied = copiedCode === report.ticketCode;
 
                 return (
@@ -590,13 +699,10 @@ export function ReportsTable({
 
       <Pagination
         currentPage={safePage}
-        totalItems={filteredAndSorted.length}
+        totalItems={totalItems}
         pageSize={pageSize}
         onPageChange={setPage}
-        onPageSizeChange={(nextSize) => {
-          setPageSize(nextSize);
-          setPage(1);
-        }}
+        onPageSizeChange={setPageSize}
         itemLabel="laporan"
         resetAction={hasActiveFilter ? { label: 'Reset filter', onClick: resetFilters } : undefined}
       />

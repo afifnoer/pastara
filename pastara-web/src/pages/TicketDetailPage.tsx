@@ -26,11 +26,12 @@ import { BeforeAfterSlider } from '@/components/tickets/BeforeAfterSlider';
 import { SlaCountdown } from '@/components/tickets/SlaCountdown';
 import { TicketLifecycleBar } from '@/components/tickets/TicketLifecycleBar';
 import { useAuth } from '@/context/AuthContext';
-import { readValidatedPhotos } from '@/lib/fileUpload';
+import { validatePhotoFiles } from '@/lib/fileUpload';
 import { maskCitizenName } from '@/lib/piiSanitizer';
 import { formatWib } from '@/lib/sla';
+import { isLiveApiMode } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
-import { PastaraApiError } from '@/types/pastara';
+import { PastaraApiError, type PhotoUploadItem } from '@/types/pastara';
 import { cn } from '@/lib/cn';
 
 export default function TicketDetailPage() {
@@ -44,13 +45,15 @@ export default function TicketDetailPage() {
   const [confirmApproveOpen, setConfirmApproveOpen] = useState(false);
   const [vetoOpen, setVetoOpen] = useState(false);
   const [vetoReason, setVetoReason] = useState('');
-  const [vetoPhotos, setVetoPhotos] = useState<string[]>([]);
+  const [vetoPhotos, setVetoPhotos] = useState<PhotoUploadItem[]>([]);
   const [vetoError, setVetoError] = useState<string | null>(null);
 
   const [ratingModalOpen, setRatingModalOpen] = useState(false);
   const [speedScore, setSpeedScore] = useState(5);
   const [qualityScore, setQualityScore] = useState(5);
   const [ratingComment, setRatingComment] = useState('');
+
+  const liveMode = isLiveApiMode();
 
   const detailQuery = useQuery({
     queryKey: ['ticket-detail', code, secretToken],
@@ -67,28 +70,48 @@ export default function TicketDetailPage() {
     onSuccess: () => {
       notify('Dukungan +1 tercatat dan Anda otomatis memantau tiket ini.', 'success');
       void queryClient.invalidateQueries({ queryKey: ['ticket-detail', code] });
+      void queryClient.invalidateQueries({ queryKey: ['public-reports'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-map-markers'] });
+      void queryClient.invalidateQueries({ queryKey: ['warga-dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['citizen-reports'] });
     },
     onError: (err) =>
       notify(err instanceof PastaraApiError ? err.message : 'Gagal mendukung.', 'error'),
   });
 
   const signOffMut = useMutation({
-    mutationFn: (payload: { decision: 'APPROVE' | 'REJECT'; reason?: string; photos?: string[] }) =>
+    mutationFn: (payload: {
+      decision: 'APPROVE' | 'REJECT';
+      reason?: string;
+      photos?: PhotoUploadItem[];
+    }) =>
       pastaraService.submitCitizenSignOff({
         reportId: detailQuery.data!.report.id,
+        ticketCode: detailQuery.data!.report.ticketCode,
         decision: payload.decision,
         reason: payload.reason,
-        counterPhotos: payload.photos,
+        counterPhotos: payload.photos?.map((p) => p.previewUrl),
+        counterPhotoFiles: payload.photos?.map((p) => p.file).filter((f): f is File => Boolean(f)),
         secretToken,
       }),
     onSuccess: (updated, vars) => {
       void queryClient.invalidateQueries({ queryKey: ['ticket-detail', code] });
       void queryClient.invalidateQueries({ queryKey: ['public-portal'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-reports'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-scorecard'] });
       void queryClient.invalidateQueries({ queryKey: ['warga-dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['citizen-reports'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
       if (vars.decision === 'APPROVE') {
         setConfirmApproveOpen(false);
         notify(`Tiket ${updated.ticketCode} disahkan tuntas.`, 'success');
-        if (user?.id === updated.reporterId) setRatingModalOpen(true);
+        if (
+          updated.permissions?.canRate ||
+          user?.id === updated.reporterId ||
+          Boolean(secretToken)
+        ) {
+          setRatingModalOpen(true);
+        }
       } else {
         setVetoOpen(false);
         setVetoReason('');
@@ -97,7 +120,15 @@ export default function TicketDetailPage() {
       }
     },
     onError: (err) => {
-      setVetoError(err instanceof PastaraApiError ? err.message : 'Gagal mengirim keputusan.');
+      if (err instanceof PastaraApiError) {
+        const firstField = err.fields ? Object.values(err.fields)[0] : undefined;
+        const message = firstField || err.message;
+        setVetoError(message);
+        notify(message, 'error');
+      } else {
+        setVetoError('Gagal mengirim keputusan.');
+        notify('Gagal mengirim keputusan.', 'error');
+      }
     },
   });
 
@@ -105,15 +136,18 @@ export default function TicketDetailPage() {
     mutationFn: () =>
       pastaraService.submitMicroRating({
         reportId: detailQuery.data!.report.id,
+        ticketCode: detailQuery.data!.report.ticketCode,
         speedScore,
         physicalQualityScore: qualityScore,
         comment: ratingComment,
+        secretToken,
       }),
     onSuccess: () => {
       setRatingModalOpen(false);
       notify('Penilaian Anda telah dicatat pada Indeks Mutu Fisik OPD.', 'success');
       void queryClient.invalidateQueries({ queryKey: ['ticket-detail', code] });
       void queryClient.invalidateQueries({ queryKey: ['public-portal'] });
+      void queryClient.invalidateQueries({ queryKey: ['public-scorecard'] });
     },
     onError: (err) =>
       notify(err instanceof PastaraApiError ? err.message : 'Gagal menyimpan rating.', 'error'),
@@ -159,31 +193,39 @@ export default function TicketDetailPage() {
   const districtName = districts.find((d) => d.id === report.districtId)?.name ?? '';
   const villageName = villages.find((v) => v.id === report.villageId)?.name ?? '';
 
+  const isOwnReport = report.isOwnReport ?? (user ? user.id === report.reporterId : false);
+  const hasUpvoted = report.hasUpvoted ?? (user ? report.upvoterIds.includes(user.id) : false);
+
   const canSignOff =
-    report.status === 'PENDING_CITIZEN_SIGN_OFF' &&
-    (canSignOffByToken || (user?.role === 'WARGA' && user.id === report.reporterId));
+    report.permissions !== undefined
+      ? report.permissions.canSignOff
+      : report.status === 'PENDING_CITIZEN_SIGN_OFF' &&
+        (canSignOffByToken || (user?.role === 'WARGA' && user.id === report.reporterId));
 
   const canRateLater =
-    report.status === 'VERIFIED_CLOSED' &&
-    !report.rating &&
-    user?.role === 'WARGA' &&
-    user.id === report.reporterId;
+    report.permissions !== undefined
+      ? report.permissions.canRate && !report.rating
+      : report.status === 'VERIFIED_CLOSED' &&
+        !report.rating &&
+        (canSignOffByToken || (user?.role === 'WARGA' && user.id === report.reporterId));
 
-  const reporterDisplay = report.isSecret
-    ? user?.role === 'INSPEKTORAT' || user?.id === report.reporterId
-      ? report.reporterName
-      : 'Pelapor Rahasia'
-    : maskCitizenName(report.reporterName);
+  const reporterDisplay = liveMode
+    ? report.reporterName
+    : report.isSecret
+      ? user?.role === 'INSPEKTORAT' || user?.id === report.reporterId
+        ? report.reporterName
+        : 'Pelapor Rahasia'
+      : maskCitizenName(report.reporterName);
 
   const handleVetoPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files?.length) return;
     setVetoError(null);
-    const { urls, error } = await readValidatedPhotos(e.target.files, vetoPhotos.length);
+    const { items, error } = await validatePhotoFiles(e.target.files, vetoPhotos.length);
     if (error) {
       setVetoError(error);
       return;
     }
-    setVetoPhotos((prev) => [...prev, ...urls]);
+    setVetoPhotos((prev) => [...prev, ...items]);
     e.target.value = '';
   };
 
@@ -218,17 +260,21 @@ export default function TicketDetailPage() {
                     <RiskFlag kind="milestone" label="Progres Anggaran Terlambat" />
                   )}
                 </div>
-                {!report.isSecret && user?.role === 'WARGA' && user.id !== report.reporterId && (
+                {!report.isSecret && user?.role === 'WARGA' && !isOwnReport && (
                   <Button
                     size="sm"
                     variant="outline"
-                    disabled={report.upvoterIds.includes(user.id)}
+                    disabled={
+                      upvoteMut.isPending ||
+                      hasUpvoted ||
+                      (report.permissions !== undefined ? !report.permissions.canUpvote : false)
+                    }
                     onClick={() => upvoteMut.mutate(report.id)}
                     className="tabular-nums"
                   >
                     <ChevronUp className="h-4 w-4 text-[#077A57]" strokeWidth={2.2} />
                     <span>
-                      {report.upvoterIds.includes(user.id)
+                      {hasUpvoted
                         ? `Anda Mendukung (${report.upvoteCount})`
                         : `Dukung +1 (${report.upvoteCount})`}
                     </span>
@@ -298,10 +344,36 @@ export default function TicketDetailPage() {
                     {report.budgetSchedule.proposalRefNumber}
                   </span>
                 </div>
-                <p className="text-[#1E3A8A] leading-relaxed">{report.budgetSchedule.notes}</p>
-                {report.budgetSchedule.documentProofName && (
+                {report.budgetSchedule.notes && (
+                  <p className="text-[#1E3A8A] leading-relaxed">{report.budgetSchedule.notes}</p>
+                )}
+                {report.budgetSchedule.estimatedBudget != null && (
+                  <div className="text-xs font-semibold text-[#1E3A8A] tabular-nums">
+                    Estimasi anggaran:{' '}
+                    <span className="font-mono font-bold">
+                      {new Intl.NumberFormat('id-ID', {
+                        style: 'currency',
+                        currency: 'IDR',
+                        maximumFractionDigits: 0,
+                      }).format(report.budgetSchedule.estimatedBudget)}
+                    </span>
+                  </div>
+                )}
+                {(report.budgetSchedule.documentProofName || report.budgetSchedule.documentProofUrl) && (
                   <div className="font-mono text-xs font-semibold text-[#1E40AF]">
-                    Dokumen bukti usulan: {report.budgetSchedule.documentProofName}
+                    Dokumen bukti usulan:{' '}
+                    {report.budgetSchedule.documentProofUrl ? (
+                      <a
+                        href={report.budgetSchedule.documentProofUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline hover:text-[#1E3A8A]"
+                      >
+                        {report.budgetSchedule.documentProofName || 'Unduh Dokumen APBD'}
+                      </a>
+                    ) : (
+                      <span>{report.budgetSchedule.documentProofName}</span>
+                    )}
                   </div>
                 )}
                 {report.budgetSchedule.milestones.length > 0 && (
@@ -313,11 +385,22 @@ export default function TicketDetailPage() {
                       <div key={ms.id} className="rounded-xl bg-white p-3.5 text-sm">
                         <div className="font-semibold text-[#112B44]">
                           {ms.quarterLabel} ·{' '}
+                          <span className="text-xs font-medium text-[#425466]">{ms.actorLabel}</span> ·{' '}
                           <span className="font-mono text-xs font-normal text-[#64748B]">
                             {formatWib(ms.createdAt)}
                           </span>
                         </div>
                         <p className="mt-1 text-[#475569]">{ms.note}</p>
+                        {ms.documentUrl && (
+                          <a
+                            href={ms.documentUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-1 inline-block font-mono text-xs font-semibold text-[#1E40AF] underline"
+                          >
+                            Lampiran: {ms.documentName || 'Lihat Berkas'}
+                          </a>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -370,13 +453,13 @@ export default function TicketDetailPage() {
                       rows={3}
                     />
                     <div className="flex flex-wrap items-center gap-2.5">
-                      {vetoPhotos.map((url, idx) => (
+                      {vetoPhotos.map((photo, idx) => (
                         <div
                           key={idx}
                           className="relative h-18 w-24 overflow-clip rounded-lg border border-[#FCA5A5]"
                         >
                           <img
-                            src={url}
+                            src={photo.previewUrl}
                             alt={`Bukti sanggahan ${idx + 1}`}
                             className="block h-full w-full object-cover"
                           />
@@ -403,10 +486,10 @@ export default function TicketDetailPage() {
                           />
                         </label>
                       )}
-                      {vetoPhotos.length === 0 && (
+                      {!liveMode && vetoPhotos.length === 0 && (
                         <button
                           type="button"
-                          onClick={() => setVetoPhotos(['/images/drain-sidareja.jpg'])}
+                          onClick={() => setVetoPhotos([{ previewUrl: '/images/drain-sidareja.jpg' }])}
                           className="text-sm font-semibold text-[#991B1B] underline cursor-pointer bg-transparent border-0"
                         >
                           Gunakan contoh foto bukti
@@ -419,6 +502,14 @@ export default function TicketDetailPage() {
                         isLoading={signOffMut.isPending}
                         onClick={() => {
                           setVetoError(null);
+                          if (vetoReason.trim().length < 20) {
+                            setVetoError('Alasan penolakan minimal 20 karakter.');
+                            return;
+                          }
+                          if (vetoPhotos.length < 1) {
+                            setVetoError('Wajib mengunggah minimal 1 foto kondisi lapangan terbaru.');
+                            return;
+                          }
                           signOffMut.mutate({
                             decision: 'REJECT',
                             reason: vetoReason,

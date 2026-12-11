@@ -3,16 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import { CILACAP_BOUNDS } from '@/config/regions';
 import { STATUS_CONFIG } from '@/config/statuses';
-import type { Report } from '@/types/pastara';
+import type { DashboardOverviewData, Report } from '@/types/pastara';
 
 const CILACAP_CENTER = { lat: CILACAP_BOUNDS.center[0], lng: CILACAP_BOUNDS.center[1] };
 
 interface MiniStatusMapProps {
   reports: Report[];
+  mapPoints?: DashboardOverviewData['mapPoints'];
   title?: string;
   subtitle?: string;
   mapHeightClass?: string;
   onSelectReport?: (report: Report) => void;
+  onSelectTicketCode?: (ticketCode: string) => void;
 }
 
 const MINI_MAP_LEGEND = [
@@ -26,10 +28,12 @@ const MINI_MAP_LEGEND = [
 
 export function MiniStatusMap({
   reports,
+  mapPoints,
   title = 'Sebaran Lokasi Laporan',
   subtitle = 'Klik titik pada peta untuk membuka rincian laporan.',
   mapHeightClass = 'h-[260px]',
   onSelectReport,
+  onSelectTicketCode,
 }: MiniStatusMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -90,9 +94,29 @@ export function MiniStatusMap({
     layer.clearLayers();
     const coords: [number, number][] = [];
 
-    reports.forEach((report) => {
-      const cfg = STATUS_CONFIG[report.status];
-      const marker = L.circleMarker([report.latitude, report.longitude], {
+    const items = mapPoints
+      ? mapPoints.map((pt) => ({
+          id: pt.id,
+          ticketCode: pt.ticketCode,
+          title: pt.title,
+          status: pt.status,
+          latitude: pt.latitude,
+          longitude: pt.longitude,
+          report: reports.find((r) => r.id === pt.id || r.ticketCode === pt.ticketCode) ?? null,
+        }))
+      : reports.map((r) => ({
+          id: r.id,
+          ticketCode: r.ticketCode,
+          title: r.title,
+          status: r.status,
+          latitude: r.latitude,
+          longitude: r.longitude,
+          report: r,
+        }));
+
+    items.forEach((item) => {
+      const cfg = STATUS_CONFIG[item.status];
+      const marker = L.circleMarker([item.latitude, item.longitude], {
         radius: 7,
         fillColor: cfg.pinColor,
         color: '#FFFFFF',
@@ -103,22 +127,24 @@ export function MiniStatusMap({
 
       marker.bindTooltip(
         `<div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:13px;line-height:1.35;">
-          <strong>${report.ticketCode}</strong> (${cfg.shortLabel})<br/>
-          <span>${report.title}</span>
+          <strong>${item.ticketCode}</strong> (${cfg.shortLabel})<br/>
+          <span>${item.title}</span>
         </div>`,
         { direction: 'top', offset: [0, -6] },
       );
 
       marker.on('click', () => {
-        if (onSelectReport) {
-          onSelectReport(report);
+        if (onSelectTicketCode) {
+          onSelectTicketCode(item.ticketCode);
+        } else if (onSelectReport && item.report) {
+          onSelectReport(item.report);
         } else {
-          navigate(`/tiket/${report.ticketCode}`);
+          navigate(`/tiket/${item.ticketCode}`);
         }
       });
 
       marker.addTo(layer);
-      coords.push([report.latitude, report.longitude]);
+      coords.push([item.latitude, item.longitude]);
     });
 
     if (coords.length === 1) {
@@ -128,7 +154,7 @@ export function MiniStatusMap({
     } else {
       map.setView([CILACAP_CENTER.lat, CILACAP_CENTER.lng], 11);
     }
-  }, [reports, navigate, onSelectReport]);
+  }, [reports, mapPoints, navigate, onSelectReport, onSelectTicketCode]);
 
   return (
     <section className="admin-card flex h-full flex-col rounded-xl p-5">
