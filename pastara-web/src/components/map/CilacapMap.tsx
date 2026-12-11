@@ -1,13 +1,15 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet.markercluster';
+import { getCategoryColor } from '@/config/categoryColors';
 import { CILACAP_BOUNDS } from '@/config/regions';
 import { STATUS_CONFIG } from '@/config/statuses';
-import type { Report } from '@/types/pastara';
+import type { Category, Report } from '@/types/pastara';
 import { cn } from '@/lib/cn';
 
 interface CilacapMapProps {
   reports?: Report[];
+  categories?: Category[];
   selectedId?: string | null;
   onSelectReport?: (report: Report) => void;
   /** Pin-picker mode for CreateReportPage (FR-009) */
@@ -18,11 +20,22 @@ interface CilacapMapProps {
   className?: string;
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /**
  * Direct Leaflet + MarkerCluster integration (zero React 19 peer conflicts, handles 1,000+ markers smoothly per NFR-006).
+ * Pins are color-coded by category with subtle status indicators and rich hover tooltips.
  */
 export function CilacapMap({
   reports = [],
+  categories = [],
   selectedId,
   onSelectReport,
   pickLocation,
@@ -52,7 +65,7 @@ export function CilacapMap({
       ],
     });
 
-    // Official free OpenStreetMap tiles (zero API key required; toned subtly in index.css)
+    // Official free OpenStreetMap tiles
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
@@ -60,13 +73,17 @@ export function CilacapMap({
 
     const cluster = L.markerClusterGroup({
       showCoverageOnHover: false,
-      maxClusterRadius: 48,
+      spiderfyOnMaxZoom: true,
+      maxClusterRadius: 22,
+      disableClusteringAtZoom: 12,
       iconCreateFunction: (c) => {
         const count = c.getChildCount();
+        const size = count >= 15 ? 40 : count >= 6 ? 36 : 32;
         return L.divIcon({
-          html: `<div class="pastara-cluster" style="width:36px;height:36px;">${count}</div>`,
+          html: `<div class="pastara-cluster" style="width:${size}px;height:${size}px;">${count}</div>`,
           className: '',
-          iconSize: [36, 36],
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
         });
       },
     });
@@ -105,42 +122,118 @@ export function CilacapMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync report markers
+  // Sync category-colored report markers
   useEffect(() => {
     const cluster = clusterRef.current;
     if (!cluster) return;
     cluster.clearLayers();
 
+    const categoryById = new Map<string, Category>();
+    categories.forEach((c) => categoryById.set(c.id, c));
+
+    // Spread markers slightly if multiple reports share near-identical coordinates so every point stays visible
+    const coordSeen = new Map<string, number>();
+
     for (const report of reports) {
-      const cfg = STATUS_CONFIG[report.status];
+      if (!Number.isFinite(report.latitude) || !Number.isFinite(report.longitude)) continue;
+
+      const statusCfg = STATUS_CONFIG[report.status];
+      const cat = categoryById.get(report.categoryId);
+      const catColor = getCategoryColor(cat);
       const isSelected = report.id === selectedId;
+      const isActiveWork =
+        report.status === 'IN_PROGRESS' ||
+        report.status === 'REOPENED_BY_AUDIT' ||
+        report.status === 'PENDING_CITIZEN_SIGN_OFF';
+
+      const coordKey = `${report.latitude.toFixed(4)},${report.longitude.toFixed(4)}`;
+      const dupIdx = coordSeen.get(coordKey) ?? 0;
+      coordSeen.set(coordKey, dupIdx + 1);
+
+      let lat = report.latitude;
+      let lng = report.longitude;
+      if (dupIdx > 0) {
+        const angle = dupIdx * 2.39996; // Golden angle spread
+        const radius = 0.0022 * Math.sqrt(dupIdx);
+        lat += Math.cos(angle) * radius;
+        lng += Math.sin(angle) * radius;
+      }
+
+      const pinSize = isSelected ? 26 : 18;
+      const outerHalo = isSelected
+        ? `0 0 0 4px rgba(17,43,68,0.28), 0 6px 14px rgba(17,43,68,0.34)`
+        : isActiveWork
+          ? `0 0 0 3px ${catColor.hex}33, 0 3px 8px rgba(17,43,68,0.28)`
+          : `0 2px 7px rgba(17,43,68,0.28)`;
+
       const html = `
         <div style="
-          display:inline-flex;align-items:center;gap:5px;
-          padding:3px 8px;border-radius:9999px;
-          font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;
-          background:${isSelected ? '#112B44' : '#FFFFFF'};
-          color:${isSelected ? '#FFFFFF' : '#112B44'};
-          border:${isSelected ? '2px solid #0D986E' : '1px solid #CBD5E1'};
-          box-shadow:0 3px 10px rgba(17,43,68,0.18);
-          white-space:nowrap;
+          position:relative;
+          width:${pinSize}px;
+          height:${pinSize}px;
+          border-radius:9999px;
+          background:${catColor.hex};
+          border:${isSelected ? '3px solid #112B44' : '2.5px solid #FFFFFF'};
+          box-shadow:${outerHalo};
+          display:flex;
+          align-items:center;
+          justify-content:center;
+          transition:transform 0.15s ease;
         ">
-          <span style="width:7px;height:7px;border-radius:9999px;background:${cfg.pinColor};display:inline-block;"></span>
-          <span>${report.upvoteCount}</span>
+          ${
+            isSelected
+              ? '<span style="width:7px;height:7px;border-radius:9999px;background:#FFFFFF;display:block;"></span>'
+              : `<span style="width:5px;height:5px;border-radius:9999px;background:#FFFFFF;opacity:0.9;display:block;"></span>`
+          }
         </div>
       `;
+
       const icon = L.divIcon({
         html,
         className: '',
-        iconSize: [46, 26],
-        iconAnchor: [23, 13],
+        iconSize: [pinSize, pinSize],
+        iconAnchor: [pinSize / 2, pinSize / 2],
       });
 
-      const marker = L.marker([report.latitude, report.longitude], { icon });
+      const marker = L.marker([lat, lng], {
+        icon,
+        zIndexOffset: isSelected ? 1000 : isActiveWork ? 200 : 0,
+      });
+
+      const catLabel = escapeHtml(cat?.shortName || cat?.name || catColor.label);
+      const statusLabel = escapeHtml(statusCfg.shortLabel);
+      const safeTitle = escapeHtml(report.title);
+      const safeCode = escapeHtml(report.ticketCode);
+
+      marker.bindTooltip(
+        `
+          <div style="min-width:190px;max-width:250px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+              <span style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:${catColor.text};background:${catColor.softBg};border:1px solid ${catColor.border};padding:1px 6px;border-radius:9999px;">
+                <span style="width:6px;height:6px;border-radius:9999px;background:${catColor.hex};display:inline-block;"></span>
+                ${catLabel}
+              </span>
+              <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;font-weight:700;color:#64748B;">${safeCode}</span>
+            </div>
+            <div style="font-size:12.5px;font-weight:700;line-height:1.35;color:#112B44;margin-bottom:4px;white-space:normal;">${safeTitle}</div>
+            <div style="display:flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:${statusCfg.textColor};">
+              <span style="width:6px;height:6px;border-radius:9999px;background:${statusCfg.dotColor};display:inline-block;"></span>
+              <span>${statusLabel}</span>
+            </div>
+          </div>
+        `,
+        {
+          direction: 'top',
+          offset: [0, -10],
+          opacity: 1,
+          className: 'pastara-map-tooltip',
+        },
+      );
+
       marker.on('click', () => onSelectReport?.(report));
       cluster.addLayer(marker);
     }
-  }, [reports, selectedId, onSelectReport]);
+  }, [reports, categories, selectedId, onSelectReport]);
 
   // Pan smoothly when selected report changes
   useEffect(() => {

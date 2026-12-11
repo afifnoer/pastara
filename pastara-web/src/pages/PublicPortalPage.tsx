@@ -3,9 +3,11 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Layers,
   MapPin,
   Search,
   SlidersHorizontal,
@@ -18,6 +20,7 @@ import { RiskFlag, StatusIndicator } from '@/components/ui/StatusIndicator';
 import { EmptyState } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
 import { SlaCountdown } from '@/components/tickets/SlaCountdown';
+import { getCategoryColor } from '@/config/categoryColors';
 import { STATUS_CONFIG } from '@/config/statuses';
 import { useAuth } from '@/context/AuthContext';
 import { pastaraService } from '@/services/pastaraService';
@@ -46,6 +49,7 @@ export default function PublicPortalPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
+  const [legendOpen, setLegendOpen] = useState(true);
 
   useEffect(() => {
     const trimmed = search.trim();
@@ -177,11 +181,29 @@ export default function PublicPortalPage() {
 
   const unitName = (id: string) => units.find((u) => u.id === id)?.name ?? 'Unit Kerja';
   const districtName = (id: string) => districts.find((d) => d.id === id)?.name ?? '';
-  const categoryShort = (id: string) => categories.find((c) => c.id === id)?.shortName ?? '';
+  const categoryById = (id: string) => categories.find((c) => c.id === id);
+  const categoryShort = (id: string) => categoryById(id)?.shortName ?? '';
+
+  const publicCategories = useMemo(
+    () => categories.filter((c) => !c.recommendSecret),
+    [categories],
+  );
+
+  const categoryCountsOnMap = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of mapReports) {
+      counts.set(r.categoryId, (counts.get(r.categoryId) ?? 0) + 1);
+    }
+    return counts;
+  }, [mapReports]);
 
   const categoryTabs = [
-    { id: 'ALL', label: 'Semua' },
-    ...categories.slice(0, 5).map((c) => ({ id: c.id, label: c.shortName })),
+    { id: 'ALL', label: 'Semua', dotColor: '#112B44' },
+    ...publicCategories.map((c, idx) => ({
+      id: c.id,
+      label: c.shortName,
+      dotColor: getCategoryColor(c, idx).hex,
+    })),
   ];
 
   const activeFilterChips = [
@@ -341,11 +363,16 @@ export default function PublicPortalPage() {
                   }}
                   className={
                     active
-                      ? 'min-h-[40px] w-full truncate rounded-lg border border-[#112B44] bg-[#112B44] px-3 py-1.5 text-left text-[13px] font-semibold text-white transition-colors'
-                      : 'min-h-[40px] w-full truncate rounded-lg border border-[#DCE3EC] bg-[#F4F7FA] px-3 py-1.5 text-left text-[13px] font-semibold text-[#112B44] transition-colors hover:border-[#7B8FA6] hover:bg-white'
+                      ? 'inline-flex min-h-[40px] w-full items-center gap-2 truncate rounded-lg border border-[#112B44] bg-[#112B44] px-3 py-1.5 text-left text-[13px] font-semibold text-white transition-colors'
+                      : 'inline-flex min-h-[40px] w-full items-center gap-2 truncate rounded-lg border border-[#DCE3EC] bg-[#F4F7FA] px-3 py-1.5 text-left text-[13px] font-semibold text-[#112B44] transition-colors hover:border-[#7B8FA6] hover:bg-white'
                   }
                 >
-                  {catTab.label}
+                  <span
+                    className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/80"
+                    style={{ backgroundColor: catTab.id === 'ALL' && active ? '#34D399' : catTab.dotColor }}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">{catTab.label}</span>
                 </button>
               );
             })}
@@ -587,10 +614,88 @@ export default function PublicPortalPage() {
       >
         <CilacapMap
           reports={mapReports}
+          categories={categories}
           selectedId={selectedReport?.id}
           onSelectReport={(r) => setSelectedId(r.id)}
           className="h-full w-full"
         />
+
+        {/* Floating Interactive Category Color Legend */}
+        {publicCategories.length > 0 && (
+          <div
+            aria-label="Legenda warna kategori titik peta"
+            className="absolute top-3 right-3 z-[400] w-[236px] max-w-[calc(100vw-24px)] overflow-hidden rounded-xl border border-[#DCE3EC] bg-white/95 shadow-[0_10px_28px_-10px_rgba(17,43,68,0.22)] backdrop-blur-sm"
+          >
+            <button
+              type="button"
+              onClick={() => setLegendOpen((v) => !v)}
+              aria-expanded={legendOpen}
+              className="flex min-h-[40px] w-full items-center justify-between gap-2 border-0 bg-transparent px-3.5 py-2 text-left text-[12.5px] font-bold text-[#112B44] hover:bg-[#F8FAFC]"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <Layers className="h-3.5 w-3.5 text-[#077A57]" strokeWidth={2.2} aria-hidden="true" />
+                <span>Titik Kategori ({mapReports.length})</span>
+              </span>
+              {legendOpen ? (
+                <ChevronUp className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />
+              )}
+            </button>
+
+            {legendOpen && (
+              <div className="space-y-1 border-t border-[#EEF2F6] px-2.5 py-2">
+                {publicCategories.map((cat, idx) => {
+                  const color = getCategoryColor(cat, idx);
+                  const count = categoryCountsOnMap.get(cat.id) ?? 0;
+                  const active = categoryId === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        const nextCat = active ? 'ALL' : cat.id;
+                        setCategoryId(nextCat);
+                        updateUrlParam('category', nextCat);
+                        setPage(1);
+                      }}
+                      className={`flex min-h-[30px] w-full items-center justify-between gap-2 rounded-lg border-0 px-2 py-1 text-left text-[12px] transition-colors ${
+                        active
+                          ? 'bg-[#ECFDF5] font-bold text-[#065F46]'
+                          : 'bg-transparent font-medium text-[#334155] hover:bg-[#F4F7FA]'
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-full border-2 border-white shadow-xs"
+                          style={{ backgroundColor: color.hex }}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{cat.shortName}</span>
+                      </span>
+                      <span className="shrink-0 font-mono text-[11px] font-bold text-[#64748B] tabular-nums">
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+                {categoryId !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCategoryId('ALL');
+                      updateUrlParam('category', 'ALL');
+                      setPage(1);
+                    }}
+                    className="mt-1 w-full rounded-lg border border-[#DCE3EC] bg-[#F8FAFC] py-1.5 text-center text-[11.5px] font-semibold text-[#112B44] hover:bg-[#EDF2F7]"
+                  >
+                    Tampilkan Semua Kategori
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Floating Selected Ticket Preview Sheet */}
         <AnimatePresence mode="wait">
