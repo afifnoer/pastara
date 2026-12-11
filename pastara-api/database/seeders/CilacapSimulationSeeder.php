@@ -9,7 +9,6 @@ use App\Enums\DisputeStatus;
 use App\Enums\IssueType;
 use App\Enums\NotificationType;
 use App\Enums\PhotoType;
-use App\Enums\RejectionReasonCode;
 use App\Enums\ReportStatus;
 use App\Enums\ResolutionTrack;
 use App\Enums\UnitLevel;
@@ -28,8 +27,11 @@ use App\Models\ReportPhoto;
 use App\Models\ReportUpvote;
 use App\Models\User;
 use App\Models\Village;
+use App\Services\ScorecardCalculatorService;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Database\Seeders\Support\CilacapSeedCatalog;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -55,11 +57,14 @@ class CilacapSimulationSeeder extends Seeder
     private array $simCitizens = [];
 
     /** @var array<string, array{file: string, thumb: string}> */
-    private array $dummyMedia = [];
+    private array $mediaMap = [];
+
+    /** @var array<string, Report> */
+    private array $seededReports = [];
 
     public function run(): void
     {
-        $this->ensureDummyMediaFiles();
+        $this->ensureSeedMediaFiles();
 
         if (Report::query()->where('ticket_code', 'PST-SADA2027')->exists()) {
             $this->backfillFeAlignmentMetadata();
@@ -73,6 +78,9 @@ class CilacapSimulationSeeder extends Seeder
         $this->seedUsers();
         $this->seedHeroTickets();
         $this->seedBackgroundTickets();
+        $this->seedInitialNotifications();
+
+        app(ScorecardCalculatorService::class)->recalculateAllUnits();
     }
 
     private function backfillFeAlignmentMetadata(): void
@@ -131,45 +139,89 @@ class CilacapSimulationSeeder extends Seeder
         }
     }
 
-    private function ensureDummyMediaFiles(): void
+    private function ensureSeedMediaFiles(): void
     {
-        $types = [
-            'before' => [120, 90, 75],
-            'after' => [34, 139, 94],
-            'progress' => [59, 130, 246],
-            'dispute' => [220, 38, 38],
-        ];
-
         $disk = Storage::disk('public');
+        $mediaBaseDir = database_path('seeders/media/reports');
+        $docsBaseDir = database_path('seeders/media/documents');
 
-        foreach ($types as $key => [$r, $g, $b]) {
-            $filePath = "reports/2026/11/seed-{$key}.webp";
-            $thumbPath = "reports/2026/11/seed-{$key}-thumb.webp";
+        // 1. Publish all 20 curated WebP media pairs (1200x750 full + 480x300 thumb)
+        foreach (CilacapSeedCatalog::mediaKeys() as $key) {
+            $filePath = "reports/2026/11/{$key}.webp";
+            $thumbPath = "reports/2026/11/{$key}-thumb.webp";
 
-            if (! $disk->exists($filePath)) {
-                $disk->put($filePath, $this->renderDummyWebp(800, 600, $r, $g, $b));
-            }
-            if (! $disk->exists($thumbPath)) {
-                $disk->put($thumbPath, $this->renderDummyWebp(480, 360, $r, $g, $b));
-            }
+            $this->publishMediaAsset($disk, "{$mediaBaseDir}/{$key}.webp", $filePath, 1200, 750);
+            $this->publishMediaAsset($disk, "{$mediaBaseDir}/{$key}-thumb.webp", $thumbPath, 480, 300);
 
-            $this->dummyMedia[$key] = [
+            $this->mediaMap[$key] = [
                 'file' => $filePath,
                 'thumb' => $thumbPath,
             ];
         }
 
-        $apbdSamplePath = 'documents/2026/11/rka-dpupr-sadabumi-2027.pdf';
-        if (! $disk->exists($apbdSamplePath)) {
-            $disk->put($apbdSamplePath, "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
+        // 2. Publish legacy aliases (`seed-before`, `seed-after`, `seed-progress`, `seed-dispute`)
+        //    using real photographic WebP assets for 100% backward compatibility with tests & old URLs.
+        foreach (CilacapSeedCatalog::legacyMediaAliases() as $alias => $sourceKey) {
+            $filePath = "reports/2026/11/{$alias}.webp";
+            $thumbPath = "reports/2026/11/{$alias}-thumb.webp";
+
+            $this->publishMediaAsset($disk, "{$mediaBaseDir}/{$sourceKey}.webp", $filePath, 1200, 750);
+            $this->publishMediaAsset($disk, "{$mediaBaseDir}/{$sourceKey}-thumb.webp", $thumbPath, 480, 300);
+
+            $this->mediaMap[$alias] = [
+                'file' => $filePath,
+                'thumb' => $thumbPath,
+            ];
+        }
+
+        // 3. Publish valid readable APBD RKA PDF documents
+        $sampleDocs = [
+            'rka-dpupr-sadabumi-2027.pdf',
+            'rka-dpupr-wanareja-2027.pdf',
+            'rka-disdikbud-sidareja-2027.pdf',
+        ];
+
+        foreach ($sampleDocs as $filename) {
+            $srcPdf = "{$docsBaseDir}/{$filename}";
+            $targetPdf = "documents/2026/11/{$filename}";
+
+            if (is_file($srcPdf)) {
+                $bytes = (string) file_get_contents($srcPdf);
+                if (! $disk->exists($targetPdf) || $disk->size($targetPdf) !== strlen($bytes)) {
+                    $disk->put($targetPdf, $bytes);
+                }
+            } elseif (! $disk->exists($targetPdf)) {
+                $disk->put($targetPdf, "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n");
+            }
         }
     }
 
-    private function renderDummyWebp(int $width, int $height, int $r, int $g, int $b): string
+    private function publishMediaAsset(
+        Filesystem $disk,
+        string $sourcePath,
+        string $targetPath,
+        int $fallbackW,
+        int $fallbackH
+    ): void {
+        if (is_file($sourcePath)) {
+            $bytes = (string) file_get_contents($sourcePath);
+            if ($bytes !== '' && (! $disk->exists($targetPath) || $disk->size($targetPath) !== strlen($bytes))) {
+                $disk->put($targetPath, $bytes);
+            }
+
+            return;
+        }
+
+        if (! $disk->exists($targetPath)) {
+            $disk->put($targetPath, $this->renderFallbackWebp($fallbackW, $fallbackH));
+        }
+    }
+
+    private function renderFallbackWebp(int $width, int $height): string
     {
         if (function_exists('imagecreatetruecolor') && function_exists('imagewebp')) {
             $img = imagecreatetruecolor($width, $height);
-            $color = imagecolorallocate($img, $r, $g, $b);
+            $color = imagecolorallocate($img, 17, 43, 68);
             imagefill($img, 0, 0, $color);
 
             ob_start();
@@ -182,7 +234,6 @@ class CilacapSimulationSeeder extends Seeder
             }
         }
 
-        // Minimal 1x1 lossless WebP fallback if GD imagewebp is unavailable.
         return base64_decode('UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=') ?: '';
     }
 
@@ -401,6 +452,7 @@ class CilacapSimulationSeeder extends Seeder
     {
         $password = Hash::make('Pastara2027!');
 
+        // Exact 11 default test accounts required by FR-049 & automated test suite
         $accounts = [
             ['Warga Pelapor Uji', 'warga.demo@pastara.id', UserRole::WARGA, null, '081200000001'],
             ['Admin DPUPR Cilacap', 'admin.dpupr@pastara.id', UserRole::ADMIN_UNIT, 'DPUPR', '081200000002'],
@@ -415,7 +467,9 @@ class CilacapSimulationSeeder extends Seeder
             ['Super Admin Pastara', 'superadmin@pastara.id', UserRole::SUPER_ADMIN, null, '081200000011'],
         ];
 
-        foreach ($accounts as [$name, $email, $role, $unitCode, $phone]) {
+        $allOperational = array_merge($accounts, CilacapSeedCatalog::extraOperationalAccounts());
+
+        foreach ($allOperational as [$name, $email, $role, $unitCode, $phone]) {
             $user = User::create([
                 'name' => $name,
                 'email' => $email,
@@ -428,11 +482,11 @@ class CilacapSimulationSeeder extends Seeder
             $this->users[$email] = $user;
         }
 
-        // Anonymized citizen accounts for realistic upvote/rating distributions.
-        for ($i = 1; $i <= 15; $i++) {
-            $num = str_pad((string) $i, 2, '0', STR_PAD_LEFT);
-            $this->simCitizens[] = User::create([
-                'name' => "Warga Cilacap {$num}",
+        // 15 realistic Indonesian citizen accounts for authentic masked names & upvote distributions
+        foreach (CilacapSeedCatalog::simulationCitizenNames() as $index => $citizenName) {
+            $num = str_pad((string) ($index + 1), 2, '0', STR_PAD_LEFT);
+            $citizen = User::create([
+                'name' => $citizenName,
                 'email' => "warga.sim{$num}@pastara.id",
                 'password' => $password,
                 'phone' => null,
@@ -440,6 +494,8 @@ class CilacapSimulationSeeder extends Seeder
                 'opd_unit_id' => null,
                 'is_active' => true,
             ]);
+            $this->simCitizens[] = $citizen;
+            $this->users[$citizen->email] = $citizen;
         }
     }
 
@@ -474,8 +530,9 @@ class CilacapSimulationSeeder extends Seeder
             'created_at' => $now->subDays(18),
             'updated_at' => $now->subDays(5),
         ]);
-        $this->attachPhoto($sada, $wargaDemo, PhotoType::BEFORE, 1, 1);
+        $this->attachPhoto($sada, $wargaDemo, PhotoType::BEFORE, 'road-before-1', 1, 1);
         $this->seedUpvotes($sada, 12);
+        $this->seededReports[$sada->ticket_code] = $sada;
 
         $schedule = BudgetSchedule::create([
             'report_id' => $sada->id,
@@ -494,19 +551,23 @@ class CilacapSimulationSeeder extends Seeder
             'updated_by_user_id' => $this->users['admin.dpupr@pastara.id']->id,
             'quarter_label' => '2026-Q4',
             'progress_note' => 'Survei teknis dan penyusunan DED rekonstruksi ruas Sadabumi–Ujungbarang telah selesai diverifikasi.',
+            'attachment_path' => 'documents/2026/11/rka-dpupr-sadabumi-2027.pdf',
             'created_at' => $now->subDays(5),
         ]);
         $this->appendAudit($sada, $wargaDemo, 'WARGA', null, AuditActionType::SUBMITTED, null, ReportStatus::SUBMITTED, 'Laporan kerusakan jalan dikirim oleh warga.', $now->subDays(18));
-        $this->appendAudit($sada, null, 'SYSTEM', null, AuditActionType::ROUTED, ReportStatus::SUBMITTED, ReportStatus::ROUTED_TO_UNIT, 'Dirutekan otomatis ke DPUPR.', $now->subDays(18));
+        $this->appendAudit($sada, null, 'SYSTEM', null, AuditActionType::ROUTED, ReportStatus::SUBMITTED, ReportStatus::ROUTED_TO_UNIT, 'Dirutekan otomatis ke DPUPR.', $now->subDays(18)->addMinutes(2));
         $this->appendAudit($sada, $this->users['admin.dpupr@pastara.id'], 'ADMIN_UNIT', $this->units['DPUPR']->name, AuditActionType::BUDGET_SCHEDULED, ReportStatus::ROUTED_TO_UNIT, ReportStatus::BUDGET_SCHEDULED, 'Dijadwalkan pada APBD Tahun Anggaran 2027 Q2 (RKA-DPUPR-2027-014).', $now->subDays(16));
+        $this->appendAudit($sada, $this->users['admin.dpupr@pastara.id'], 'ADMIN_UNIT', $this->units['DPUPR']->name, AuditActionType::MILESTONE_UPDATED, ReportStatus::BUDGET_SCHEDULED, ReportStatus::BUDGET_SCHEDULED, 'Pembaruan milestone 2026-Q4: dokumen usulan RKA dan DED rekonstruksi telah diunggah.', $now->subDays(5));
 
         // 2. PST-PURW2027 — Mode Rahasia Ber-Token (Purwodadi)
         $cat06 = $this->categories['CAT-06'];
+        $officerDisdikbud = $this->users['petugas.disdikbud@pastara.id'];
         $purw = Report::create([
             'ticket_code' => 'PST-PURW2027',
             'reporter_id' => $wargaDemo->id,
             'category_id' => $cat06->id,
             'opd_unit_id' => $this->units['DISDIKBUD']->id,
+            'assigned_officer_id' => $officerDisdikbud->id,
             'district_id' => $this->districts['Patimuan']->id,
             'village_id' => $this->villages['Patimuan:Purwodadi']->id,
             'title' => 'Aduan Keamanan Siswa Lingkungan Sekolah Dasar di Kec. Patimuan',
@@ -529,12 +590,14 @@ class CilacapSimulationSeeder extends Seeder
             'created_at' => $now->subHours(20),
             'updated_at' => $now->subHours(18),
         ]);
-        $this->attachPhoto($purw, $wargaDemo, PhotoType::BEFORE, 1, 1);
+        $this->attachPhoto($purw, $wargaDemo, PhotoType::BEFORE, 'school-before-1', 1, 1);
+        $this->seededReports[$purw->ticket_code] = $purw;
         $this->appendAudit($purw, $wargaDemo, 'WARGA', null, AuditActionType::SUBMITTED, null, ReportStatus::SUBMITTED, 'Laporan sensitif mode rahasia dikirim.', $now->subHours(20));
-        $this->appendAudit($purw, null, 'SYSTEM', null, AuditActionType::ROUTED, ReportStatus::SUBMITTED, ReportStatus::ROUTED_TO_UNIT, 'Dirutekan otomatis ke Disdikbud.', $now->subHours(20));
+        $this->appendAudit($purw, null, 'SYSTEM', null, AuditActionType::ROUTED, ReportStatus::SUBMITTED, ReportStatus::ROUTED_TO_UNIT, 'Dirutekan otomatis ke Disdikbud.', $now->subHours(20)->addMinutes(2));
         $this->appendAudit($purw, $this->users['admin.disdikbud@pastara.id'], 'ADMIN_UNIT', $this->units['DISDIKBUD']->name, AuditActionType::ASSIGNED, ReportStatus::ROUTED_TO_UNIT, ReportStatus::IN_PROGRESS, 'Ditugaskan untuk peninjauan lapangan tanpa membuka identitas pelapor.', $now->subHours(18));
 
-        // 3. PST-ESCROW01 — Pending Citizen Sign-Off (Before-After Slider)
+        // 3. PST-ESCROW01 — Pending Citizen Sign-Off (Homepage Before-After Slider)
+        // Uses legacy `seed-before` / `seed-after` paths (now populated with real Cilacap PJU night photos)
         $cat02 = $this->categories['CAT-02'];
         $officerDishub = $this->users['petugas.dishub@pastara.id'];
         $escrow = Report::create([
@@ -546,7 +609,7 @@ class CilacapSimulationSeeder extends Seeder
             'district_id' => $this->districts['Cilacap Tengah']->id,
             'village_id' => $this->villages['Cilacap Tengah:Sidanegara']->id,
             'title' => 'Lampu PJU Padam di Jl. Gatot Subroto, Cilacap Tengah',
-            'description_sanitized' => 'Lampu PJU di depan pertigaan padam sejak 2 malam lalu. Hubungi saya di [NO. HP DISENSOR].',
+            'description_sanitized' => 'Lampu PJU di depan pertigaan padam sejak 2 malam lalu sehingga ruas jalan gelap bagi pengendara dan pelajar subuh. Hubungi saya di [NO. HP DISENSOR].',
             'latitude' => -7.7188000,
             'longitude' => 109.0154000,
             'address_detail' => 'Depan pertigaan utama Jl. Gatot Subroto',
@@ -566,19 +629,21 @@ class CilacapSimulationSeeder extends Seeder
             'signoff_deadline_at' => $now->addHours(70),
             'geotag_warning' => false,
             'geotag_distance_m' => 28,
-            'officer_action_note' => 'Bohlam LED 90W dan ballast yang korslet telah diganti baru.',
+            'officer_action_note' => 'Bohlam LED 90W dan ballast yang korslet telah diganti baru. Uji nyala pukul 19:15 WIB seluruh titik menyala terang.',
             'upvote_count' => 8,
             'created_at' => $now->subHours(14),
             'updated_at' => $now->subHours(2),
         ]);
-        $this->attachPhoto($escrow, $wargaDemo, PhotoType::BEFORE, 1, 1);
-        $this->attachPhoto($escrow, $officerDishub, PhotoType::AFTER, 1, 1, -7.7186000, 109.0155000, $now->subHours(3), 28, false);
+        $this->attachPhoto($escrow, $wargaDemo, PhotoType::BEFORE, 'seed-before', 1, 1);
+        $this->attachPhoto($escrow, $officerDishub, PhotoType::AFTER, 'seed-after', 1, 1, -7.7186000, 109.0155000, $now->subHours(3), 28, false);
         $this->seedUpvotes($escrow, 8);
+        $this->seededReports[$escrow->ticket_code] = $escrow;
         $this->appendAudit($escrow, $wargaDemo, 'WARGA', null, AuditActionType::SUBMITTED, null, ReportStatus::SUBMITTED, 'Laporan lampu PJU padam dikirim.', $now->subHours(14));
+        $this->appendAudit($escrow, null, 'SYSTEM', null, AuditActionType::ROUTED, ReportStatus::SUBMITTED, ReportStatus::ROUTED_TO_UNIT, 'Dirutekan otomatis ke Dinas Perhubungan.', $now->subHours(14)->addMinutes(2));
         $this->appendAudit($escrow, $this->users['admin.dishub@pastara.id'], 'ADMIN_UNIT', $this->units['DISHUB']->name, AuditActionType::ASSIGNED, ReportStatus::ROUTED_TO_UNIT, ReportStatus::IN_PROGRESS, 'Petugas PJU Dishub ditugaskan ke lokasi.', $now->subHours(12));
         $this->appendAudit($escrow, $officerDishub, 'PETUGAS', $this->units['DISHUB']->name, AuditActionType::EVIDENCE_SUBMITTED, ReportStatus::IN_PROGRESS, ReportStatus::PENDING_CITIZEN_SIGN_OFF, 'Perbaikan selesai, menunggu konfirmasi warga (72 jam).', $now->subHours(2));
 
-        // 4. PST-VETO0001 — Disputed (Geotag Warning 620m, 3 foto tersedia)
+        // 4. PST-VETO0001 — Disputed (Geotag Warning 620m, 3 visually distinct photos)
         $officerDpupr = $this->users['petugas.dpupr@pastara.id'];
         $veto = Report::create([
             'ticket_code' => 'PST-VETO0001',
@@ -589,7 +654,7 @@ class CilacapSimulationSeeder extends Seeder
             'district_id' => $this->districts['Kroya']->id,
             'village_id' => $this->villages['Kroya:Kroya']->id,
             'title' => 'Tambal Sulam Jalan Berlubang di Kec. Kroya',
-            'description_sanitized' => 'Lubang jalan cukup dalam di dekat pasar Kroya sering menyebabkan pengendara motor terjatuh.',
+            'description_sanitized' => 'Lubang jalan cukup dalam di dekat pasar Kroya sering menyebabkan pengendara motor terjatuh saat hujan menggenangi aspal.',
             'latitude' => -7.6305000,
             'longitude' => 109.2470000,
             'address_detail' => 'Jl. Ahmad Yani, sebelah barat Pasar Kroya',
@@ -614,19 +679,23 @@ class CilacapSimulationSeeder extends Seeder
             'created_at' => $now->subDays(5),
             'updated_at' => $now->subDay(),
         ]);
-        $this->attachPhoto($veto, $wargaDemo, PhotoType::BEFORE, 1, 1);
-        $this->attachPhoto($veto, $officerDpupr, PhotoType::AFTER, 1, 1, -7.6250000, 109.2480000, $now->subDays(2), 620, true);
-        $this->attachPhoto($veto, $wargaDemo, PhotoType::DISPUTE, 1, 1);
+        $this->attachPhoto($veto, $wargaDemo, PhotoType::BEFORE, 'road-before-2', 1, 1);
+        $this->attachPhoto($veto, $officerDpupr, PhotoType::AFTER, 'pju-before-2', 1, 1, -7.6250000, 109.2480000, $now->subDays(2), 620, true);
+        $this->attachPhoto($veto, $wargaDemo, PhotoType::DISPUTE, 'seed-dispute', 1, 1);
         $this->seedUpvotes($veto, 6);
+        $this->seededReports[$veto->ticket_code] = $veto;
         Dispute::create([
             'report_id' => $veto->id,
             'cycle' => 1,
             'raised_by_user_id' => $wargaDemo->id,
-            'citizen_reason' => 'Foto perbaikan yang diunggah petugas bukan di titik lubang depan Pasar Kroya, lokasi masih berlubang dan tergenang air.',
+            'citizen_reason' => 'Foto perbaikan yang diunggah petugas bukan di titik lubang depan Pasar Kroya (berjarak 620 meter), lokasi asli masih berlubang dan tergenang air.',
             'status' => DisputeStatus::PENDING,
         ]);
+        $this->appendAudit($veto, $wargaDemo, 'WARGA', null, AuditActionType::SUBMITTED, null, ReportStatus::SUBMITTED, 'Laporan jalan berlubang dekat Pasar Kroya dikirim.', $now->subDays(5));
+        $this->appendAudit($veto, null, 'SYSTEM', null, AuditActionType::ROUTED, ReportStatus::SUBMITTED, ReportStatus::ROUTED_TO_UNIT, 'Dirutekan otomatis ke DPUPR.', $now->subDays(5)->addMinutes(2));
+        $this->appendAudit($veto, $this->users['admin.dpupr@pastara.id'], 'ADMIN_UNIT', $this->units['DPUPR']->name, AuditActionType::ASSIGNED, ReportStatus::ROUTED_TO_UNIT, ReportStatus::IN_PROGRESS, 'Petugas Teknis DPUPR ditugaskan melakukan penambalan.', $now->subDays(4));
         $this->appendAudit($veto, $officerDpupr, 'PETUGAS', $this->units['DPUPR']->name, AuditActionType::EVIDENCE_SUBMITTED, ReportStatus::IN_PROGRESS, ReportStatus::PENDING_CITIZEN_SIGN_OFF, 'Klaim perbaikan diunggah (terdeteksi peringatan geotag 620 m).', $now->subDays(2));
-        $this->appendAudit($veto, $wargaDemo, 'WARGA', null, AuditActionType::CITIZEN_REJECTED, ReportStatus::PENDING_CITIZEN_SIGN_OFF, ReportStatus::DISPUTED, 'Pelapor mengajukan veto terhadap bukti perbaikan.', $now->subDay());
+        $this->appendAudit($veto, $wargaDemo, 'WARGA', null, AuditActionType::CITIZEN_REJECTED, ReportStatus::PENDING_CITIZEN_SIGN_OFF, ReportStatus::DISPUTED, 'Pelapor mengajukan veto terhadap bukti perbaikan beserta foto kondisi aktual.', $now->subDay());
 
         // 5. PST-DUPL0001 — In Progress Zona Kuning (-7.6350, 109.0180, 14 Upvote)
         $cat03 = $this->categories['CAT-03'];
@@ -660,80 +729,57 @@ class CilacapSimulationSeeder extends Seeder
             'created_at' => $now->subHours(40),
             'updated_at' => $now->subHours(4),
         ]);
-        $this->attachPhoto($dupl, $this->simCitizens[0], PhotoType::BEFORE, 1, 1);
+        $this->attachPhoto($dupl, $this->simCitizens[0], PhotoType::BEFORE, 'trash-before-1', 1, 1);
         $this->seedUpvotes($dupl, 14, true);
+        $this->seededReports[$dupl->ticket_code] = $dupl;
         $this->appendAudit($dupl, $this->simCitizens[0], 'WARGA', null, AuditActionType::SUBMITTED, null, ReportStatus::SUBMITTED, 'Laporan tumpukan sampah liar dikirim.', $now->subHours(40));
+        $this->appendAudit($dupl, null, 'SYSTEM', null, AuditActionType::ROUTED, ReportStatus::SUBMITTED, ReportStatus::ROUTED_TO_UNIT, 'Dirutekan otomatis ke Dinas Lingkungan Hidup.', $now->subHours(40)->addMinutes(2));
         $this->appendAudit($dupl, $this->users['admin.dlh@pastara.id'], 'ADMIN_UNIT', $this->units['DLH']->name, AuditActionType::ASSIGNED, ReportStatus::ROUTED_TO_UNIT, ReportStatus::IN_PROGRESS, 'Petugas DLH ditugaskan mengangkut tumpukan sampah.', $now->subHours(38));
         $this->appendAudit($dupl, null, 'SYSTEM', null, AuditActionType::SLA_WARNING, ReportStatus::IN_PROGRESS, ReportStatus::IN_PROGRESS, 'SLA memasuki Zona Kuning (>= 70%).', $now->subHours(4));
-
-        Notification::create([
-            'user_id' => $wargaDemo->id,
-            'report_id' => $escrow->id,
-            'type' => NotificationType::SIGN_OFF_REQUESTED,
-            'title' => NotificationType::SIGN_OFF_REQUESTED->defaultTitle(),
-            'message' => 'Petugas Dishub telah mengunggah bukti perbaikan untuk tiket PST-ESCROW01. Mohon konfirmasi dalam 72 jam.',
-            'created_at' => $now->subHours(2),
-        ]);
     }
 
     private function seedBackgroundTickets(): void
     {
         $now = CarbonImmutable::now('UTC');
-        $statusPool = [
-            ReportStatus::ROUTED_TO_UNIT,
-            ReportStatus::ROUTED_TO_UNIT,
-            ReportStatus::IN_PROGRESS,
-            ReportStatus::IN_PROGRESS,
-            ReportStatus::IN_PROGRESS,
-            ReportStatus::BUDGET_SCHEDULED,
-            ReportStatus::PENDING_CITIZEN_SIGN_OFF,
-            ReportStatus::DISPUTED,
-            ReportStatus::REOPENED_BY_AUDIT,
-            ReportStatus::VERIFIED_CLOSED,
-            ReportStatus::VERIFIED_CLOSED,
-            ReportStatus::AUTO_VERIFIED_CLOSED,
-            ReportStatus::CLOSED_BY_AUDIT,
-            ReportStatus::REJECTED,
+        $auditor = $this->users['auditor.inspektorat@pastara.id'];
+
+        $unitAdminByCode = [
+            'DPUPR' => $this->users['admin.dpupr@pastara.id'],
+            'DISHUB' => $this->users['admin.dishub@pastara.id'],
+            'DLH' => $this->users['admin.dlh@pastara.id'],
+            'DISDIKBUD' => $this->users['admin.disdikbud@pastara.id'],
+            'INSPEKTORAT' => $auditor,
+            'DESA_SADABUMI' => $this->users['admin.sadabumi@pastara.id'],
+            'DESA_PURWODADI' => $this->users['admin.purwodadi@pastara.id'],
+            'DESA_UMUM' => $this->users['admin.desaumum@pastara.id'],
         ];
 
-        $categoryCodes = ['CAT-01', 'CAT-02', 'CAT-03', 'CAT-04', 'CAT-05', 'CAT-06', 'CAT-07'];
-        $locationPairs = [
-            ['Cilacap Tengah', 'Sidanegara', -7.7160, 109.0120],
-            ['Cilacap Tengah', 'Donan', -7.7240, 109.0050],
-            ['Cilacap Selatan', 'Tambakreja', -7.7340, 109.0180],
-            ['Cilacap Utara', 'Gumilir', -7.6850, 109.0350],
-            ['Kesugihan', 'Kesugihan', -7.6280, 109.1050],
-            ['Maos', 'Maos Kidul', -7.6180, 109.1460],
-            ['Kroya', 'Bajing', -7.6380, 109.2420],
-            ['Adipala', 'Adipala', -7.6580, 109.1680],
-            ['Sidareja', 'Sidareja', -7.4850, 108.7920],
-            ['Majenang', 'Jenang', -7.2980, 108.7640],
-            ['Wanareja', 'Wanareja', -7.3340, 108.6980],
-            ['Jeruklegi', 'Jeruklegi Wetan', -7.6410, 109.0290],
-        ];
-
-        $officerByUnit = [
+        $defaultOfficerByUnit = [
             'DPUPR' => $this->users['petugas.dpupr@pastara.id'],
             'DISHUB' => $this->users['petugas.dishub@pastara.id'],
             'DLH' => $this->users['petugas.dlh@pastara.id'],
+            'DISDIKBUD' => $this->users['petugas.disdikbud@pastara.id'],
+            'INSPEKTORAT' => $this->users['petugas.inspektorat@pastara.id'],
+            'DESA_SADABUMI' => $this->users['petugas.sadabumi@pastara.id'],
+            'DESA_PURWODADI' => $this->users['petugas.purwodadi@pastara.id'],
+            'DESA_UMUM' => $this->users['petugas.desaumum@pastara.id'],
         ];
 
-        for ($i = 1; $i <= 47; $i++) {
-            $status = $statusPool[($i - 1) % count($statusPool)];
-            $cat = $this->categories[$categoryCodes[($i - 1) % count($categoryCodes)]];
-            [$districtName, $villageName, $baseLat, $baseLng] = $locationPairs[($i - 1) % count($locationPairs)];
-            $district = $this->districts[$districtName];
-            $village = $this->villages["{$districtName}:{$villageName}"];
+        foreach (CilacapSeedCatalog::backgroundReports() as $item) {
+            /** @var ReportStatus $status */
+            $status = $item['status'];
+            $cat = $this->categories[$item['category']];
+            $district = $this->districts[$item['district']];
+            $village = $this->villages["{$item['district']}:{$item['village']}"];
 
             $unit = $cat->route_by_village
                 ? ($village->opdUnit ?? $this->units['DESA_UMUM'])
                 : $cat->defaultOpdUnit;
 
-            $reporter = $this->simCitizens[$i % count($this->simCitizens)];
-            $officer = $officerByUnit[$unit->code] ?? null;
-            $isSecret = $cat->recommend_secret && ($i % 2 === 0);
-            $createdAt = $now->subDays(($i % 25) + 1);
-            $ticketCode = sprintf('PST-SIM%05d', $i);
+            $reporter = $this->resolveReporter((string) $item['reporter']);
+            $unitAdmin = $unitAdminByCode[$unit->code] ?? $this->users['admin.dpupr@pastara.id'];
+            $isSecret = (bool) ($item['is_secret'] ?? false);
+            $createdAt = $now->subHours((int) $item['age_hours']);
 
             $track = match ($status) {
                 ReportStatus::BUDGET_SCHEDULED => ResolutionTrack::APBD,
@@ -741,36 +787,95 @@ class CilacapSimulationSeeder extends Seeder
                 default => ResolutionTrack::OPERATIONAL,
             };
 
-            $slaHours = $cat->default_sla_hours;
-            $isOverdue = ($status === ReportStatus::IN_PROGRESS && $i % 5 === 0)
-                || $status === ReportStatus::REOPENED_BY_AUDIT;
-            $isLate = $isOverdue || ($status === ReportStatus::CLOSED_BY_AUDIT && $i % 2 === 0);
-
-            $slaStarted = $track === ResolutionTrack::OPERATIONAL ? $createdAt->addHours(2) : null;
-            $slaDeadline = $slaStarted?->addHours($slaHours);
-            if ($slaStarted !== null && $status === ReportStatus::IN_PROGRESS && ! $isOverdue) {
-                $slaStarted = $now->subHours((int) max(4, floor($slaHours * 0.25)));
-                $slaDeadline = $slaStarted->addHours($slaHours);
-            } elseif ($isOverdue && $slaStarted !== null) {
-                $slaStarted = $now->subHours($slaHours + 12);
-                $slaDeadline = $now->subHours(6);
+            $officer = null;
+            if ($track === ResolutionTrack::OPERATIONAL) {
+                $officerEmail = $item['officer'] ?? null;
+                $officer = ($officerEmail !== null && isset($this->users[$officerEmail]))
+                    ? $this->users[$officerEmail]
+                    : ($defaultOfficerByUnit[$unit->code] ?? null);
             }
 
+            $slaHours = $cat->default_sla_hours;
+            $slaProfile = (string) ($item['sla_profile'] ?? 'normal');
+            $isOverdue = ($slaProfile === 'overdue')
+                && in_array($status, [ReportStatus::IN_PROGRESS, ReportStatus::REOPENED_BY_AUDIT], true);
+            $isLate = $isOverdue || $status === ReportStatus::REOPENED_BY_AUDIT;
+
+            $slaStarted = null;
+            $slaCycleStarted = null;
+            $slaDeadline = null;
+            $slaPaused = null;
+            $slaStopped = null;
+            $slaWarningNotified = null;
+
+            if ($track === ResolutionTrack::OPERATIONAL) {
+                $slaStarted = $createdAt->addHours(2);
+                $slaCycleStarted = $slaStarted;
+                $slaDeadline = $slaStarted->addHours($slaHours);
+
+                if (in_array($status, [ReportStatus::IN_PROGRESS, ReportStatus::REOPENED_BY_AUDIT], true)) {
+                    $cycleHours = (int) ($item['reopen_sla_hours'] ?? $slaHours);
+                    if ($slaProfile === 'green') {
+                        $slaCycleStarted = $now->subHours((int) max(3, floor($cycleHours * 0.25)));
+                        $slaDeadline = $slaCycleStarted->addHours($cycleHours);
+                    } elseif ($slaProfile === 'yellow') {
+                        $slaCycleStarted = $now->subHours((int) max(4, floor($cycleHours * 0.78)));
+                        $slaDeadline = $slaCycleStarted->addHours($cycleHours);
+                        $slaWarningNotified = $now->subHours(2);
+                    } elseif ($slaProfile === 'overdue') {
+                        $slaCycleStarted = $now->subHours($cycleHours + 14);
+                        $slaDeadline = $now->subHours(14);
+                        $slaWarningNotified = $now->subHours(20);
+                    }
+                    if ($status !== ReportStatus::REOPENED_BY_AUDIT) {
+                        $slaStarted = $slaCycleStarted;
+                    }
+                } elseif (in_array($status, [ReportStatus::PENDING_CITIZEN_SIGN_OFF, ReportStatus::DISPUTED], true)) {
+                    $slaPaused = $now->subHours(6);
+                    $slaDeadline = $now->addHours((int) max(6, floor($slaHours * 0.35)));
+                } elseif ($status->isFinal()) {
+                    $slaStopped = $createdAt->addHours((int) max(6, floor($slaHours * 0.65)));
+                    if ($slaStopped->greaterThan($now->subHours(2))) {
+                        $slaStopped = $now->subHours(2);
+                    }
+                }
+            }
+
+            $signoffStarted = null;
+            $signoffDeadline = null;
+            if ($status === ReportStatus::PENDING_CITIZEN_SIGN_OFF) {
+                $signoffStarted = $now->subHours(6);
+                $signoffDeadline = $now->addHours(66);
+            } elseif (in_array($status, [ReportStatus::DISPUTED, ReportStatus::VERIFIED_CLOSED, ReportStatus::AUTO_VERIFIED_CLOSED, ReportStatus::CLOSED_BY_AUDIT], true)) {
+                $signoffStarted = ($slaStopped ?? $now->subHours(12))->subHours(8);
+                $signoffDeadline = $signoffStarted->addHours(72);
+            }
+
+            $geotagWarning = (bool) ($item['geotag_warning'] ?? false);
+            $geotagDistance = isset($item['geotag_distance_m'])
+                ? (int) $item['geotag_distance_m']
+                : (isset($item['after_media']) ? 24 : null);
+
+            $isMilestoneOverdue = $status === ReportStatus::BUDGET_SCHEDULED
+                && (bool) ($item['milestone_overdue'] ?? false);
+
             $report = Report::create([
-                'ticket_code' => $ticketCode,
+                'ticket_code' => $item['code'],
                 'reporter_id' => $reporter->id,
                 'category_id' => $cat->id,
                 'opd_unit_id' => $unit->id,
-                'assigned_officer_id' => $track === ResolutionTrack::OPERATIONAL ? $officer?->id : null,
+                'assigned_officer_id' => $officer?->id,
                 'district_id' => $district->id,
                 'village_id' => $village->id,
-                'title' => sprintf('Laporan %s #%02d Kec. %s', $cat->name, $i, $districtName),
-                'description_sanitized' => "Permasalahan {$cat->name} terpantau di wilayah {$villageName}, Kecamatan {$districtName} dan membutuhkan tindak lanjut sesuai standar layanan.",
-                'latitude' => round($baseLat + (($i % 5) * 0.0012), 7),
-                'longitude' => round($baseLng + (($i % 4) * 0.0015), 7),
-                'address_detail' => "Sekitar {$villageName}, Kec. {$districtName}",
+                'title' => $item['title'],
+                'description_sanitized' => $item['description'],
+                'latitude' => $item['lat'],
+                'longitude' => $item['lng'],
+                'address_detail' => $item['address'],
                 'is_secret' => $isSecret,
-                'secret_token_hash' => $isSecret ? Report::hashSecretToken(sprintf('TKN-SIM%02d-2027', $i)) : null,
+                'secret_token_hash' => $isSecret
+                    ? Report::hashSecretToken((string) ($item['secret_token'] ?? 'TKN-SIM-2027'))
+                    : null,
                 'resolution_track' => $track,
                 'status' => $status,
                 'current_cycle' => $status === ReportStatus::REOPENED_BY_AUDIT ? 2 : 1,
@@ -779,92 +884,390 @@ class CilacapSimulationSeeder extends Seeder
                 'geotag_tolerance_snapshot_m' => $cat->geotag_tolerance_m,
                 'sla_hours_snapshot' => $slaHours,
                 'sla_started_at' => $slaStarted,
-                'sla_cycle_started_at' => $slaStarted,
-                'sla_paused_at' => in_array($status, [ReportStatus::PENDING_CITIZEN_SIGN_OFF, ReportStatus::DISPUTED], true) ? $now->subHours(6) : null,
+                'sla_cycle_started_at' => $slaCycleStarted,
+                'sla_paused_at' => $slaPaused,
                 'sla_deadline_at' => $slaDeadline,
-                'sla_stopped_at' => $status->isFinal() && $status !== ReportStatus::REJECTED ? $now->subDays(1) : null,
-                'signoff_started_at' => $status === ReportStatus::PENDING_CITIZEN_SIGN_OFF ? $now->subHours(8) : null,
-                'signoff_deadline_at' => $status === ReportStatus::PENDING_CITIZEN_SIGN_OFF ? $now->addHours(64) : null,
+                'sla_stopped_at' => $slaStopped,
+                'sla_warning_notified_at' => $slaWarningNotified,
+                'signoff_started_at' => $signoffStarted,
+                'signoff_deadline_at' => $signoffDeadline,
                 'is_sla_overdue' => $isOverdue,
-                'is_milestone_overdue' => $status === ReportStatus::BUDGET_SCHEDULED && $i % 2 === 0,
+                'is_milestone_overdue' => $isMilestoneOverdue,
                 'is_late' => $isLate,
-                'officer_action_note' => in_array($status, [ReportStatus::PENDING_CITIZEN_SIGN_OFF, ReportStatus::VERIFIED_CLOSED, ReportStatus::AUTO_VERIFIED_CLOSED], true)
-                    ? 'Penanganan teknis lapangan telah selesai dilaksanakan.'
-                    : null,
-                'rejection_reason_code' => $status === ReportStatus::REJECTED ? RejectionReasonCode::INCOMPLETE : null,
-                'rejection_note' => $status === ReportStatus::REJECTED ? 'Titik lokasi dan uraian masalah belum memadai untuk diverifikasi di lapangan.' : null,
-                'upvote_count' => $isSecret ? 0 : ($i % 5),
+                'geotag_warning' => $geotagWarning,
+                'geotag_distance_m' => $geotagDistance,
+                'officer_action_note' => $item['officer_note'] ?? null,
+                'rejection_reason_code' => $item['rejection_code'] ?? null,
+                'rejection_note' => $item['rejection_note'] ?? null,
+                'upvote_count' => 0,
                 'created_at' => $createdAt,
-                'updated_at' => $createdAt->addHours(4),
+                'updated_at' => $slaStopped ?? $signoffStarted ?? $createdAt->addHours(2),
             ]);
 
-            $this->attachPhoto($report, $reporter, PhotoType::BEFORE, 1, 1);
+            $this->seededReports[$report->ticket_code] = $report;
 
-            if (! $isSecret && ($i % 5) > 0) {
-                $this->seedUpvotes($report, $i % 5);
+            // Attach BEFORE photo
+            $this->attachPhoto($report, $reporter, PhotoType::BEFORE, (string) $item['before_media'], 1, 1);
+
+            // Attach optional PROGRESS photo
+            if (! empty($item['with_progress_photo']) && isset($item['progress_media'])) {
+                $this->attachPhoto($report, $officer ?? $unitAdmin, PhotoType::PROGRESS, (string) $item['progress_media'], 1, 1);
             }
 
-            if ($status === ReportStatus::BUDGET_SCHEDULED) {
-                $unitAdmin = User::query()
-                    ->where('opd_unit_id', $unit->id)
-                    ->where('role', UserRole::ADMIN_UNIT)
-                    ->first() ?? $this->users['admin.dpupr@pastara.id'];
-
-                BudgetSchedule::create([
-                    'report_id' => $report->id,
-                    'fiscal_year' => 2027,
-                    'proposal_ref_number' => sprintf('RKA-2027-%03d', $i),
-                    'target_quarter' => 'Q3',
-                    'estimated_budget' => 250000000.00,
-                    'document_due_at' => $report->is_milestone_overdue ? $now->subDays(2) : $now->addDays(5),
-                    'last_milestone_updated_at' => $now->subDays(10),
-                    'created_by_user_id' => $unitAdmin->id,
-                ]);
+            // Attach AFTER photo when evidence has been submitted
+            if (isset($item['after_media'])) {
+                $exifLat = $geotagWarning ? round((float) $item['lat'] + 0.0058, 7) : (float) $item['lat'];
+                $exifLng = $geotagWarning ? round((float) $item['lng'] + 0.0022, 7) : (float) $item['lng'];
+                $this->attachPhoto(
+                    $report,
+                    $officer ?? $unitAdmin,
+                    PhotoType::AFTER,
+                    (string) $item['after_media'],
+                    1,
+                    1,
+                    $exifLat,
+                    $exifLng,
+                    $signoffStarted ?? $now->subHours(10),
+                    $geotagDistance ?? 22,
+                    $geotagWarning
+                );
             }
 
-            if (in_array($status, [ReportStatus::PENDING_CITIZEN_SIGN_OFF, ReportStatus::DISPUTED, ReportStatus::VERIFIED_CLOSED, ReportStatus::AUTO_VERIFIED_CLOSED, ReportStatus::CLOSED_BY_AUDIT], true)) {
-                $this->attachPhoto($report, $officer ?? $reporter, PhotoType::AFTER, 1, 1, $report->latitude, $report->longitude, $now->subHours(10), 18, false);
-            }
-
+            // Attach DISPUTE photo & Dispute record
             if (in_array($status, [ReportStatus::DISPUTED, ReportStatus::REOPENED_BY_AUDIT, ReportStatus::CLOSED_BY_AUDIT], true)) {
-                $this->attachPhoto($report, $reporter, PhotoType::DISPUTE, 1, 1);
+                $disputeMedia = (string) ($item['dispute_media'] ?? $item['before_media']);
+                $this->attachPhoto($report, $reporter, PhotoType::DISPUTE, $disputeMedia, 1, 1);
+
                 Dispute::create([
                     'report_id' => $report->id,
                     'cycle' => 1,
                     'raised_by_user_id' => $reporter->id,
-                    'citizen_reason' => 'Hasil penanganan fisik di lokasi dinilai belum sesuai dengan kondisi yang dilaporkan.',
+                    'citizen_reason' => (string) ($item['dispute_reason'] ?? 'Hasil penanganan fisik di lokasi dinilai belum sesuai dengan kondisi yang dilaporkan.'),
                     'status' => match ($status) {
                         ReportStatus::DISPUTED => DisputeStatus::PENDING,
                         ReportStatus::REOPENED_BY_AUDIT => DisputeStatus::REOPENED,
                         default => DisputeStatus::CLOSED,
                     },
-                    'auditor_id' => $status === ReportStatus::DISPUTED ? null : $this->users['auditor.inspektorat@pastara.id']->id,
-                    'audit_notes' => $status === ReportStatus::DISPUTED ? null : 'Hasil pemeriksaan lapangan Inspektorat telah dicatat.',
-                    'reopen_sla_hours' => $status === ReportStatus::REOPENED_BY_AUDIT ? 48 : null,
+                    'auditor_id' => $status === ReportStatus::DISPUTED ? null : $auditor->id,
+                    'audit_notes' => $status === ReportStatus::DISPUTED ? null : (string) ($item['audit_notes'] ?? 'Hasil pemeriksaan lapangan Inspektorat telah dicatat.'),
+                    'reopen_sla_hours' => $status === ReportStatus::REOPENED_BY_AUDIT ? (int) ($item['reopen_sla_hours'] ?? 48) : null,
                     'resolved_at' => $status === ReportStatus::DISPUTED ? null : $now->subHours(12),
                 ]);
             }
 
-            if ($status === ReportStatus::VERIFIED_CLOSED) {
+            // Attach BudgetSchedule + optional Milestone for Track 2 APBD
+            if ($status === ReportStatus::BUDGET_SCHEDULED && isset($item['apbd'])) {
+                $apbd = $item['apbd'];
+                $hasDoc = ! empty($apbd['doc_path']);
+
+                $schedule = BudgetSchedule::create([
+                    'report_id' => $report->id,
+                    'fiscal_year' => (int) $apbd['fiscal_year'],
+                    'proposal_ref_number' => (string) $apbd['ref'],
+                    'target_quarter' => (string) $apbd['quarter'],
+                    'estimated_budget' => (float) $apbd['budget'],
+                    'document_proof_path' => $apbd['doc_path'],
+                    'document_due_at' => $isMilestoneOverdue ? $now->subDays(3) : $now->subDays(4),
+                    'document_uploaded_at' => $hasDoc ? $now->subDays(7) : null,
+                    'last_milestone_updated_at' => $isMilestoneOverdue ? $now->subDays(16) : $now->subDays(4),
+                    'created_by_user_id' => $unitAdmin->id,
+                ]);
+
+                if (! empty($apbd['milestone_note'])) {
+                    BudgetMilestone::create([
+                        'budget_schedule_id' => $schedule->id,
+                        'updated_by_user_id' => $unitAdmin->id,
+                        'quarter_label' => (string) ($apbd['milestone_quarter'] ?? '2026-Q4'),
+                        'progress_note' => (string) $apbd['milestone_note'],
+                        'attachment_path' => $apbd['doc_path'],
+                        'created_at' => $now->subDays(4),
+                    ]);
+                }
+            }
+
+            // Attach Micro-Rating for VERIFIED_CLOSED (unless intentionally left unrated for testing)
+            if ($status === ReportStatus::VERIFIED_CLOSED && empty($item['unrated'])) {
+                [$speedScore, $qualityScore, $comment] = $item['rating'] ?? [5, 5, 'Penanganan berjalan baik dan bukti perbaikan jelas.'];
                 Rating::create([
                     'report_id' => $report->id,
                     'user_id' => $reporter->id,
-                    'speed_score' => ($i % 2) + 4,
-                    'physical_quality_score' => ($i % 2) + 4,
-                    'comment' => 'Penanganan berjalan baik dan bukti perbaikan jelas.',
-                    'created_at' => $now->subHours(6),
+                    'speed_score' => (int) $speedScore,
+                    'physical_quality_score' => (int) $qualityScore,
+                    'comment' => (string) $comment,
+                    'created_at' => ($slaStopped ?? $now->subHours(6))->addHours(2),
                 ]);
             }
 
-            $this->appendAudit($report, $reporter, 'WARGA', null, AuditActionType::SUBMITTED, null, ReportStatus::SUBMITTED, 'Tiket simulasi dikirim.', $createdAt);
-            $this->appendAudit($report, null, 'SYSTEM', null, AuditActionType::ROUTED, ReportStatus::SUBMITTED, ReportStatus::ROUTED_TO_UNIT, "Dirutekan ke {$unit->code}.", $createdAt->addMinutes(1));
+            // Seed Upvotes & keep upvote_count strictly in sync with actual report_upvotes rows
+            if (! $isSecret) {
+                $desiredUpvotes = (int) ($item['upvotes'] ?? 0);
+                $includeDemoWatcher = (bool) ($item['watched_by_demo'] ?? false);
+                $actualCount = $this->seedExactUpvotes($report, $desiredUpvotes, $includeDemoWatcher);
+                if ($actualCount > 0) {
+                    $report->update(['upvote_count' => $actualCount]);
+                }
+            }
+
+            // Seed complete chronological audit timeline for the ticket's lifecycle
+            $this->seedLifecycleAuditLogs($report, $reporter, $unit, $unitAdmin, $officer, $auditor, $item, $createdAt);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    private function seedLifecycleAuditLogs(
+        Report $report,
+        User $reporter,
+        OpdUnit $unit,
+        User $unitAdmin,
+        ?User $officer,
+        User $auditor,
+        array $item,
+        CarbonImmutable $createdAt
+    ): void {
+        $status = $report->status;
+        $this->appendAudit($report, $reporter, 'WARGA', null, AuditActionType::SUBMITTED, null, ReportStatus::SUBMITTED, 'Laporan warga diterima sistem PASTARA.', $createdAt);
+        $this->appendAudit($report, null, 'SYSTEM', null, AuditActionType::ROUTED, ReportStatus::SUBMITTED, ReportStatus::ROUTED_TO_UNIT, "Dirutekan otomatis ke {$unit->name}.", $createdAt->addMinutes(2));
+
+        if ($status === ReportStatus::ROUTED_TO_UNIT) {
+            return;
+        }
+
+        if ($status === ReportStatus::REJECTED) {
+            $reason = (string) ($item['rejection_note'] ?? 'Laporan tidak memenuhi kriteria penanganan.');
+            $this->appendAudit($report, $unitAdmin, 'ADMIN_UNIT', $unit->name, AuditActionType::REJECTED, ReportStatus::ROUTED_TO_UNIT, ReportStatus::REJECTED, $reason, $createdAt->addHours(4));
+
+            return;
+        }
+
+        if ($status === ReportStatus::BUDGET_SCHEDULED) {
+            $ref = (string) ($item['apbd']['ref'] ?? 'RKA-2027');
+            $quarter = (string) ($item['apbd']['quarter'] ?? 'Q2');
+            $this->appendAudit($report, $unitAdmin, 'ADMIN_UNIT', $unit->name, AuditActionType::BUDGET_SCHEDULED, ReportStatus::ROUTED_TO_UNIT, ReportStatus::BUDGET_SCHEDULED, "Dijadwalkan ke Jalur 2 APBD 2027 {$quarter} ({$ref}).", $createdAt->addHours(12));
+
+            if (! empty($item['apbd']['milestone_note'])) {
+                $this->appendAudit($report, $unitAdmin, 'ADMIN_UNIT', $unit->name, AuditActionType::MILESTONE_UPDATED, ReportStatus::BUDGET_SCHEDULED, ReportStatus::BUDGET_SCHEDULED, (string) $item['apbd']['milestone_note'], $createdAt->addDays(4));
+            } elseif ($report->is_milestone_overdue) {
+                $this->appendAudit($report, null, 'SYSTEM', null, AuditActionType::MILESTONE_OVERDUE, ReportStatus::BUDGET_SCHEDULED, ReportStatus::BUDGET_SCHEDULED, 'Batas waktu unggah dokumen usulan RKA / milestone triwulanan telah terlewati.', $createdAt->addDays(10));
+            }
+
+            return;
+        }
+
+        // Operational Track 1 timeline
+        $officerName = $officer?->name ?? 'Petugas Lapangan';
+        $this->appendAudit($report, $unitAdmin, 'ADMIN_UNIT', $unit->name, AuditActionType::ASSIGNED, ReportStatus::ROUTED_TO_UNIT, ReportStatus::IN_PROGRESS, "Ditugaskan ke {$officerName} untuk penanganan lapangan.", $createdAt->addHours(2));
+
+        if (! empty($item['progress_note'])) {
+            $this->appendAudit($report, $officer, 'PETUGAS', $unit->name, AuditActionType::PROGRESS_NOTE, ReportStatus::IN_PROGRESS, ReportStatus::IN_PROGRESS, (string) $item['progress_note'], $createdAt->addHours(8));
+        }
+
+        if ($status === ReportStatus::IN_PROGRESS) {
+            $profile = (string) ($item['sla_profile'] ?? 'normal');
+            if ($profile === 'yellow') {
+                $this->appendAudit($report, null, 'SYSTEM', null, AuditActionType::SLA_WARNING, ReportStatus::IN_PROGRESS, ReportStatus::IN_PROGRESS, 'SLA memasuki Zona Kuning (>= 70% batas waktu).', CarbonImmutable::now('UTC')->subHours(2));
+            } elseif ($profile === 'overdue') {
+                $this->appendAudit($report, null, 'SYSTEM', null, AuditActionType::SLA_OVERDUE, ReportStatus::IN_PROGRESS, ReportStatus::IN_PROGRESS, 'Batas waktu SLA operasional telah terlewati (Zona Merah).', CarbonImmutable::now('UTC')->subHours(12));
+            }
+
+            return;
+        }
+
+        // Evidence submitted -> PENDING_CITIZEN_SIGN_OFF
+        $evidenceNote = (string) ($item['officer_note'] ?? 'Bukti foto perbaikan lapangan diunggah untuk konfirmasi warga.');
+        $evidenceTime = $report->signoff_started_at ?? $createdAt->addHours(18);
+        $this->appendAudit($report, $officer, 'PETUGAS', $unit->name, AuditActionType::EVIDENCE_SUBMITTED, ReportStatus::IN_PROGRESS, ReportStatus::PENDING_CITIZEN_SIGN_OFF, $evidenceNote, $evidenceTime);
+
+        if ($status === ReportStatus::PENDING_CITIZEN_SIGN_OFF) {
+            return;
+        }
+
+        if ($status === ReportStatus::VERIFIED_CLOSED) {
+            $closedAt = $report->sla_stopped_at ?? $evidenceTime->addHours(4);
+            $this->appendAudit($report, $reporter, 'WARGA', null, AuditActionType::CITIZEN_APPROVED, ReportStatus::PENDING_CITIZEN_SIGN_OFF, ReportStatus::VERIFIED_CLOSED, 'Pelapor memverifikasi dan menyetujui hasil perbaikan fisik di lapangan.', $closedAt);
+            if (empty($item['unrated'])) {
+                $this->appendAudit($report, $reporter, 'WARGA', null, AuditActionType::RATED, ReportStatus::VERIFIED_CLOSED, ReportStatus::VERIFIED_CLOSED, 'Pelapor memberikan penilaian kecepatan layanan dan mutu fisik perbaikan.', $closedAt->addHours(2));
+            }
+
+            return;
+        }
+
+        if ($status === ReportStatus::AUTO_VERIFIED_CLOSED) {
+            $closedAt = $report->sla_stopped_at ?? $evidenceTime->addHours(72);
+            $this->appendAudit($report, null, 'SYSTEM', null, AuditActionType::AUTO_VERIFIED, ReportStatus::PENDING_CITIZEN_SIGN_OFF, ReportStatus::AUTO_VERIFIED_CLOSED, 'Jendela konfirmasi warga 72 jam berakhir tanpa sanggahan; tiket disahkan otomatis.', $closedAt);
+
+            return;
+        }
+
+        // Disputed / Reopened / Closed by Audit
+        $disputeTime = $evidenceTime->addHours(6);
+        $this->appendAudit($report, $reporter, 'WARGA', null, AuditActionType::CITIZEN_REJECTED, ReportStatus::PENDING_CITIZEN_SIGN_OFF, ReportStatus::DISPUTED, (string) ($item['dispute_reason'] ?? 'Pelapor menolak klaim perbaikan dan mengajukan sidang Inspektorat.'), $disputeTime);
+
+        if ($status === ReportStatus::REOPENED_BY_AUDIT) {
+            $this->appendAudit($report, $auditor, 'INSPEKTORAT', $this->units['INSPEKTORAT']->name, AuditActionType::AUDIT_REOPENED, ReportStatus::DISPUTED, ReportStatus::REOPENED_BY_AUDIT, (string) ($item['audit_notes'] ?? 'Inspektorat memerintahkan pengerjaan ulang (Siklus 2).'), $disputeTime->addHours(10));
+        } elseif ($status === ReportStatus::CLOSED_BY_AUDIT) {
+            $this->appendAudit($report, $auditor, 'INSPEKTORAT', $this->units['INSPEKTORAT']->name, AuditActionType::AUDIT_CLOSED, ReportStatus::DISPUTED, ReportStatus::CLOSED_BY_AUDIT, (string) ($item['audit_notes'] ?? 'Inspektorat menyatakan hasil perbaikan sah dan menutup tiket.'), $disputeTime->addHours(12));
+        }
+    }
+
+    private function seedInitialNotifications(): void
+    {
+        $now = CarbonImmutable::now('UTC');
+
+        $entries = [
+            // Warga Demo notifications (mix of unread + read)
+            [
+                'user' => 'warga.demo@pastara.id',
+                'ticket' => 'PST-ESCROW01',
+                'type' => NotificationType::SIGN_OFF_REQUESTED,
+                'message' => 'Petugas Dishub telah mengunggah bukti perbaikan untuk tiket PST-ESCROW01. Mohon konfirmasi dalam 72 jam.',
+                'hours_ago' => 2,
+                'read' => false,
+            ],
+            [
+                'user' => 'warga.demo@pastara.id',
+                'ticket' => 'PST-SADA2027',
+                'type' => NotificationType::REPORT_APBD_SCHEDULED,
+                'message' => 'DPUPR telah memperbarui milestone APBD 2027 Q2 (RKA-DPUPR-2027-014) pada tiket PST-SADA2027.',
+                'hours_ago' => 26,
+                'read' => false,
+            ],
+            [
+                'user' => 'warga.demo@pastara.id',
+                'ticket' => 'PST-SIM00010',
+                'type' => NotificationType::REPORT_CLOSED,
+                'message' => 'Tiket PST-SIM00010 telah disahkan tuntas. Anda dapat memberikan penilaian mutu fisik perbaikan.',
+                'hours_ago' => 48,
+                'read' => true,
+            ],
+            // Admin DPUPR
+            [
+                'user' => 'admin.dpupr@pastara.id',
+                'ticket' => 'PST-SIM00001',
+                'type' => NotificationType::REPORT_ROUTED,
+                'message' => 'Laporan baru PST-SIM00001 (Drainase Pasar Sidareja) masuk ke kotak masuk DPUPR.',
+                'hours_ago' => 3,
+                'read' => false,
+            ],
+            [
+                'user' => 'admin.dpupr@pastara.id',
+                'ticket' => 'PST-SIM00029',
+                'type' => NotificationType::APBD_MILESTONE_OVERDUE,
+                'message' => 'Dokumen bukti usulan RKA pada tiket PST-SIM00029 telah melewati batas 7 hari kerja.',
+                'hours_ago' => 14,
+                'read' => false,
+            ],
+            // Admin Dishub
+            [
+                'user' => 'admin.dishub@pastara.id',
+                'ticket' => 'PST-SIM00005',
+                'type' => NotificationType::REPORT_ROUTED,
+                'message' => 'Laporan baru PST-SIM00005 (Rambu Tikungan Gumilir) menunggu disposisi petugas.',
+                'hours_ago' => 26,
+                'read' => false,
+            ],
+            // Admin DLH
+            [
+                'user' => 'admin.dlh@pastara.id',
+                'ticket' => 'PST-SIM00012',
+                'type' => NotificationType::SLA_OVERDUE_RED,
+                'message' => 'Tiket PST-SIM00012 (Tumpukan Sampah Kel. Donan) telah melewati batas waktu SLA 48 jam.',
+                'hours_ago' => 10,
+                'read' => false,
+            ],
+            // Admin Desa Sadabumi
+            [
+                'user' => 'admin.sadabumi@pastara.id',
+                'ticket' => 'PST-SIM00002',
+                'type' => NotificationType::REPORT_ROUTED,
+                'message' => 'Laporan warga PST-SIM00002 (Paving Gang Melati RT 03) masuk ke kotak masuk Desa Sadabumi.',
+                'hours_ago' => 7,
+                'read' => false,
+            ],
+            // Petugas Lapangan
+            [
+                'user' => 'petugas.dpupr@pastara.id',
+                'ticket' => 'PST-SIM00024',
+                'type' => NotificationType::AUDIT_DECISION_MADE,
+                'message' => 'Inspektorat membuka ulang tiket PST-SIM00024 (Siklus 2) dengan batas pengerjaan 48 jam.',
+                'hours_ago' => 12,
+                'read' => false,
+            ],
+            [
+                'user' => 'petugas.dishub@pastara.id',
+                'ticket' => 'PST-SIM00011',
+                'type' => NotificationType::SLA_WARNING_YELLOW,
+                'message' => 'Tugas PST-SIM00011 (Lampu PJU Adipala) memasuki Zona Kuning SLA (>= 70%).',
+                'hours_ago' => 2,
+                'read' => false,
+            ],
+            [
+                'user' => 'petugas.dlh@pastara.id',
+                'ticket' => 'PST-DUPL0001',
+                'type' => NotificationType::SLA_WARNING_YELLOW,
+                'message' => 'Tugas PST-DUPL0001 (Sampah Liar Jeruklegi) memasuki Zona Kuning SLA.',
+                'hours_ago' => 4,
+                'read' => false,
+            ],
+            // Auditor Inspektorat
+            [
+                'user' => 'auditor.inspektorat@pastara.id',
+                'ticket' => 'PST-VETO0001',
+                'type' => NotificationType::DISPUTE_RAISED,
+                'message' => 'Sanggahan warga dengan peringatan geotag 620 m pada PST-VETO0001 menunggu putusan sidang.',
+                'hours_ago' => 24,
+                'read' => false,
+            ],
+            [
+                'user' => 'auditor.inspektorat@pastara.id',
+                'ticket' => 'PST-SIM00021',
+                'type' => NotificationType::DISPUTE_RAISED,
+                'message' => 'Sanggahan warga dengan peringatan geotag 780 m pada PST-SIM00021 (Pasar Bantarsari) menunggu sidang.',
+                'hours_ago' => 16,
+                'read' => false,
+            ],
+        ];
+
+        foreach ($entries as $entry) {
+            $user = $this->users[$entry['user']] ?? null;
+            $report = $this->seededReports[$entry['ticket']] ?? null;
+            if ($user === null || $report === null) {
+                continue;
+            }
+
+            /** @var NotificationType $type */
+            $type = $entry['type'];
+            $createdAt = $now->subHours((int) $entry['hours_ago']);
+
+            Notification::create([
+                'user_id' => $user->id,
+                'report_id' => $report->id,
+                'type' => $type,
+                'title' => $type->defaultTitle(),
+                'message' => $entry['message'],
+                'read_at' => ! empty($entry['read']) ? $createdAt->addHours(1) : null,
+                'created_at' => $createdAt,
+            ]);
+        }
+    }
+
+    private function resolveReporter(string $spec): User
+    {
+        if (str_starts_with($spec, 'sim:')) {
+            $idx = (int) substr($spec, 4);
+
+            return $this->simCitizens[$idx % count($this->simCitizens)];
+        }
+
+        return $this->users[$spec] ?? $this->users['warga.demo@pastara.id'];
     }
 
     private function attachPhoto(
         Report $report,
         User $uploader,
         PhotoType $type,
+        string $mediaKey,
         int $cycle,
         int $sequence,
         ?float $exifLat = null,
@@ -873,7 +1276,7 @@ class CilacapSimulationSeeder extends Seeder
         ?int $distanceM = null,
         bool $geotagWarning = false
     ): void {
-        $mediaKey = strtolower($type->value);
+        $media = $this->mediaMap[$mediaKey] ?? $this->mediaMap['seed-before'];
 
         ReportPhoto::create([
             'report_id' => $report->id,
@@ -881,8 +1284,8 @@ class CilacapSimulationSeeder extends Seeder
             'photo_type' => $type,
             'cycle' => $cycle,
             'sequence' => $sequence,
-            'file_path' => $this->dummyMedia[$mediaKey]['file'],
-            'thumbnail_path' => $this->dummyMedia[$mediaKey]['thumb'],
+            'file_path' => $media['file'],
+            'thumbnail_path' => $media['thumb'],
             'exif_latitude' => $exifLat,
             'exif_longitude' => $exifLng,
             'exif_taken_at' => $exifTakenAt,
@@ -906,6 +1309,40 @@ class CilacapSimulationSeeder extends Seeder
                 ['is_watching' => true]
             );
         }
+    }
+
+    private function seedExactUpvotes(Report $report, int $desiredCount, bool $includeDemoWatcher): int
+    {
+        $inserted = 0;
+
+        if ($includeDemoWatcher) {
+            $demo = $this->users['warga.demo@pastara.id'];
+            if ($demo->id !== $report->reporter_id) {
+                ReportUpvote::firstOrCreate(
+                    ['report_id' => $report->id, 'user_id' => $demo->id],
+                    ['is_watching' => true]
+                );
+                $inserted++;
+            }
+        }
+
+        $target = min($desiredCount, count($this->simCitizens));
+        foreach ($this->simCitizens as $citizen) {
+            if ($inserted >= $target) {
+                break;
+            }
+            if ($citizen->id === $report->reporter_id) {
+                continue;
+            }
+
+            ReportUpvote::firstOrCreate(
+                ['report_id' => $report->id, 'user_id' => $citizen->id],
+                ['is_watching' => true]
+            );
+            $inserted++;
+        }
+
+        return $inserted;
     }
 
     private function appendAudit(
