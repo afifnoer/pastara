@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Lock, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { isLiveApiMode } from '@/services/httpClient';
+import { isLiveApiMode, shouldShowDemoAccounts } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
 import { PastaraApiError } from '@/types/pastara';
 
@@ -39,7 +39,7 @@ export default function TrackTicketPage() {
   const [loading, setLoading] = useState(false);
 
   const liveMode = isLiveApiMode();
-  const showExamples = !liveMode || import.meta.env.DEV;
+  const showExamples = !liveMode || shouldShowDemoAccounts();
   const trackExamples = liveMode ? LIVE_DEV_TRACK_EXAMPLES : MOCK_TRACK_EXAMPLES;
 
   const handleTrack = async (e: React.FormEvent) => {
