@@ -12,7 +12,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { DEMO_ACCOUNTS_INFO } from '@/data/cilacapSeed';
 import { resolvePostLoginRoute } from '@/lib/authRedirect';
-import { isLiveApiMode } from '@/services/httpClient';
+import { isLiveApiMode, shouldShowDemoAccounts } from '@/services/httpClient';
 import { resetSimulationData } from '@/services/pastaraService';
 import { PastaraApiError } from '@/types/pastara';
 
@@ -46,7 +46,7 @@ export default function LoginPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [showAccounts, setShowAccounts] = useState(false);
   const liveMode = isLiveApiMode();
-  const showDemoPanel = !liveMode || !import.meta.env.PROD;
+  const showDemoPanel = !liveMode || shouldShowDemoAccounts();
   const quickFillAccounts = liveMode ? LIVE_DEV_ACCOUNTS_INFO : DEMO_ACCOUNTS_INFO;
 
   const {
