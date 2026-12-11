@@ -184,11 +184,6 @@ export default function PublicPortalPage() {
   const categoryById = (id: string) => categories.find((c) => c.id === id);
   const categoryShort = (id: string) => categoryById(id)?.shortName ?? '';
 
-  const publicCategories = useMemo(
-    () => categories.filter((c) => !c.recommendSecret),
-    [categories],
-  );
-
   const categoryCountsOnMap = useMemo(() => {
     const counts = new Map<string, number>();
     for (const r of mapReports) {
@@ -196,6 +191,11 @@ export default function PublicPortalPage() {
     }
     return counts;
   }, [mapReports]);
+
+  const publicCategories = useMemo(
+    () => categories.filter((c) => !c.recommendSecret || (categoryCountsOnMap.get(c.id) ?? 0) > 0),
+    [categories, categoryCountsOnMap],
+  );
 
   const categoryTabs = [
     { id: 'ALL', label: 'Semua', dotColor: '#112B44' },
