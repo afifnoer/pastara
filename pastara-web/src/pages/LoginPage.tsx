@@ -12,7 +12,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { DEMO_ACCOUNTS_INFO } from '@/data/cilacapSeed';
 import { resolvePostLoginRoute } from '@/lib/authRedirect';
-import { isLiveApiMode } from '@/services/httpClient';
+import { isLiveApiMode, shouldShowDemoAccounts } from '@/services/httpClient';
 import { resetSimulationData } from '@/services/pastaraService';
 import { PastaraApiError } from '@/types/pastara';
 
@@ -20,9 +20,13 @@ const LIVE_DEV_ACCOUNTS_INFO = [
   { role: 'Warga (Pelapor Uji)', email: 'warga.demo@pastara.id', password: 'Pastara2027!' },
   { role: 'Admin Unit · DPUPR', email: 'admin.dpupr@pastara.id', password: 'Pastara2027!' },
   { role: 'Admin Unit · Dishub', email: 'admin.dishub@pastara.id', password: 'Pastara2027!' },
+  { role: 'Admin Unit · DLH', email: 'admin.dlh@pastara.id', password: 'Pastara2027!' },
+  { role: 'Admin Unit · Disdikbud', email: 'admin.disdikbud@pastara.id', password: 'Pastara2027!' },
   { role: 'Admin Desa Sadabumi', email: 'admin.sadabumi@pastara.id', password: 'Pastara2027!' },
   { role: 'Petugas · DPUPR', email: 'petugas.dpupr@pastara.id', password: 'Pastara2027!' },
   { role: 'Petugas · Dishub', email: 'petugas.dishub@pastara.id', password: 'Pastara2027!' },
+  { role: 'Petugas · DLH', email: 'petugas.dlh@pastara.id', password: 'Pastara2027!' },
+  { role: 'Satgas · Desa Sadabumi', email: 'petugas.sadabumi@pastara.id', password: 'Pastara2027!' },
   { role: 'Auditor Inspektorat', email: 'auditor.inspektorat@pastara.id', password: 'Pastara2027!' },
   { role: 'Super Admin', email: 'superadmin@pastara.id', password: 'Pastara2027!' },
 ];
@@ -42,7 +46,7 @@ export default function LoginPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [showAccounts, setShowAccounts] = useState(false);
   const liveMode = isLiveApiMode();
-  const showDemoPanel = !liveMode || !import.meta.env.PROD;
+  const showDemoPanel = !liveMode || shouldShowDemoAccounts();
   const quickFillAccounts = liveMode ? LIVE_DEV_ACCOUNTS_INFO : DEMO_ACCOUNTS_INFO;
 
   const {
