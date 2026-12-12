@@ -12,8 +12,10 @@ COPY . .
 # Build-time environment variables untuk Vite (disuntikkan saat npm run build)
 ARG VITE_API_MODE=mock
 ARG VITE_API_BASE_URL=http://localhost:8000/api/v1
+ARG VITE_SHOW_DEMO_ACCOUNTS=
 ENV VITE_API_MODE=$VITE_API_MODE
 ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+ENV VITE_SHOW_DEMO_ACCOUNTS=$VITE_SHOW_DEMO_ACCOUNTS
 
 # TypeScript check + bundle produksi Vite
 RUN npm run build

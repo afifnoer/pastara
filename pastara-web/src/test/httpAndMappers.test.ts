@@ -9,6 +9,7 @@ import {
   onUnauthorized,
   resolveApiBaseUrl,
   resolveApiMode,
+  resolveShowDemoAccounts,
   setApiModeOverride,
   setAuthToken,
 } from '@/services/httpClient';
@@ -66,6 +67,16 @@ describe('Fase 0 — httpClient', () => {
     expect(
       resolveApiBaseUrl({}, { VITE_API_BASE_URL: '/api/v1/' }),
     ).toBe('/api/v1');
+
+    // VITE_SHOW_DEMO_ACCOUNTS runtime toggle overrides build-time env and production default
+    expect(resolveShowDemoAccounts({ VITE_SHOW_DEMO_ACCOUNTS: 'true' }, {}, true)).toBe(true);
+    expect(resolveShowDemoAccounts({ VITE_SHOW_DEMO_ACCOUNTS: '1' }, {}, true)).toBe(true);
+    expect(
+      resolveShowDemoAccounts({ VITE_SHOW_DEMO_ACCOUNTS: 'false' }, { VITE_SHOW_DEMO_ACCOUNTS: 'true' }, false),
+    ).toBe(false);
+    expect(resolveShowDemoAccounts({}, { VITE_SHOW_DEMO_ACCOUNTS: 'true' }, true)).toBe(true);
+    expect(resolveShowDemoAccounts({}, {}, true)).toBe(false);
+    expect(resolveShowDemoAccounts({}, {}, false)).toBe(true);
   });
 
   it('prevents cross-role post-login redirect to another role workspace', () => {
