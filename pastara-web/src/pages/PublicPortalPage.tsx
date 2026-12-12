@@ -136,6 +136,19 @@ export default function PublicPortalPage() {
     setSearchParams(next, { replace: true });
   };
 
+  const categories = useMemo(
+    () => masterQuery.data?.categories ?? [],
+    [masterQuery.data?.categories],
+  );
+  const publicCategories = useMemo(
+    () => categories.filter((c) => c.isActive !== false && !c.recommendSecret),
+    [categories],
+  );
+  const hiddenMapCategoryIds = useMemo(
+    () => new Set(categories.filter((c) => c.recommendSecret).map((c) => c.id)),
+    [categories],
+  );
+
   const pagedReports = useMemo(
     () => reportsQuery.data?.reports ?? [],
     [reportsQuery.data?.reports],
@@ -149,6 +162,7 @@ export default function PublicPortalPage() {
     const q = debouncedSearch.trim().toLowerCase();
 
     for (const marker of rawMarkers) {
+      if (hiddenMapCategoryIds.has(marker.categoryId)) continue;
       if (q) {
         const matches =
           marker.title.toLowerCase().includes(q) ||
@@ -161,14 +175,17 @@ export default function PublicPortalPage() {
 
     // Prefer paged card resources where available because they carry full slaDeadlineAt
     for (const item of pagedReports) {
+      if (hiddenMapCategoryIds.has(item.categoryId)) continue;
       byId.set(item.id, item);
     }
 
     return Array.from(byId.values());
-  }, [activeMarkersData?.reports, pagedReports, debouncedSearch]);
+  }, [activeMarkersData?.reports, pagedReports, debouncedSearch, hiddenMapCategoryIds]);
 
   const unfilteredMapReports = useMemo(() => {
-    const rawMarkers = baseMarkersQuery.data?.reports ?? [];
+    const rawMarkers = (baseMarkersQuery.data?.reports ?? []).filter(
+      (marker) => !hiddenMapCategoryIds.has(marker.categoryId),
+    );
     const q = debouncedSearch.trim().toLowerCase();
     if (!q) return rawMarkers;
     return rawMarkers.filter(
@@ -177,7 +194,7 @@ export default function PublicPortalPage() {
         marker.ticketCode.toLowerCase().includes(q) ||
         marker.addressHint.toLowerCase().includes(q),
     );
-  }, [baseMarkersQuery.data?.reports, debouncedSearch]);
+  }, [baseMarkersQuery.data?.reports, debouncedSearch, hiddenMapCategoryIds]);
 
   const totalCount = reportsQuery.data?.meta.total ?? pagedReports.length;
   const totalPages = Math.max(1, reportsQuery.data?.meta.lastPage ?? 1);
@@ -197,10 +214,6 @@ export default function PublicPortalPage() {
     ? (selectedReport.isOwnReport ?? (user ? selectedReport.reporterId === user.id : false))
     : false;
 
-  const categories = useMemo(
-    () => masterQuery.data?.categories ?? [],
-    [masterQuery.data?.categories],
-  );
   const districts = masterQuery.data?.districts ?? [];
   const units = masterQuery.data?.units ?? [];
   const stats = scorecardQuery.data?.stats;
@@ -221,11 +234,6 @@ export default function PublicPortalPage() {
     }
     return counts;
   }, [unfilteredMapReports]);
-
-  const publicCategories = useMemo(
-    () => categories.filter((c) => c.isActive !== false),
-    [categories],
-  );
 
   const categoryTabs = [
     { id: 'ALL', label: 'Semua', dotColor: '#112B44' },

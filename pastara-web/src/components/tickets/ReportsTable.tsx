@@ -564,7 +564,7 @@ export function ReportsTable({
                             src={thumb}
                             alt=""
                             loading="lazy"
-                            className="mt-0.5 hidden h-9 w-12 shrink-0 rounded-md border border-[#E2E8F0] bg-[#F4F7FA] object-cover sm:block"
+                            className="mt-0.5 hidden h-9 w-12 shrink-0 rounded-md border border-[#E2E8F0] bg-[#F4F7FA] object-cover xl:block"
                           />
                         )}
                         <div className="min-w-0 flex-1">
