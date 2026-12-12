@@ -116,7 +116,7 @@ export const livePastaraService: PastaraServiceContract = {
     const res = await apiRequest<{ token: string; user: RawUserResource }>('/auth/login', {
       method: 'POST',
       body: {
-        email: email.trim().toLowerCase(),
+        email: email.trim(),
         password,
       },
       skipUnauthorizedHandler: true,

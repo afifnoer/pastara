@@ -122,6 +122,9 @@ export default function LoginPage() {
                 id="login-email"
                 type="email"
                 autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 placeholder="nama@email.com"
                 {...register('email')}
               />

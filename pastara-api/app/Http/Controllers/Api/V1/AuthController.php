@@ -52,14 +52,23 @@ class AuthController extends Controller
     public function login(LoginRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $user = User::query()->with('opdUnit')->where('email', $validated['email'])->first();
-        $passwordMatches = Hash::check($validated['password'], $user !== null ? $user->password : self::DUMMY_PASSWORD_HASH);
+        $driver = DB::connection()->getDriverName();
+        $userQuery = User::query()->with('opdUnit');
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            $userQuery->whereRaw('BINARY email = ?', [$validated['email']]);
+        } else {
+            $userQuery->where('email', $validated['email']);
+        }
 
-        if ($user === null || ! $passwordMatches || ! $user->is_active) {
+        $user = $userQuery->first();
+        $emailMatches = $user !== null && hash_equals($user->email, $validated['email']);
+        $passwordMatches = Hash::check($validated['password'], $emailMatches ? $user->password : self::DUMMY_PASSWORD_HASH);
+
+        if (! $emailMatches || ! $passwordMatches || ! $user->is_active) {
             Log::channel('security')->warning('Failed login attempt', [
                 'email' => $validated['email'],
                 'ip' => $request->ip(),
-                'reason' => $user !== null && ! $user->is_active ? 'inactive_account' : 'invalid_credentials',
+                'reason' => $emailMatches && ! $user->is_active ? 'inactive_account' : 'invalid_credentials',
             ]);
 
             return ApiResponse::error('UNAUTHENTICATED', 'Email atau password salah.', 401);
