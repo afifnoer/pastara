@@ -5,12 +5,44 @@ cd /var/www/html
 
 # Ensure writable directories for mounted Dokploy persistent volumes
 mkdir -p \
-    storage/app/public \
+    storage/app/public/reports/2026/11 \
+    storage/app/public/documents/2026/11 \
     storage/framework/cache/data \
     storage/framework/sessions \
     storage/framework/views \
     storage/logs \
     bootstrap/cache
+
+sync_media_file() {
+    src="$1"
+    dst="$2"
+    [ -f "$src" ] || return 0
+    if [ ! -f "$dst" ] || [ "$(wc -c < "$src")" != "$(wc -c < "$dst")" ]; then
+        cp -f "$src" "$dst"
+    fi
+}
+
+# Sync curated simulation WebP photos, legacy aliases, and RKA PDFs idempotently on container startup
+if [ "${SYNC_SEED_MEDIA:-true}" = "true" ]; then
+    for src in database/seeders/media/reports/*.webp; do
+        [ -f "$src" ] || continue
+        sync_media_file "$src" "storage/app/public/reports/2026/11/$(basename "$src")"
+    done
+
+    sync_media_file "database/seeders/media/reports/pju-before-1.webp" "storage/app/public/reports/2026/11/seed-before.webp"
+    sync_media_file "database/seeders/media/reports/pju-before-1-thumb.webp" "storage/app/public/reports/2026/11/seed-before-thumb.webp"
+    sync_media_file "database/seeders/media/reports/pju-after-1.webp" "storage/app/public/reports/2026/11/seed-after.webp"
+    sync_media_file "database/seeders/media/reports/pju-after-1-thumb.webp" "storage/app/public/reports/2026/11/seed-after-thumb.webp"
+    sync_media_file "database/seeders/media/reports/road-progress-1.webp" "storage/app/public/reports/2026/11/seed-progress.webp"
+    sync_media_file "database/seeders/media/reports/road-progress-1-thumb.webp" "storage/app/public/reports/2026/11/seed-progress-thumb.webp"
+    sync_media_file "database/seeders/media/reports/road-dispute-1.webp" "storage/app/public/reports/2026/11/seed-dispute.webp"
+    sync_media_file "database/seeders/media/reports/road-dispute-1-thumb.webp" "storage/app/public/reports/2026/11/seed-dispute-thumb.webp"
+
+    for src in database/seeders/media/documents/*.pdf; do
+        [ -f "$src" ] || continue
+        sync_media_file "$src" "storage/app/public/documents/2026/11/$(basename "$src")"
+    done
+fi
 
 chown -R www-data:www-data storage bootstrap/cache
 chmod -R ug+rwx storage bootstrap/cache
