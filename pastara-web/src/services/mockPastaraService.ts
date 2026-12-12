@@ -223,8 +223,8 @@ export const mockPastaraService = {
 
   async login(email: string, password: string): Promise<{ user: User; token: string }> {
     const store = loadStore();
-    const normalized = email.trim().toLowerCase();
-    const user = store.users.find((u) => u.email.toLowerCase() === normalized);
+    const trimmed = email.trim();
+    const user = store.users.find((u) => u.email === trimmed);
     if (!user || !user.isActive || store.passwords[user.email] !== password) {
       throw new PastaraApiError(401, 'INVALID_CREDENTIALS', 'Email atau password salah.');
     }
