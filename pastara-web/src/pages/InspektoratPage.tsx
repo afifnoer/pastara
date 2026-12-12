@@ -88,6 +88,8 @@ export default function InspektoratPage() {
 
   const handleSelectTab = (next: InspectorTab) => {
     setTab(next);
+    setTableSearch('');
+    setDebouncedSearch('');
     setTablePage(1);
   };
 
@@ -141,7 +143,8 @@ export default function InspektoratPage() {
         perPage: tablePerPage,
       }),
     enabled: isTableTab,
-    placeholderData: (prev) => prev,
+    placeholderData: (prev, prevQuery) =>
+      prevQuery?.queryKey[1] === serverTab ? prev : undefined,
   });
 
   const units = masterQuery.data?.units ?? [];

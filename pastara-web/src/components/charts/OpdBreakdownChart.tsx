@@ -173,6 +173,23 @@ export function OpdBreakdownChart({
         };
       }
 
+      if (reports.length === 0) {
+        const tuntas = (row.verifiedPhysicalCount ?? 0) + (row.closedByAuditCount ?? 0);
+        const apbd = row.budgetScheduledCount ?? 0;
+        const sengketa = row.disputedCount ?? row.reopenedCount ?? 0;
+        const aktif = Math.max(0, row.validTickets - tuntas - apbd - sengketa);
+        return {
+          name: shortenUnitName(row.unitName),
+          fullName: row.unitName,
+          score: row.complianceScore ?? 0,
+          tuntas,
+          aktif,
+          apbd,
+          sengketa,
+          total: Math.max(row.validTickets, tuntas + aktif + apbd + sengketa),
+        };
+      }
+
       const unitReports = reports.filter((r) => r.opdUnitId === row.unitId && r.status !== 'REJECTED');
       const tuntas = unitReports.filter(
         (r) =>
@@ -227,7 +244,7 @@ export function OpdBreakdownChart({
       </div>
 
       <div style={{ width: '100%', height: computedHeight }} className="min-w-0">
-        <ResponsiveContainer width="100%" height="100%">
+        <ResponsiveContainer width="100%" height={computedHeight}>
           <BarChart
             data={chartData}
             layout="vertical"
@@ -253,10 +270,10 @@ export function OpdBreakdownChart({
               tickLine={false}
             />
             <Tooltip cursor={{ fill: 'rgba(17, 43, 68, 0.04)' }} content={<OpdTooltip />} />
-            <Bar dataKey="tuntas" name="Tuntas Fisik" stackId="a" fill="#077A57" radius={[0, 0, 0, 0]} />
-            <Bar dataKey="aktif" name="Proses & Escrow" stackId="a" fill="#EA580C" />
-            <Bar dataKey="apbd" name="Terjadwal APBD" stackId="a" fill="#2563EB" />
-            <Bar dataKey="sengketa" name="Sengketa / Audit" stackId="a" fill="#DC2626" radius={[0, 4, 4, 0]} />
+            <Bar dataKey="tuntas" name="Tuntas Fisik" stackId="a" fill="#077A57" isAnimationActive={false} />
+            <Bar dataKey="aktif" name="Proses & Escrow" stackId="a" fill="#EA580C" isAnimationActive={false} />
+            <Bar dataKey="apbd" name="Terjadwal APBD" stackId="a" fill="#2563EB" isAnimationActive={false} />
+            <Bar dataKey="sengketa" name="Sengketa / Audit" stackId="a" fill="#DC2626" radius={[0, 4, 4, 0]} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>

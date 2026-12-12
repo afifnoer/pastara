@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   Camera,
@@ -91,7 +91,8 @@ export default function PetugasPage() {
         perPage: serverPageSize,
       }),
     enabled: isServerTab,
-    placeholderData: keepPreviousData,
+    placeholderData: (prev, prevQuery) =>
+      prevQuery?.queryKey[1] === (tab === 'reopened' ? 'reopened' : 'active') ? prev : undefined,
   });
 
   const masterQuery = useQuery({

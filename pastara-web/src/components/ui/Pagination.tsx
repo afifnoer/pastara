@@ -74,7 +74,7 @@ export function Pagination({
                 value={pageSize}
                 onChange={(e) => onPageSizeChange(Number(e.target.value))}
                 aria-label="Jumlah baris per halaman"
-                className="h-8 appearance-none rounded-md border border-[#CBD5E1] bg-white pr-7 pl-2.5 font-mono text-[12.5px] font-semibold text-[#112B44] shadow-2xs focus:border-[#112B44] focus:outline-none"
+                className="pastara-select h-8 appearance-none rounded-md border border-[#CBD5E1] bg-white pr-7 pl-2.5 font-mono text-[12.5px] font-semibold text-[#112B44] shadow-2xs focus:border-[#112B44] focus:outline-none"
               >
                 {pageSizeOptions.map((opt) => (
                   <option key={opt} value={opt}>

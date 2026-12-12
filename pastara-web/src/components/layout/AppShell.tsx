@@ -44,9 +44,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   ];
 
   const handleLogout = async () => {
-    await logout();
     setMobileMenuOpen(false);
-    navigate('/');
+    navigate('/', { replace: true });
+    await logout();
   };
 
   return (
@@ -61,16 +61,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       {!hideHeader && (
         <header className="sticky top-0 z-30 h-16 border-b border-[#DCE3EC] bg-white">
         <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3 xl:gap-6">
-            <Link to="/" className="flex shrink-0 items-center gap-3 no-underline">
+          <div className="flex min-w-0 items-center gap-3 2xl:gap-6">
+            <Link to="/" className="flex shrink-0 items-center gap-2.5 no-underline">
               <PastaraLogo />
-              <span className="hidden h-5 w-px bg-[#DCE3EC] xl:inline-block" aria-hidden="true" />
-              <span className="hidden text-[14px] font-semibold text-[#425466] xl:inline">
+              <span className="hidden h-5 w-px bg-[#DCE3EC] 2xl:inline-block" aria-hidden="true" />
+              <span className="hidden text-[14px] font-semibold text-[#425466] 2xl:inline">
                 Kab. Cilacap
               </span>
             </Link>
 
-            <nav aria-label="Navigasi utama" className="hidden h-16 min-w-0 items-stretch gap-0.5 xl:gap-1 lg:flex">
+            <nav aria-label="Navigasi utama" className="hidden h-16 min-w-0 items-stretch gap-0.5 2xl:gap-1 lg:flex">
               {navLinks.map((item) => (
                 <NavLink
                   key={item.to}
@@ -78,7 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   end={item.end}
                   className={({ isActive }) =>
                     cn(
-                      'relative inline-flex items-center px-2.5 text-[14px] font-semibold whitespace-nowrap no-underline transition-colors xl:px-3 xl:text-[15px]',
+                      'relative inline-flex items-center px-2.5 text-[14px] font-semibold whitespace-nowrap no-underline transition-colors 2xl:px-3 2xl:text-[15px]',
                       isActive ? 'text-[#112B44]' : 'text-[#425466] hover:text-[#112B44]',
                     )
                   }

@@ -46,13 +46,24 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   },
 );
 
+const WRAPPER_SIZE_TOKEN = /^(?:(?:sm|md|lg|xl|2xl):)?(?:w-|min-w-|max-w-|flex-|shrink-|grow-)/;
+
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(
   function Select({ className, children, ...props }, ref) {
+    const tokens = (className ?? '').split(/\s+/).filter(Boolean);
+    const wrapperClasses = tokens.filter((t) => WRAPPER_SIZE_TOKEN.test(t));
+    const selectClasses = tokens.filter((t) => !WRAPPER_SIZE_TOKEN.test(t));
+    const hasCustomWidth = wrapperClasses.some((t) => /^(?:(?:sm|md|lg|xl|2xl):)?w-/.test(t));
+
     return (
-      <div className="relative w-full">
+      <div className={cn('relative', hasCustomWidth ? '' : 'w-full', wrapperClasses)}>
         <select
           ref={ref}
-          className={cn(fieldBase, 'pastara-select min-h-[42px] appearance-none whitespace-nowrap pr-9', className)}
+          className={cn(
+            fieldBase,
+            'pastara-select min-h-[42px] w-full appearance-none overflow-hidden text-ellipsis whitespace-nowrap pr-10',
+            selectClasses,
+          )}
           {...props}
         >
           {children}

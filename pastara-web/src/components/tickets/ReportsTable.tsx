@@ -165,6 +165,10 @@ export function ReportsTable({
     }
 
     counts.set('ALL', serverMode ? serverMode.meta.total : reports.length);
+    if (serverMode) {
+      // Avoid displaying misleading page-1-only counts when total server statusCounts are not provided
+      return counts;
+    }
     STATUS_FILTER_GROUPS.forEach((g) => {
       if (g.key === 'ALL') return;
       counts.set(
@@ -362,7 +366,7 @@ export function ReportsTable({
             <div
               role="group"
               aria-label="Filter cepat status"
-              className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+              className="flex flex-wrap items-center gap-1.5"
             >
               {quickChips.map((chip) => {
                 const active = chip.key === statusGroup;
@@ -423,96 +427,72 @@ export function ReportsTable({
         />
       ) : (
         <>
-          {/* Fixed-fit desktop table: zero horizontal scrollbar */}
-          <table className="hidden w-full table-fixed border-collapse text-left md:table">
-            <thead>
-              <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11.5px] font-semibold tracking-wider text-[#64748B] uppercase">
-                {showRowNumbers && (
-                  <th scope="col" className="w-[5%] px-2.5 py-3 text-center">
-                    No.
-                  </th>
-                )}
-                <th
-                  scope="col"
-                  className={
-                    showRowNumbers
-                      ? hasRowAction
-                        ? 'w-[15%] px-3 py-3'
-                        : 'w-[16%] px-3 py-3'
-                      : hasRowAction
-                        ? 'w-[16%] px-4 py-3'
-                        : 'w-[17%] px-4 py-3'
-                  }
-                >
-                  <button
-                    type="button"
-                    onClick={toggleDateSort}
-                    className="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-[11.5px] font-semibold tracking-wider text-[#64748B] uppercase hover:text-[#112B44]"
+          {/* Responsive desktop table with guaranteed non-truncating ticket code & non-overlapping actions */}
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[840px] border-collapse text-left">
+              <thead>
+                <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11.5px] font-semibold tracking-wider text-[#64748B] uppercase">
+                  {showRowNumbers && (
+                    <th scope="col" className="w-[46px] px-2.5 py-3 text-center whitespace-nowrap">
+                      No.
+                    </th>
+                  )}
+                  <th
+                    scope="col"
+                    className={cn('w-[168px] py-3 whitespace-nowrap', showRowNumbers ? 'px-3' : 'px-4')}
                   >
-                    <span>Kode &amp; Tanggal</span>
-                    {sortBy === 'newest' ? (
-                      <ArrowDown className="h-3.5 w-3.5 text-[#112B44]" strokeWidth={2} aria-hidden="true" />
-                    ) : sortBy === 'oldest' ? (
-                      <ArrowUp className="h-3.5 w-3.5 text-[#112B44]" strokeWidth={2} aria-hidden="true" />
-                    ) : (
-                      <ArrowUpDown className="h-3.5 w-3.5 opacity-60" strokeWidth={1.75} aria-hidden="true" />
-                    )}
-                  </button>
-                </th>
-                <th
-                  scope="col"
-                  className={
-                    showRowNumbers
-                      ? hasRowAction
-                        ? 'w-[26%] px-3 py-3'
-                        : 'w-[33%] px-3 py-3'
-                      : hasRowAction
-                        ? 'w-[28%] px-3.5 py-3'
-                        : 'w-[36%] px-3.5 py-3'
-                  }
-                >
-                  Laporan &amp; Lokasi
-                </th>
-                <th scope="col" className={showRowNumbers ? 'w-[15%] px-3 py-3' : 'w-[16%] px-3 py-3'}>
-                  {showUnitColumn ? 'Kategori & Dinas' : 'Kategori'}
-                </th>
-                <th
-                  scope="col"
-                  className={
-                    showRowNumbers
-                      ? hasRowAction
-                        ? 'w-[15%] px-3 py-3'
-                        : 'w-[16%] px-3 py-3'
-                      : 'w-[16%] px-3 py-3'
-                  }
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSortBy('status');
-                      setPage(1);
-                    }}
-                    className="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-[11.5px] font-semibold tracking-wider text-[#64748B] uppercase hover:text-[#112B44]"
-                  >
-                    <span>Status</span>
-                    <ArrowUpDown
-                      className={cn(
-                        'h-3.5 w-3.5',
-                        sortBy === 'status' ? 'text-[#112B44]' : 'opacity-60',
+                    <button
+                      type="button"
+                      onClick={toggleDateSort}
+                      className="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-[11.5px] font-semibold tracking-wider text-[#64748B] uppercase hover:text-[#112B44]"
+                    >
+                      <span>Kode &amp; Tanggal</span>
+                      {sortBy === 'newest' ? (
+                        <ArrowDown className="h-3.5 w-3.5 text-[#112B44]" strokeWidth={2} aria-hidden="true" />
+                      ) : sortBy === 'oldest' ? (
+                        <ArrowUp className="h-3.5 w-3.5 text-[#112B44]" strokeWidth={2} aria-hidden="true" />
+                      ) : (
+                        <ArrowUpDown className="h-3.5 w-3.5 opacity-60" strokeWidth={1.75} aria-hidden="true" />
                       )}
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                  </button>
-                </th>
-                <th
-                  scope="col"
-                  className={cn('px-3 py-3 text-center', hasRowAction ? 'w-[24%]' : 'w-[15%]')}
-                >
-                  Aksi
-                </th>
-              </tr>
-            </thead>
+                    </button>
+                  </th>
+                  <th scope="col" className="min-w-[220px] px-3 py-3">
+                    Laporan &amp; Lokasi
+                  </th>
+                  <th scope="col" className="w-[152px] px-3 py-3 whitespace-nowrap">
+                    {showUnitColumn ? 'Kategori & Dinas' : 'Kategori'}
+                  </th>
+                  <th scope="col" className="w-[148px] px-3 py-3 whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSortBy('status');
+                        setPage(1);
+                      }}
+                      className="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-[11.5px] font-semibold tracking-wider text-[#64748B] uppercase hover:text-[#112B44]"
+                    >
+                      <span>Status</span>
+                      <ArrowUpDown
+                        className={cn(
+                          'h-3.5 w-3.5',
+                          sortBy === 'status' ? 'text-[#112B44]' : 'opacity-60',
+                        )}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </th>
+                  <th
+                    scope="col"
+                    className={cn(
+                      'px-3 py-3 text-center whitespace-nowrap',
+                      hasRowAction ? 'w-[196px]' : 'w-[112px]',
+                    )}
+                  >
+                    Aksi
+                  </th>
+                </tr>
+              </thead>
             <tbody className="divide-y divide-[#EEF2F6] text-[13.5px] text-[#112B44]">
               {paginated.map((report, idx) => {
                 const rowNumber = (safePage - 1) * pageSize + idx + 1;
@@ -550,8 +530,8 @@ export function ReportsTable({
                         showRowNumbers ? 'px-3' : 'px-4',
                       )}
                     >
-                      <div className="flex items-center gap-1">
-                        <span className="truncate">{report.ticketCode}</span>
+                      <div className="flex items-center gap-1 whitespace-nowrap">
+                        <span>{report.ticketCode}</span>
                         <button
                           type="button"
                           onClick={() => handleCopyCode(report.ticketCode)}
@@ -584,7 +564,7 @@ export function ReportsTable({
                             src={thumb}
                             alt=""
                             loading="lazy"
-                            className="mt-0.5 hidden h-9 w-12 shrink-0 rounded-md border border-[#E2E8F0] bg-[#F4F7FA] object-cover sm:block"
+                            className="mt-0.5 hidden h-9 w-12 shrink-0 rounded-md border border-[#E2E8F0] bg-[#F4F7FA] object-cover xl:block"
                           />
                         )}
                         <div className="min-w-0 flex-1">
@@ -617,11 +597,11 @@ export function ReportsTable({
                       )}
                     </td>
 
-                    <td className="px-3 py-3.5 align-top">
+                    <td className="px-3 py-3.5 align-top whitespace-nowrap">
                       <StatusIndicator status={report.status} compact variant="badge" />
                     </td>
 
-                    <td className="px-3 py-3.5 align-middle text-right">
+                    <td className="px-3 py-3.5 align-middle text-right whitespace-nowrap">
                       <div className="inline-flex flex-nowrap items-center justify-end gap-2 whitespace-nowrap">
                         {renderRowAction?.(report)}
                         <TableDetailLink to={`/tiket/${report.ticketCode}`} />
@@ -632,6 +612,7 @@ export function ReportsTable({
               })}
             </tbody>
           </table>
+          </div>
 
           {/* Stacked zero-scroll mobile view */}
           <div className="divide-y divide-[#EEF2F6] md:hidden">
