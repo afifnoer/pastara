@@ -82,14 +82,16 @@ export function ComplianceGauge({
             {clamped}
             {suffix}
           </span>
-          <span
-            className={cn(
-              'mt-0.5 font-mono text-[11px] font-semibold',
-              isDark ? 'text-[#D6E4F0]' : 'text-[#5B687A]',
-            )}
-          >
-            /{max}
-          </span>
+          {suffix !== '%' && (
+            <span
+              className={cn(
+                'mt-0.5 font-mono text-[11px] font-semibold',
+                isDark ? 'text-[#D6E4F0]' : 'text-[#5B687A]',
+              )}
+            >
+              /{max}
+            </span>
+          )}
         </div>
       </div>
 

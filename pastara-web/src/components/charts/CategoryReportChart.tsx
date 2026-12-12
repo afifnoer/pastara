@@ -67,8 +67,8 @@ export function CategoryReportChart({
           Belum ada laporan tercatat pada lingkup ini.
         </div>
       ) : (
-        <div className="h-[280px] w-full flex-1" aria-label={title}>
-          <ResponsiveContainer width="100%" height="100%">
+        <div className="h-[280px] w-full min-w-0" aria-label={title}>
+          <ResponsiveContainer width="100%" height={280}>
             <BarChart
               data={data}
               layout="vertical"
@@ -87,7 +87,8 @@ export function CategoryReportChart({
               <YAxis
                 type="category"
                 dataKey="name"
-                width={124}
+                width={136}
+                interval={0}
                 tick={{ fill: '#112B44', fontSize: 12.5, fontWeight: 600 }}
                 axisLine={false}
                 tickLine={false}
@@ -106,7 +107,7 @@ export function CategoryReportChart({
                 labelStyle={{ color: '#D6E4F0', fontWeight: 700, marginBottom: '2px' }}
                 formatter={(value) => [`${String(value)} laporan`, 'Jumlah']}
               />
-              <Bar dataKey="total" radius={[0, 5, 5, 0]} maxBarSize={20}>
+              <Bar dataKey="total" radius={[0, 5, 5, 0]} maxBarSize={20} isAnimationActive={false}>
                 {data.map((entry, idx) => (
                   <Cell
                     key={entry.id}

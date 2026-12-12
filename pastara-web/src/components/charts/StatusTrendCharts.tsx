@@ -70,6 +70,7 @@ export function ReportStatusDonutChart({
                   innerRadius={48}
                   outerRadius={76}
                   paddingAngle={2}
+                  isAnimationActive={false}
                 >
                   {data.map((entry) => (
                     <Cell key={entry.key} fill={entry.color} stroke="#FFFFFF" strokeWidth={2} />
@@ -191,8 +192,8 @@ export function ReportDailyTrendChart({
           Belum ada riwayat harian laporan.
         </div>
       ) : (
-        <div className="h-[225px] w-full flex-1" aria-label="Grafik tren harian laporan">
-          <ResponsiveContainer width="100%" height="100%">
+        <div className="h-[235px] w-full min-w-0" aria-label="Grafik tren harian laporan">
+          <ResponsiveContainer width="100%" height={235}>
             <AreaChart data={data} margin={{ top: 6, right: 12, left: -16, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#EEF2F6" />
               <XAxis
@@ -226,6 +227,7 @@ export function ReportDailyTrendChart({
                 strokeWidth={2}
                 fill="#112B44"
                 fillOpacity={0.08}
+                isAnimationActive={false}
               />
               <Area
                 type="monotone"
@@ -235,6 +237,7 @@ export function ReportDailyTrendChart({
                 strokeWidth={2}
                 fill="#077A57"
                 fillOpacity={0.14}
+                isAnimationActive={false}
               />
             </AreaChart>
           </ResponsiveContainer>

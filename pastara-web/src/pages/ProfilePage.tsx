@@ -293,9 +293,9 @@ export default function ProfilePage() {
   };
 
   const handleLogout = async () => {
+    navigate('/', { replace: true });
     await logout();
     notify('Anda telah keluar dari akun.', 'info');
-    navigate('/');
   };
 
   const sidebarItems: WorkspaceNavItem<ProfileNavId>[] = [

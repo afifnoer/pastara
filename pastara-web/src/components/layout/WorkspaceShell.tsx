@@ -100,9 +100,9 @@ export function WorkspaceShell<T extends string = string>({
   }, [sheetOpen]);
 
   const handleLogout = async () => {
-    await logout();
     setSheetOpen(false);
-    navigate('/');
+    navigate('/', { replace: true });
+    await logout();
   };
 
   const groupedItems = navItems.reduce<{ group: string; items: WorkspaceNavItem<T>[] }[]>(

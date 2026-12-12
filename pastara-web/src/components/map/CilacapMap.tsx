@@ -74,8 +74,8 @@ export function CilacapMap({
     const cluster = L.markerClusterGroup({
       showCoverageOnHover: false,
       spiderfyOnMaxZoom: true,
-      maxClusterRadius: 22,
-      disableClusteringAtZoom: 12,
+      maxClusterRadius: 18,
+      disableClusteringAtZoom: 10,
       iconCreateFunction: (c) => {
         const count = c.getChildCount();
         const size = count >= 15 ? 40 : count >= 6 ? 36 : 32;
@@ -146,15 +146,15 @@ export function CilacapMap({
         report.status === 'REOPENED_BY_AUDIT' ||
         report.status === 'PENDING_CITIZEN_SIGN_OFF';
 
-      const coordKey = `${report.latitude.toFixed(4)},${report.longitude.toFixed(4)}`;
+      const coordKey = `${Math.round(report.latitude * 80)},${Math.round(report.longitude * 80)}`;
       const dupIdx = coordSeen.get(coordKey) ?? 0;
       coordSeen.set(coordKey, dupIdx + 1);
 
       let lat = report.latitude;
       let lng = report.longitude;
       if (dupIdx > 0) {
-        const angle = dupIdx * 2.39996; // Golden angle spread
-        const radius = 0.0022 * Math.sqrt(dupIdx);
+        const angle = dupIdx * 2.39996; // Golden angle spread so co-located points fan out cleanly
+        const radius = 0.0085 * Math.sqrt(dupIdx);
         lat += Math.cos(angle) * radius;
         lng += Math.sin(angle) * radius;
       }

@@ -230,7 +230,7 @@ export default function TrackTicketPage() {
                 <div
                   role="tablist"
                   aria-label="Jenis pelacakan laporan"
-                  className="inline-flex rounded-lg border border-[#DCE3EC] bg-[#F4F7FA] p-1"
+                  className="inline-flex shrink-0 rounded-lg border border-[#DCE3EC] bg-[#F4F7FA] p-1"
                 >
                   <button
                     type="button"
@@ -241,7 +241,7 @@ export default function TrackTicketPage() {
                       setError(null);
                     }}
                     className={cn(
-                      'min-h-[36px] rounded-md border-0 px-3 text-[13px] font-semibold transition-colors',
+                      'min-h-[36px] shrink-0 whitespace-nowrap rounded-md border-0 px-3 text-[13px] font-semibold transition-colors',
                       !needsToken
                         ? 'bg-[#112B44] text-white shadow-2xs'
                         : 'bg-transparent text-[#425466] hover:text-[#112B44]',
@@ -258,7 +258,7 @@ export default function TrackTicketPage() {
                       setError(null);
                     }}
                     className={cn(
-                      'inline-flex min-h-[36px] items-center gap-1.5 rounded-md border-0 px-3 text-[13px] font-semibold transition-colors',
+                      'inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border-0 px-3 text-[13px] font-semibold transition-colors',
                       needsToken
                         ? 'bg-[#077A57] text-white shadow-2xs'
                         : 'bg-transparent text-[#425466] hover:text-[#112B44]',

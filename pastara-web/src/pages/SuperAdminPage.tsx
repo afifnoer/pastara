@@ -113,6 +113,9 @@ export default function SuperAdminPage() {
 
   // Edit User Modal (role is immutable on backend)
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [confirmResetUser, setConfirmResetUser] = useState<User | null>(null);
+  const [cachedUsersTotal, setCachedUsersTotal] = useState<number | undefined>(undefined);
+  const [cachedAuditTotal, setCachedAuditTotal] = useState<number | undefined>(undefined);
   const [editUserName, setEditUserName] = useState('');
   const [editUserPhone, setEditUserPhone] = useState('');
   const [editUserRole, setEditUserRole] = useState<
@@ -320,6 +323,7 @@ export default function SuperAdminPage() {
   const resetPwMut = useMutation({
     mutationFn: (id: string) => pastaraService.superAdminResetPassword(id),
     onSuccess: (res) => {
+      setConfirmResetUser(null);
       setTempCreds({
         email: res.user.email,
         tempPassword: res.tempPassword,
@@ -689,6 +693,21 @@ export default function SuperAdminPage() {
     setVillageModalOpen(true);
   };
 
+  const usersTotalUnfiltered = !debouncedUserSearch && userRoleFilter === 'ALL' && userStatusFilter === 'ALL';
+  const auditTotalUnfiltered = !debouncedAuditFilter && auditRoleFilter === 'ALL';
+
+  useEffect(() => {
+    if (usersTotalUnfiltered && usersMeta?.total !== undefined) {
+      setCachedUsersTotal(usersMeta.total);
+    }
+  }, [usersTotalUnfiltered, usersMeta?.total]);
+
+  useEffect(() => {
+    if (auditTotalUnfiltered && auditMeta?.total !== undefined) {
+      setCachedAuditTotal(auditMeta.total);
+    }
+  }, [auditTotalUnfiltered, auditMeta?.total]);
+
   const totalReportsCount = overviewQuery.data?.totalReports ?? reportsQuery.data?.meta.total ?? 0;
   const initialBootLoading =
     tab === 'dashboard' && overviewQuery.isLoading && !overviewQuery.data;
@@ -734,7 +753,7 @@ export default function SuperAdminPage() {
           id: 'users',
           group: 'Pengelolaan',
           label: 'Pengguna',
-          count: usersMeta?.total ?? users.length,
+          count: cachedUsersTotal ?? (usersTotalUnfiltered ? (usersMeta?.total ?? users.length) : undefined),
           icon: <Users className="h-4 w-4" strokeWidth={1.75} />,
         },
         {
@@ -762,7 +781,7 @@ export default function SuperAdminPage() {
           id: 'audit',
           group: 'Pemantauan',
           label: 'Aktivitas Sistem',
-          count: auditMeta?.total,
+          count: cachedAuditTotal ?? (auditTotalUnfiltered ? auditMeta?.total : undefined),
           icon: <FileClock className="h-4 w-4" strokeWidth={1.75} />,
         },
       ]}
@@ -985,23 +1004,24 @@ export default function SuperAdminPage() {
               />
             ) : (
               <>
-                <table className="hidden w-full table-fixed border-collapse text-[14px] md:table">
-                  <thead>
-                    <tr className="bg-[#F4F7FA] text-[13px] text-[#425466]">
-                      <th scope="col" className="w-[29%] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
-                        Nama &amp; Email
-                      </th>
-                      <th scope="col" className="w-[23%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
-                        Peran &amp; Dinas
-                      </th>
-                      <th scope="col" className="w-[11%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
-                        Status
-                      </th>
-                      <th scope="col" className="w-[37%] border-b border-[#DCE3EC] px-4 py-3.5 text-center font-bold">
-                        Aksi
-                      </th>
-                    </tr>
-                  </thead>
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[820px] border-collapse text-[14px]">
+                    <thead>
+                      <tr className="bg-[#F4F7FA] text-[13px] text-[#425466]">
+                        <th scope="col" className="min-w-[230px] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
+                          Nama &amp; Email
+                        </th>
+                        <th scope="col" className="min-w-[180px] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
+                          Peran &amp; Dinas
+                        </th>
+                        <th scope="col" className="w-[96px] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold whitespace-nowrap">
+                          Status
+                        </th>
+                        <th scope="col" className="w-[330px] border-b border-[#DCE3EC] px-4 py-3.5 text-center font-bold whitespace-nowrap">
+                          Aksi
+                        </th>
+                      </tr>
+                    </thead>
                   <tbody className="divide-y divide-[#DCE3EC]">
                     {users.map((u) => (
                       <tr key={u.id} className="hover:bg-[#F8FAFC]">
@@ -1045,7 +1065,7 @@ export default function SuperAdminPage() {
                                     aria-hidden="true"
                                   />
                                 }
-                                onClick={() => resetPwMut.mutate(u.id)}
+                                onClick={() => setConfirmResetUser(u)}
                               >
                                 Reset Sandi
                               </TableActionButton>
@@ -1077,6 +1097,7 @@ export default function SuperAdminPage() {
                     ))}
                   </tbody>
                 </table>
+                </div>
 
                 <div className="divide-y divide-[#DCE3EC] md:hidden">
                   {users.map((u) => (
@@ -1117,7 +1138,7 @@ export default function SuperAdminPage() {
                                 aria-hidden="true"
                               />
                             }
-                            onClick={() => resetPwMut.mutate(u.id)}
+                            onClick={() => setConfirmResetUser(u)}
                           >
                             Reset Sandi
                           </TableActionButton>
@@ -1275,35 +1296,36 @@ export default function SuperAdminPage() {
             />
           ) : (
             <>
-              <table className="hidden w-full table-fixed border-collapse text-[14px] md:table">
-                <thead>
-                  <tr className="bg-[#F4F7FA] text-[13px] text-[#425466]">
-                    <th scope="col" className="w-[34%] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
-                      Nama Dinas / Unit Kerja
-                    </th>
-                    <th scope="col" className="w-[14%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
-                      Kode
-                    </th>
-                    <th scope="col" className="w-[14%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
-                      Tingkat
-                    </th>
-                    <th scope="col" className="w-[12%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
-                      Status
-                    </th>
-                    <th scope="col" className="w-[26%] border-b border-[#DCE3EC] px-4 py-3.5 text-center font-bold">
-                      Aksi
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#DCE3EC]">
-                  {filteredUnits.map((u) => (
-                    <tr key={u.id} className="hover:bg-[#F8FAFC]">
-                      <th scope="row" className="px-4 py-3.5 text-left font-semibold text-[#112B44]">
-                        {u.name}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[820px] border-collapse text-[14px]">
+                  <thead>
+                    <tr className="bg-[#F4F7FA] text-[13px] text-[#425466]">
+                      <th scope="col" className="min-w-[260px] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
+                        Nama Dinas / Unit Kerja
                       </th>
-                      <td className="px-3.5 py-3.5 font-mono text-[13px] text-[#425466]">{u.code}</td>
-                      <td className="px-3.5 py-3.5 text-[#425466]">{u.level}</td>
-                      <td className="px-3.5 py-3.5">
+                      <th scope="col" className="w-[165px] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold whitespace-nowrap">
+                        Kode
+                      </th>
+                      <th scope="col" className="w-[125px] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold whitespace-nowrap">
+                        Tingkat
+                      </th>
+                      <th scope="col" className="w-[96px] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold whitespace-nowrap">
+                        Status
+                      </th>
+                      <th scope="col" className="w-[225px] border-b border-[#DCE3EC] px-4 py-3.5 text-center font-bold whitespace-nowrap">
+                        Aksi
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#DCE3EC]">
+                    {filteredUnits.map((u) => (
+                      <tr key={u.id} className="hover:bg-[#F8FAFC]">
+                        <th scope="row" className="px-4 py-3.5 text-left font-semibold text-[#112B44]">
+                          {u.name}
+                        </th>
+                        <td className="px-4 py-3.5 font-mono text-[13px] whitespace-nowrap text-[#425466]">{u.code}</td>
+                        <td className="px-4 py-3.5 whitespace-nowrap text-[#425466]">{u.level}</td>
+                        <td className="px-4 py-3.5 whitespace-nowrap">
                         <span className={u.isActive ? 'font-semibold text-[#077A57]' : 'text-[#5B687A]'}>
                           {u.isActive ? 'Aktif' : 'Nonaktif'}
                         </span>
@@ -1350,6 +1372,7 @@ export default function SuperAdminPage() {
                   ))}
                 </tbody>
               </table>
+              </div>
 
               <div className="divide-y divide-[#DCE3EC] md:hidden">
                 {filteredUnits.map((u) => (
@@ -1500,7 +1523,10 @@ export default function SuperAdminPage() {
                       <strong className="text-[#112B44]">
                         {cat.routeByVillage ? 'Rute Otomatis Desa/Kelurahan' : unitName(cat.defaultUnitId)}
                       </strong>{' '}
-                      · Radius cek laporan mirip {cat.duplicateRadiusMeters} m
+                      · Radius cek laporan mirip{' '}
+                      <span className="whitespace-nowrap font-mono font-semibold text-[#112B44]">
+                        {cat.duplicateRadiusMeters} m
+                      </span>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-3 tabular-nums">
@@ -1739,23 +1765,24 @@ export default function SuperAdminPage() {
               />
             ) : (
               <>
-                <table className="hidden w-full table-fixed border-collapse text-[14px] md:table">
-                  <thead>
-                    <tr className="bg-[#F4F7FA] text-[13px] text-[#425466]">
-                      <th scope="col" className="w-[18%] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
-                        Waktu
-                      </th>
-                      <th scope="col" className="w-[22%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
-                        Pelaku
-                      </th>
-                      <th scope="col" className="w-[16%] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
-                        Kode Tiket
-                      </th>
-                      <th scope="col" className="w-[44%] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
-                        Keterangan
-                      </th>
-                    </tr>
-                  </thead>
+                <div className="hidden overflow-x-auto md:block">
+                  <table className="w-full min-w-[760px] border-collapse text-[14px]">
+                    <thead>
+                      <tr className="bg-[#F4F7FA] text-[13px] text-[#425466]">
+                        <th scope="col" className="w-[165px] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold whitespace-nowrap">
+                          Waktu
+                        </th>
+                        <th scope="col" className="w-[200px] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold">
+                          Pelaku
+                        </th>
+                        <th scope="col" className="w-[148px] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold whitespace-nowrap">
+                          Kode Tiket
+                        </th>
+                        <th scope="col" className="min-w-[240px] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold">
+                          Keterangan
+                        </th>
+                      </tr>
+                    </thead>
                   <tbody className="divide-y divide-[#DCE3EC]">
                     {auditLogs.map((log) => (
                       <tr key={log.id} className="hover:bg-[#F8FAFC]">
@@ -1775,6 +1802,7 @@ export default function SuperAdminPage() {
                     ))}
                   </tbody>
                 </table>
+                </div>
 
                 <div className="divide-y divide-[#DCE3EC] md:hidden">
                   {auditLogs.map((log) => (
@@ -2318,6 +2346,39 @@ export default function SuperAdminPage() {
             </Button>
           </div>
         </div>
+      </ModalDialog>
+
+      {/* Confirm Reset Password Modal */}
+      <ModalDialog
+        open={Boolean(confirmResetUser)}
+        onClose={() => setConfirmResetUser(null)}
+        title="Konfirmasi Reset Kata Sandi"
+        description={
+          confirmResetUser
+            ? `Buat kata sandi sementara baru untuk ${confirmResetUser.name} (${confirmResetUser.email}).`
+            : undefined
+        }
+      >
+        {confirmResetUser && (
+          <div className="space-y-4 text-[14px] text-[#425466]">
+            <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-[13.5px] text-[#92400E]">
+              Kata sandi lama akun <strong className="text-[#112B44]">{confirmResetUser.email}</strong> akan
+              langsung diganti dengan kata sandi sementara acak dan seluruh sesi aktifnya akan dicabut.
+            </div>
+            <div className="flex justify-end gap-2.5 pt-1">
+              <Button variant="outline" onClick={() => setConfirmResetUser(null)}>
+                Batal
+              </Button>
+              <Button
+                variant="primary"
+                isLoading={resetPwMut.isPending}
+                onClick={() => resetPwMut.mutate(confirmResetUser.id)}
+              >
+                Ya, Reset Sandi
+              </Button>
+            </div>
+          </div>
+        )}
       </ModalDialog>
     </WorkspaceShell>
   );

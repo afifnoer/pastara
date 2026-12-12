@@ -61,14 +61,21 @@ export default function PublicPortalPage() {
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  const filterParams = useMemo(
+  const baseFilterParams = useMemo(
     () => ({
-      categoryId: categoryId !== 'ALL' ? categoryId : undefined,
       status: statusFilter !== 'ALL' ? (statusFilter as TicketStatus) : undefined,
       districtId: districtId !== 'ALL' ? districtId : undefined,
       overdueOnly: overdueOnly || undefined,
     }),
-    [categoryId, statusFilter, districtId, overdueOnly],
+    [statusFilter, districtId, overdueOnly],
+  );
+
+  const filterParams = useMemo(
+    () => ({
+      ...baseFilterParams,
+      categoryId: categoryId !== 'ALL' ? categoryId : undefined,
+    }),
+    [baseFilterParams, categoryId],
   );
 
   const reportsQuery = useQuery({
@@ -84,9 +91,15 @@ export default function PublicPortalPage() {
     placeholderData: keepPreviousData,
   });
 
+  const baseMarkersQuery = useQuery({
+    queryKey: ['public-map-markers', baseFilterParams],
+    queryFn: () => pastaraService.getPublicMapMarkers(baseFilterParams),
+  });
+
   const markersQuery = useQuery({
     queryKey: ['public-map-markers', filterParams],
     queryFn: () => pastaraService.getPublicMapMarkers(filterParams),
+    enabled: categoryId !== 'ALL',
   });
 
   const scorecardQuery = useQuery({
@@ -128,9 +141,11 @@ export default function PublicPortalPage() {
     [reportsQuery.data?.reports],
   );
 
+  const activeMarkersData = categoryId === 'ALL' ? baseMarkersQuery.data : markersQuery.data;
+
   const mapReports = useMemo(() => {
     const byId = new Map<string, (typeof pagedReports)[number]>();
-    const rawMarkers = markersQuery.data?.reports ?? [];
+    const rawMarkers = activeMarkersData?.reports ?? [];
     const q = debouncedSearch.trim().toLowerCase();
 
     for (const marker of rawMarkers) {
@@ -150,7 +165,19 @@ export default function PublicPortalPage() {
     }
 
     return Array.from(byId.values());
-  }, [markersQuery.data?.reports, pagedReports, debouncedSearch]);
+  }, [activeMarkersData?.reports, pagedReports, debouncedSearch]);
+
+  const unfilteredMapReports = useMemo(() => {
+    const rawMarkers = baseMarkersQuery.data?.reports ?? [];
+    const q = debouncedSearch.trim().toLowerCase();
+    if (!q) return rawMarkers;
+    return rawMarkers.filter(
+      (marker) =>
+        marker.title.toLowerCase().includes(q) ||
+        marker.ticketCode.toLowerCase().includes(q) ||
+        marker.addressHint.toLowerCase().includes(q),
+    );
+  }, [baseMarkersQuery.data?.reports, debouncedSearch]);
 
   const totalCount = reportsQuery.data?.meta.total ?? pagedReports.length;
   const totalPages = Math.max(1, reportsQuery.data?.meta.lastPage ?? 1);
@@ -170,13 +197,16 @@ export default function PublicPortalPage() {
     ? (selectedReport.isOwnReport ?? (user ? selectedReport.reporterId === user.id : false))
     : false;
 
-  const categories = masterQuery.data?.categories ?? [];
+  const categories = useMemo(
+    () => masterQuery.data?.categories ?? [],
+    [masterQuery.data?.categories],
+  );
   const districts = masterQuery.data?.districts ?? [];
   const units = masterQuery.data?.units ?? [];
   const stats = scorecardQuery.data?.stats;
   const serverTime =
     reportsQuery.data?.serverTime ??
-    markersQuery.data?.serverTime ??
+    activeMarkersData?.serverTime ??
     new Date().toISOString();
 
   const unitName = (id: string) => units.find((u) => u.id === id)?.name ?? 'Unit Kerja';
@@ -184,18 +214,18 @@ export default function PublicPortalPage() {
   const categoryById = (id: string) => categories.find((c) => c.id === id);
   const categoryShort = (id: string) => categoryById(id)?.shortName ?? '';
 
-  const publicCategories = useMemo(
-    () => categories.filter((c) => !c.recommendSecret),
-    [categories],
-  );
-
   const categoryCountsOnMap = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const r of mapReports) {
+    for (const r of unfilteredMapReports) {
       counts.set(r.categoryId, (counts.get(r.categoryId) ?? 0) + 1);
     }
     return counts;
-  }, [mapReports]);
+  }, [unfilteredMapReports]);
+
+  const publicCategories = useMemo(
+    () => categories.filter((c) => c.isActive !== false),
+    [categories],
+  );
 
   const categoryTabs = [
     { id: 'ALL', label: 'Semua', dotColor: '#112B44' },
@@ -348,7 +378,11 @@ export default function PublicPortalPage() {
             aria-label="Filter kategori masalah"
             className="grid grid-cols-2 gap-1.5"
           >
-            {categoryTabs.map((catTab) => {
+            {masterQuery.isLoading && categories.length === 0
+              ? Array.from({ length: 6 }).map((_, idx) => (
+                  <Skeleton key={idx} className="h-[40px] w-full rounded-lg" />
+                ))
+              : categoryTabs.map((catTab) => {
               const active =
                 (categoryTabs.some((t) => t.id === categoryId) ? categoryId : 'ALL') === catTab.id;
               return (
@@ -358,6 +392,7 @@ export default function PublicPortalPage() {
                   aria-pressed={active}
                   onClick={() => {
                     setCategoryId(catTab.id);
+                    setSelectedId(null);
                     updateUrlParam('category', catTab.id);
                     setPage(1);
                   }}
@@ -395,7 +430,7 @@ export default function PublicPortalPage() {
           )}
 
           {showFilters && (
-            <div className="grid grid-cols-1 gap-2.5 border-t border-[#DDE5EE] pt-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 border-t border-[#DDE5EE] pt-3">
               <Select
                 aria-label="Filter status"
                 value={statusFilter}
@@ -508,8 +543,32 @@ export default function PublicPortalPage() {
           ) : pagedReports.length === 0 ? (
             <EmptyState
               icon={<MapPin className="h-5 w-5" />}
-              title="Tidak ada laporan yang cocok"
-              description="Ubah kata kunci pencarian atau hapus penyaring untuk melihat laporan warga lainnya."
+              title={
+                categoryId !== 'ALL' && categoryById(categoryId)?.recommendSecret
+                  ? `Belum ada laporan publik untuk ${categoryShort(categoryId)}`
+                  : 'Tidak ada laporan yang cocok'
+              }
+              description={
+                categoryId !== 'ALL' && categoryById(categoryId)?.recommendSecret
+                  ? 'Laporan pada kategori ini umumnya dikirim dalam Mode Rahasia demi melindungi pelapor sehingga tidak tampil di peta publik. Gunakan halaman Lacak Laporan dengan Kode Rahasia untuk memantau tiket privat.'
+                  : 'Ubah kata kunci pencarian atau hapus penyaring untuk melihat laporan warga lainnya.'
+              }
+              action={
+                categoryId !== 'ALL' ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setCategoryId('ALL');
+                      setSelectedId(null);
+                      updateUrlParam('category', 'ALL');
+                      setPage(1);
+                    }}
+                  >
+                    Tampilkan Semua Kategori
+                  </Button>
+                ) : undefined
+              }
             />
           ) : (
             pagedReports.map((report) => {
@@ -656,6 +715,7 @@ export default function PublicPortalPage() {
                       onClick={() => {
                         const nextCat = active ? 'ALL' : cat.id;
                         setCategoryId(nextCat);
+                        setSelectedId(null);
                         updateUrlParam('category', nextCat);
                         setPage(1);
                       }}

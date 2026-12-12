@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CalendarClock,
   CheckCircle2,
@@ -199,7 +199,10 @@ export default function AdminUnitPage() {
         perPage: serverPageSize,
       }),
     enabled: isServerTableTab,
-    placeholderData: keepPreviousData,
+    placeholderData: (prev, prevQuery) => {
+      const prevParams = prevQuery?.queryKey[1] as { tab?: string } | undefined;
+      return prevParams?.tab === (effectiveUnitApiTab ?? 'all') ? prev : undefined;
+    },
   });
 
   const masterQuery = useQuery({

@@ -18,6 +18,7 @@ use App\Models\ReportUpvote;
 use App\Models\User;
 use App\Models\Village;
 use Database\Seeders\CilacapSimulationSeeder;
+use Database\Seeders\Support\CilacapSeedCatalog;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -189,4 +190,33 @@ it('publishes authentic WebP photos, valid RKA PDFs, full 24-district coverage, 
 
     $closedSample = Report::with('auditLogs')->where('status', ReportStatus::VERIFIED_CLOSED->value)->firstOrFail();
     expect($closedSample->auditLogs->count())->toBeGreaterThanOrEqual(5);
+});
+
+it('syncs all curated seed media and legacy aliases in docker entrypoint and blocks 404 caching in nginx', function (): void {
+    $entrypoint = (string) file_get_contents(base_path('docker/entrypoint.sh'));
+    $nginx = (string) file_get_contents(base_path('docker/nginx.conf'));
+
+    expect($entrypoint)
+        ->toContain('database/seeders/media/reports/*.webp')
+        ->toContain('database/seeders/media/documents/*.pdf')
+        ->toContain('storage/app/public/reports/2026/11')
+        ->toContain('storage/app/public/documents/2026/11');
+
+    foreach (CilacapSeedCatalog::legacyMediaAliases() as $alias => $sourceKey) {
+        expect($entrypoint)
+            ->toContain("{$sourceKey}.webp")
+            ->toContain("{$alias}.webp")
+            ->toContain("{$sourceKey}-thumb.webp")
+            ->toContain("{$alias}-thumb.webp");
+    }
+
+    foreach (CilacapSeedCatalog::mediaKeys() as $key) {
+        expect(is_file(database_path("seeders/media/reports/{$key}.webp")))->toBeTrue("Missing {$key}.webp")
+            ->and(is_file(database_path("seeders/media/reports/{$key}-thumb.webp")))->toBeTrue("Missing {$key}-thumb.webp");
+    }
+
+    expect($nginx)
+        ->toContain('error_page 404 = @storage_not_found;')
+        ->toContain('location @storage_not_found')
+        ->toContain('no-store, no-cache, must-revalidate');
 });
