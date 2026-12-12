@@ -20,9 +20,13 @@ const LIVE_DEV_ACCOUNTS_INFO = [
   { role: 'Warga (Pelapor Uji)', email: 'warga.demo@pastara.id', password: 'Pastara2027!' },
   { role: 'Admin Unit · DPUPR', email: 'admin.dpupr@pastara.id', password: 'Pastara2027!' },
   { role: 'Admin Unit · Dishub', email: 'admin.dishub@pastara.id', password: 'Pastara2027!' },
+  { role: 'Admin Unit · DLH', email: 'admin.dlh@pastara.id', password: 'Pastara2027!' },
+  { role: 'Admin Unit · Disdikbud', email: 'admin.disdikbud@pastara.id', password: 'Pastara2027!' },
   { role: 'Admin Desa Sadabumi', email: 'admin.sadabumi@pastara.id', password: 'Pastara2027!' },
   { role: 'Petugas · DPUPR', email: 'petugas.dpupr@pastara.id', password: 'Pastara2027!' },
   { role: 'Petugas · Dishub', email: 'petugas.dishub@pastara.id', password: 'Pastara2027!' },
+  { role: 'Petugas · DLH', email: 'petugas.dlh@pastara.id', password: 'Pastara2027!' },
+  { role: 'Satgas · Desa Sadabumi', email: 'petugas.sadabumi@pastara.id', password: 'Pastara2027!' },
   { role: 'Auditor Inspektorat', email: 'auditor.inspektorat@pastara.id', password: 'Pastara2027!' },
   { role: 'Super Admin', email: 'superadmin@pastara.id', password: 'Pastara2027!' },
 ];

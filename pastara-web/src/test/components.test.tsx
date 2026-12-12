@@ -205,6 +205,11 @@ describe('ReportsTable Unified Search & Status Filter', () => {
     expect(within(table).getByText('1')).toBeInTheDocument();
     expect(within(table).getByText('2')).toBeInTheDocument();
 
+    const thumbnails = table.querySelectorAll('img');
+    expect(thumbnails.length).toBeGreaterThan(0);
+    expect(thumbnails[0].className).toContain('sm:block');
+    expect(thumbnails[0].className).not.toContain('xl:block');
+
     const nextBtn = screen.getByRole('button', { name: /Halaman berikutnya/i });
     expect(nextBtn).not.toBeDisabled();
     fireEvent.click(nextBtn);
