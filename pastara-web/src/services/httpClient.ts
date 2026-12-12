@@ -15,6 +15,7 @@ export function setApiModeOverride(mode: ApiMode | null): void {
 interface PastaraRuntimeEnv {
   VITE_API_MODE?: string;
   VITE_API_BASE_URL?: string;
+  VITE_SHOW_DEMO_ACCOUNTS?: string;
 }
 
 function getRuntimeEnv(): PastaraRuntimeEnv {
@@ -41,6 +42,37 @@ export function resolveApiBaseUrl(runtimeEnv: PastaraRuntimeEnv, buildEnv: Pasta
   const buildConfigured = String(buildEnv.VITE_API_BASE_URL ?? '').trim();
   const configured = runtimeConfigured || buildConfigured;
   return (configured || 'http://localhost:8000/api/v1').replace(/\/+$/, '');
+}
+
+function parseOptionalBooleanFlag(raw?: string): boolean | null {
+  const normalized = String(raw ?? '').trim().toLowerCase();
+  if (normalized === 'true' || normalized === '1') return true;
+  if (normalized === 'false' || normalized === '0') return false;
+  return null;
+}
+
+export function resolveShowDemoAccounts(
+  runtimeEnv: PastaraRuntimeEnv,
+  buildEnv: PastaraRuntimeEnv,
+  isProd: boolean,
+): boolean {
+  const runtimeFlag = parseOptionalBooleanFlag(runtimeEnv.VITE_SHOW_DEMO_ACCOUNTS);
+  if (runtimeFlag !== null) return runtimeFlag;
+
+  const buildFlag = parseOptionalBooleanFlag(buildEnv.VITE_SHOW_DEMO_ACCOUNTS);
+  if (buildFlag !== null) return buildFlag;
+
+  return !isProd;
+}
+
+export function shouldShowDemoAccounts(): boolean {
+  return resolveShowDemoAccounts(
+    getRuntimeEnv(),
+    {
+      VITE_SHOW_DEMO_ACCOUNTS: import.meta.env.VITE_SHOW_DEMO_ACCOUNTS,
+    },
+    Boolean(import.meta.env.PROD),
+  );
 }
 
 export function getApiMode(): ApiMode {
