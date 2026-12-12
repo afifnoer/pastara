@@ -11,7 +11,6 @@ escape_js() {
 
 MODE_VAL="$(escape_js "${VITE_API_MODE:-}")"
 BASE_URL_VAL="$(escape_js "${VITE_API_BASE_URL:-}")"
-SHOW_DEMO_VAL="$(escape_js "${VITE_SHOW_DEMO_ACCOUNTS:-}")"
 
 {
     printf 'window.__PASTARA_ENV__ = {\n'
@@ -20,9 +19,6 @@ SHOW_DEMO_VAL="$(escape_js "${VITE_SHOW_DEMO_ACCOUNTS:-}")"
     fi
     if [ -n "$BASE_URL_VAL" ]; then
         printf '  VITE_API_BASE_URL: "%s",\n' "$BASE_URL_VAL"
-    fi
-    if [ -n "$SHOW_DEMO_VAL" ]; then
-        printf '  VITE_SHOW_DEMO_ACCOUNTS: "%s",\n' "$SHOW_DEMO_VAL"
     fi
     printf '};\n'
 } > "$OUT_FILE"
