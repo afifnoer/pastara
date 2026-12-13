@@ -5,7 +5,6 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
-  Copy,
   Eye,
   FileClock,
   Inbox,
@@ -22,6 +21,11 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
+import {
+  TemporaryCredentialContent,
+  TemporaryCredentialModal,
+  type TemporaryCredentialPayload,
+} from '@/components/admin/TemporaryCredentialModal';
 import { RoleDashboardOverview } from '@/components/dashboard/RoleDashboardOverview';
 import { WorkspaceShell } from '@/components/layout/WorkspaceShell';
 import { ReportsTable, type ReportsTableSortOption } from '@/components/tickets/ReportsTable';
@@ -66,11 +70,7 @@ export default function SuperAdminPage() {
   const { notify } = useToast();
 
   const [tab, setTab] = useState<AdminTab>('dashboard');
-  const [tempCreds, setTempCreds] = useState<{
-    email: string;
-    tempPassword: string;
-    label: string;
-  } | null>(null);
+  const [tempCreds, setTempCreds] = useState<TemporaryCredentialPayload | null>(null);
 
   // Tickets server-mode state
   const [ticketPage, setTicketPage] = useState(1);
@@ -293,11 +293,17 @@ export default function SuperAdminPage() {
         opdUnitId: role === 'INSPEKTORAT' ? null : unitId,
       }),
     onSuccess: (res) => {
+      const resolvedUnitName = res.user.opdUnitId
+        ? ((unitsQuery.data ?? []).find((u) => u.id === res.user.opdUnitId)?.name ?? null)
+        : null;
       setCreateUserOpen(false);
       setTempCreds({
-        email: res.user.email,
+        mode: 'create',
+        userName: res.user.name,
+        userEmail: res.user.email,
+        roleLabel: ROLE_LABELS[res.user.role],
+        unitName: resolvedUnitName,
         tempPassword: res.tempPassword,
-        label: 'Akun baru dibuat (kata sandi sementara)',
       });
       setName('');
       setEmail('');
@@ -331,11 +337,17 @@ export default function SuperAdminPage() {
   const resetPwMut = useMutation({
     mutationFn: (id: string) => pastaraService.superAdminResetPassword(id),
     onSuccess: (res) => {
+      const resolvedUnitName = res.user.opdUnitId
+        ? ((unitsQuery.data ?? []).find((u) => u.id === res.user.opdUnitId)?.name ?? null)
+        : null;
       setConfirmResetUser(null);
       setTempCreds({
-        email: res.user.email,
+        mode: 'reset',
+        userName: res.user.name,
+        userEmail: res.user.email,
+        roleLabel: ROLE_LABELS[res.user.role],
+        unitName: resolvedUnitName,
         tempPassword: res.tempPassword,
-        label: `Kata sandi ${res.user.name} telah direset`,
       });
       notify('Kata sandi baru berhasil dibuat.', 'success');
       invalidateAll();
@@ -902,29 +914,6 @@ export default function SuperAdminPage() {
         />
       ) : tab === 'users' ? (
         <div className="space-y-4">
-          {tempCreds && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#0D986E] bg-[#E6F7F1] px-5 py-4 text-[15px]">
-              <div>
-                <span className="font-bold text-[#065F46]">{tempCreds.label}: </span>
-                <code className="font-mono font-bold text-[#112B44]">{tempCreds.email}</code> /{' '}
-                <code className="font-mono font-bold text-[#112B44]">{tempCreds.tempPassword}</code>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  void navigator.clipboard.writeText(
-                    `${tempCreds.email} | ${tempCreds.tempPassword}`,
-                  );
-                  notify('Akun dan sandi sementara disalin.', 'success');
-                }}
-              >
-                <Copy className="h-4 w-4" />
-                Salin
-              </Button>
-            </div>
-          )}
-
           <div className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-white">
             <div className="space-y-2.5 border-b border-[#E2E8F0] bg-[#FAFBFD] px-4 py-3.5">
               <div
@@ -2557,18 +2546,47 @@ export default function SuperAdminPage() {
         )}
       </ModalDialog>
 
-      {/* Confirm Reset Password Modal */}
+      {/* Confirm & Result Reset Password Modal (transisi in-place tanpa flicker) */}
       <ModalDialog
-        open={Boolean(confirmResetUser)}
-        onClose={() => setConfirmResetUser(null)}
-        title="Konfirmasi Reset Kata Sandi"
-        description={
-          confirmResetUser
-            ? `Buat kata sandi sementara baru untuk ${confirmResetUser.name} (${confirmResetUser.email}).`
-            : undefined
+        open={Boolean(confirmResetUser || tempCreds?.mode === 'reset')}
+        onClose={() => {
+          setConfirmResetUser(null);
+          if (tempCreds?.mode === 'reset') {
+            setTempCreds(null);
+          }
+        }}
+        title={
+          tempCreds?.mode === 'reset'
+            ? 'Kata Sandi Sementara Siap Digunakan'
+            : 'Konfirmasi Reset Kata Sandi'
         }
+        description={
+          tempCreds?.mode === 'reset'
+            ? 'Kata sandi lama telah diganti. Segera salin dan serahkan kata sandi baru ini kepada pemilik akun.'
+            : confirmResetUser
+              ? `Buat kata sandi sementara baru untuk ${confirmResetUser.name} (${confirmResetUser.email}).`
+              : undefined
+        }
+        allowLightDismiss={tempCreds?.mode !== 'reset'}
+        className="w-[min(92vw,520px)]"
       >
-        {confirmResetUser && (
+        {tempCreds?.mode === 'reset' ? (
+          <TemporaryCredentialContent
+            credential={tempCreds}
+            onClose={() => setTempCreds(null)}
+            onCopied={(field) =>
+              notify(
+                field === 'password'
+                  ? 'Kata sandi sementara berhasil disalin.'
+                  : 'Email akun berhasil disalin.',
+                'success',
+              )
+            }
+            onCopyError={() =>
+              notify('Gagal menyalin ke clipboard. Silakan salin secara manual.', 'error')
+            }
+          />
+        ) : confirmResetUser ? (
           <div className="space-y-4 text-[14px] text-[#425466]">
             <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-[13.5px] text-[#92400E]">
               Kata sandi lama akun <strong className="text-[#112B44]">{confirmResetUser.email}</strong> akan
@@ -2587,8 +2605,25 @@ export default function SuperAdminPage() {
               </Button>
             </div>
           </div>
-        )}
+        ) : null}
       </ModalDialog>
+
+      {/* Create Account Temporary Credential Result Modal */}
+      <TemporaryCredentialModal
+        credential={tempCreds?.mode === 'create' ? tempCreds : null}
+        onClose={() => setTempCreds(null)}
+        onCopied={(field) =>
+          notify(
+            field === 'password'
+              ? 'Kata sandi sementara berhasil disalin.'
+              : 'Email akun berhasil disalin.',
+            'success',
+          )
+        }
+        onCopyError={() =>
+          notify('Gagal menyalin ke clipboard. Silakan salin secara manual.', 'error')
+        }
+      />
     </WorkspaceShell>
   );
 }
