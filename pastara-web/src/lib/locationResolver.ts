@@ -1,3 +1,4 @@
+import { isWithinCilacapBounds } from '@/config/regions';
 import { haversineDistanceMeters } from '@/lib/haversine';
 import type { District, Village } from '@/types/pastara';
 
@@ -12,7 +13,10 @@ export interface ReverseGeocodeAddress {
   city_district?: string;
   district?: string;
   county?: string;
+  state_district?: string;
   city?: string;
+  state?: string;
+  country_code?: string;
   road?: string;
 }
 
@@ -23,10 +27,19 @@ export interface ResolvedRegionResult {
   villageMatchedBy: 'geocode' | 'fallback_first' | 'none';
   detectedAreaLabel: string | null;
   detectedRoad: string | null;
+  isOutsideCilacap: boolean;
+  detectedRegency: string | null;
 }
 
 const ADMIN_PREFIX_REGEX =
   /^(?:kecamatan|kec\.?|kelurahan|kel\.?|desa|ds\.?|kabupaten|kab\.?)\s+/i;
+
+const geocodeCache = new Map<string, ReverseGeocodeAddress | null>();
+const MAX_CACHE_ENTRIES = 120;
+
+export function clearGeocodeCache(): void {
+  geocodeCache.clear();
+}
 
 /**
  * Normalizes an Indonesian administrative region name for resilient matching
@@ -63,7 +76,7 @@ export function formatAccuracyMeters(meters: number): string {
 
 /**
  * Finds the nearest Kecamatan from master data using Haversine great-circle distance.
- * Always available offline as a deterministic fallback.
+ * Always available offline as a deterministic fallback for points inside Kabupaten Cilacap.
  */
 export function findNearestDistrict(
   lat: number,
@@ -98,6 +111,54 @@ function collectUniqueStrings(values: ReadonlyArray<string | undefined>): string
     list.push(trimmed);
   }
   return list;
+}
+
+/**
+ * Administrative boundary check from reverse-geocoded OSM address fields.
+ * Catches neighboring regencies near border edges (e.g., Banyumas, Brebes, Kebumen, Ciamis).
+ */
+export function isAddressOutsideCilacap(address: ReverseGeocodeAddress): {
+  outside: boolean;
+  regency: string | null;
+} {
+  const country = address.country_code?.trim().toLowerCase();
+  if (country && country !== 'id') {
+    return {
+      outside: true,
+      regency: address.city || address.county || address.state || country.toUpperCase(),
+    };
+  }
+
+  const state = address.state?.trim();
+  if (state) {
+    const normState = normalizeRegionName(state);
+    if (!normState.includes('jawa tengah') && !normState.includes('central java')) {
+      return {
+        outside: true,
+        regency: address.county || address.city || state,
+      };
+    }
+  }
+
+  const regencyCandidates = collectUniqueStrings([
+    address.county,
+    address.state_district,
+    address.city,
+  ]);
+
+  if (regencyCandidates.length > 0) {
+    const matchesCilacap = regencyCandidates.some((name) =>
+      normalizeRegionName(name).includes('cilacap'),
+    );
+    if (!matchesCilacap) {
+      return {
+        outside: true,
+        regency: regencyCandidates[0],
+      };
+    }
+  }
+
+  return { outside: false, regency: null };
 }
 
 function matchCandidateByName<T extends { name: string }>(
@@ -147,7 +208,7 @@ function matchCandidateByName<T extends { name: string }>(
 
 /**
  * Matches a Nominatim address payload against Pastara's master `districts` and `villages`,
- * falling back to nearest district by Haversine distance when geocoding misses.
+ * rejecting addresses outside Kabupaten Cilacap before any nearest-district fallback.
  */
 export function matchRegionFromAddress(
   address: ReverseGeocodeAddress | null,
@@ -155,18 +216,6 @@ export function matchRegionFromAddress(
   villages: ReadonlyArray<Village>,
   fallbackCoords?: { lat: number; lng: number },
 ): ResolvedRegionResult {
-  const districtCandidates = address
-    ? collectUniqueStrings([
-        address.city_district,
-        address.municipality,
-        address.district,
-        address.suburb,
-        address.town,
-        address.county,
-        address.city,
-      ])
-    : [];
-
   const villageCandidates = address
     ? collectUniqueStrings([
         address.village,
@@ -180,6 +229,50 @@ export function matchRegionFromAddress(
 
   const detectedAreaLabel = villageCandidates[0] ?? null;
   const detectedRoad = address?.road?.trim() || null;
+
+  // Guard 1: Coordinate outside official Cilacap polygon (deterministic offline check)
+  if (fallbackCoords && !isWithinCilacapBounds(fallbackCoords.lat, fallbackCoords.lng)) {
+    const adminCheck = address ? isAddressOutsideCilacap(address) : { outside: true, regency: null };
+    return {
+      district: null,
+      village: null,
+      districtMatchedBy: 'none',
+      villageMatchedBy: 'none',
+      detectedAreaLabel,
+      detectedRoad,
+      isOutsideCilacap: true,
+      detectedRegency: adminCheck.regency,
+    };
+  }
+
+  // Guard 2: Reverse-geocoded administrative address explicitly outside Kabupaten Cilacap
+  if (address) {
+    const adminCheck = isAddressOutsideCilacap(address);
+    if (adminCheck.outside) {
+      return {
+        district: null,
+        village: null,
+        districtMatchedBy: 'none',
+        villageMatchedBy: 'none',
+        detectedAreaLabel,
+        detectedRoad,
+        isOutsideCilacap: true,
+        detectedRegency: adminCheck.regency,
+      };
+    }
+  }
+
+  const districtCandidates = address
+    ? collectUniqueStrings([
+        address.city_district,
+        address.municipality,
+        address.district,
+        address.suburb,
+        address.town,
+        address.county,
+        address.city,
+      ])
+    : [];
 
   let matchedDistrict = matchCandidateByName(districtCandidates, districts);
   let districtMatchedBy: ResolvedRegionResult['districtMatchedBy'] = matchedDistrict
@@ -202,7 +295,7 @@ export function matchRegionFromAddress(
     }
   }
 
-  // Offline / unmapped fallback: nearest Kecamatan via Haversine
+  // Offline / unmapped fallback (only runs when point is confirmed inside Kabupaten Cilacap)
   if (!matchedDistrict && fallbackCoords) {
     matchedDistrict = findNearestDistrict(fallbackCoords.lat, fallbackCoords.lng, districts);
     if (matchedDistrict) {
@@ -235,18 +328,25 @@ export function matchRegionFromAddress(
     villageMatchedBy,
     detectedAreaLabel,
     detectedRoad,
+    isOutsideCilacap: false,
+    detectedRegency: null,
   };
 }
 
 /**
- * Reverse geocodes a coordinate via OpenStreetMap Nominatim with a strict timeout.
- * Returns null gracefully if offline, timed out, or rate-limited.
+ * Reverse geocodes a coordinate via OpenStreetMap Nominatim with an in-memory cache
+ * and a strict 6s timeout. Returns null gracefully if offline, timed out, or rate-limited.
  */
 export async function reverseGeocodeCilacap(
   lat: number,
   lng: number,
   externalSignal?: AbortSignal,
 ): Promise<ReverseGeocodeAddress | null> {
+  const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+  if (geocodeCache.has(cacheKey)) {
+    return geocodeCache.get(cacheKey) ?? null;
+  }
+
   if (typeof fetch !== 'function') return null;
 
   const controller = new AbortController();
@@ -285,7 +385,17 @@ export async function reverseGeocodeCilacap(
     if (!response.ok) return null;
 
     const payload = (await response.json()) as { address?: ReverseGeocodeAddress };
-    return payload?.address ?? null;
+    const address = payload?.address ?? null;
+
+    if (geocodeCache.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = geocodeCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        geocodeCache.delete(oldestKey);
+      }
+    }
+    geocodeCache.set(cacheKey, address);
+
+    return address;
   } catch {
     return null;
   } finally {
@@ -299,8 +409,10 @@ export async function reverseGeocodeCilacap(
 }
 
 /**
- * Resolves the matching Kecamatan and Desa/Kelurahan for a coordinate in Kabupaten Cilacap
- * using OSM Nominatim reverse geocoding with automatic Haversine nearest-district fallback.
+ * Resolves the matching Kecamatan and Desa/Kelurahan for a coordinate in Kabupaten Cilacap:
+ * 1. Deterministic offline polygon guard (`isWithinCilacapBounds`).
+ * 2. Cached OSM Nominatim reverse geocoding + administrative county/state guard.
+ * 3. Offline Haversine nearest-district fallback (only when inside Cilacap).
  */
 export async function resolveRegionFromCoordinates(
   lat: number,
@@ -309,6 +421,19 @@ export async function resolveRegionFromCoordinates(
   villages: ReadonlyArray<Village>,
   signal?: AbortSignal,
 ): Promise<ResolvedRegionResult> {
+  if (!isWithinCilacapBounds(lat, lng)) {
+    return {
+      district: null,
+      village: null,
+      districtMatchedBy: 'none',
+      villageMatchedBy: 'none',
+      detectedAreaLabel: null,
+      detectedRoad: null,
+      isOutsideCilacap: true,
+      detectedRegency: null,
+    };
+  }
+
   const address = await reverseGeocodeCilacap(lat, lng, signal);
   return matchRegionFromAddress(address, districts, villages, { lat, lng });
 }

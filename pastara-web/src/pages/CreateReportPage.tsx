@@ -18,6 +18,7 @@ import {
   Trees,
 } from 'lucide-react';
 import { CilacapMap } from '@/components/map/CilacapMap';
+import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Input';
 import { ModalDialog } from '@/components/ui/ModalDialog';
@@ -83,7 +84,10 @@ export default function CreateReportPage() {
   const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
   const [pickZoom, setPickZoom] = useState<number>(13);
   const [detectedLocationNote, setDetectedLocationNote] = useState<string | null>(null);
+  const [locationStatusTone, setLocationStatusTone] = useState<'info' | 'warning'>('info');
+  const [isOutOfCoverage, setIsOutOfCoverage] = useState(false);
   const geocodeAbortRef = useRef<AbortController | null>(null);
+  const pickDebounceRef = useRef<number | null>(null);
 
   const [nearbyMatches, setNearbyMatches] = useState<NearbyMatch[]>([]);
   const [softModalOpen, setSoftModalOpen] = useState(false);
@@ -215,6 +219,9 @@ export default function CreateReportPage() {
   useEffect(() => {
     return () => {
       geocodeAbortRef.current?.abort();
+      if (pickDebounceRef.current !== null) {
+        window.clearTimeout(pickDebounceRef.current);
+      }
     };
   }, []);
 
@@ -241,6 +248,39 @@ export default function CreateReportPage() {
         );
         if (controller.signal.aborted) return;
 
+        const accuracy = options?.accuracy ?? null;
+
+        if (resolved.isOutsideCilacap) {
+          const placeParts = [resolved.detectedAreaLabel, resolved.detectedRegency].filter(Boolean);
+          const placeText = placeParts.length > 0 ? ` di ${placeParts.join(', ')}` : '';
+          const accSuffix = accuracy !== null ? `, ${formatAccuracyMeters(accuracy)}` : '';
+
+          if (options?.fromGps) {
+            setLocationAccuracy(null);
+            setIsOutOfCoverage(false);
+          } else {
+            setIsOutOfCoverage(true);
+          }
+
+          setLocationStatusTone('warning');
+          setDetectedLocationNote(
+            `Lokasi terdeteksi${placeText} (${lat}, ${lng}${accSuffix}) berada di luar wilayah Kabupaten Cilacap. Layanan PASTARA hanya mencakup Kabupaten Cilacap — silakan pilih kecamatan atau klik/geser pin di dalam garis batas peta.`,
+          );
+
+          if (options?.fromGps) {
+            notify('Lokasi tidak sesuai — di luar jangkauan Kabupaten Cilacap.', 'error');
+          }
+          return;
+        }
+
+        // Valid location inside Kabupaten Cilacap
+        setIsOutOfCoverage(false);
+        if (options?.fromGps) {
+          setCoords({ lat, lng });
+          setLocationAccuracy(accuracy);
+          setPickZoom(15);
+        }
+
         if (resolved.district) {
           setDistrictId(resolved.district.id);
           if (resolved.village) {
@@ -248,8 +288,8 @@ export default function CreateReportPage() {
           }
         }
 
-        const accuracy = options?.accuracy ?? null;
         const notes: string[] = [];
+        const hasLowAccuracy = Boolean(options?.fromGps && accuracy !== null && accuracy > 500);
 
         if (options?.fromGps && accuracy !== null) {
           if (accuracy > 500) {
@@ -273,6 +313,7 @@ export default function CreateReportPage() {
           }
         }
 
+        setLocationStatusTone(hasLowAccuracy ? 'warning' : 'info');
         setDetectedLocationNote(notes.length > 0 ? notes.join(' ') : null);
 
         if (options?.fromGps) {
@@ -296,9 +337,16 @@ export default function CreateReportPage() {
 
   const handleDistrictChange = (newDistrictId: string) => {
     geocodeAbortRef.current?.abort();
+    if (pickDebounceRef.current !== null) {
+      window.clearTimeout(pickDebounceRef.current);
+      pickDebounceRef.current = null;
+    }
     setIsResolvingRegion(false);
     setLocationAccuracy(null);
     setDetectedLocationNote(null);
+    setLocationStatusTone('info');
+    setIsOutOfCoverage(false);
+    setFormError(null);
     setPickZoom(13);
     setDistrictId(newDistrictId);
     const d = districts.find((x) => x.id === newDistrictId);
@@ -309,12 +357,31 @@ export default function CreateReportPage() {
 
   const handleMapPickLocation = useCallback(
     (nextCoords: { lat: number; lng: number }) => {
+      geocodeAbortRef.current?.abort();
+      if (pickDebounceRef.current !== null) {
+        window.clearTimeout(pickDebounceRef.current);
+        pickDebounceRef.current = null;
+      }
+
       setCoords(nextCoords);
       setLocationAccuracy(null);
       setPickZoom(13);
-      if (isWithinCilacapBounds(nextCoords.lat, nextCoords.lng)) {
-        void syncRegionFromCoords(nextCoords.lat, nextCoords.lng, { fromGps: false });
+      setFormError(null);
+
+      if (!isWithinCilacapBounds(nextCoords.lat, nextCoords.lng)) {
+        setIsResolvingRegion(false);
+        setIsOutOfCoverage(true);
+        setLocationStatusTone('warning');
+        setDetectedLocationNote(
+          `Titik yang dipilih (${nextCoords.lat}, ${nextCoords.lng}) berada di luar batas wilayah Kabupaten Cilacap. Geser pin ke dalam area berbatas hijau atau pilih kecamatan di atas.`,
+        );
+        return;
       }
+
+      setIsOutOfCoverage(false);
+      pickDebounceRef.current = window.setTimeout(() => {
+        void syncRegionFromCoords(nextCoords.lat, nextCoords.lng, { fromGps: false });
+      }, 350);
     },
     [syncRegionFromCoords],
   );
@@ -361,20 +428,20 @@ export default function CreateReportPage() {
         : null;
 
       if (isWithinCilacapBounds(lat, lng)) {
-        setCoords({ lat, lng });
-        setLocationAccuracy(accuracy);
-        setPickZoom(15);
         await syncRegionFromCoords(lat, lng, { accuracy, fromGps: true });
       } else {
         setLocationAccuracy(null);
-        const accSuffix = accuracy !== null ? `, ${formatAccuracyMeters(accuracy)}` : '';
+        setLocationStatusTone('warning');
+        const accuracyHint =
+          accuracy !== null && accuracy > 2000
+            ? ` (akurasi ${formatAccuracyMeters(accuracy)}, kemungkinan berbasis jaringan/Wi-Fi)`
+            : accuracy !== null
+              ? ` (${formatAccuracyMeters(accuracy)})`
+              : '';
         setDetectedLocationNote(
-          `Lokasi perangkat terdeteksi di luar Kabupaten Cilacap (${lat}, ${lng}${accSuffix}). Silakan pilih kecamatan atau geser pin manual di peta.`,
+          `Lokasi perangkat Anda (${lat}, ${lng})${accuracyHint} berada di luar wilayah Kabupaten Cilacap. Layanan PASTARA hanya mencakup Kabupaten Cilacap — silakan pilih kecamatan atau klik/geser pin di dalam garis batas peta.`,
         );
-        notify(
-          'Lokasi perangkat terdeteksi di luar Kabupaten Cilacap. Geser pin manual di peta.',
-          'info',
-        );
+        notify('Lokasi tidak sesuai — di luar jangkauan Kabupaten Cilacap.', 'error');
       }
     } catch (err) {
       const geoErr = err as GeolocationPositionError | undefined;
@@ -416,8 +483,8 @@ export default function CreateReportPage() {
     }
 
     if (step === 1) {
-      if (!isWithinCilacapBounds(coords.lat, coords.lng)) {
-        setFormError('Lokasi berada di luar wilayah Kabupaten Cilacap.');
+      if (!isWithinCilacapBounds(coords.lat, coords.lng) || isOutOfCoverage) {
+        setFormError('Lokasi tidak sesuai — berada di luar jangkauan wilayah Kabupaten Cilacap.');
         return;
       }
       if (!districtId || !villageId) {
@@ -735,25 +802,41 @@ export default function CreateReportPage() {
               </Button>
             </div>
 
-            {(isResolvingRegion || detectedLocationNote) && (
+            {isResolvingRegion ? (
               <div
                 role="status"
                 aria-live="polite"
                 className="flex items-start gap-2 rounded-lg border border-[#DCE3EC] bg-[#FAFBFD] px-3.5 py-2.5 text-xs leading-relaxed text-[#425466]"
               >
-                {isResolvingRegion ? (
-                  <>
-                    <Loader2
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-[#077A57]"
-                      aria-hidden="true"
-                    />
-                    <span>Menyesuaikan kecamatan dan desa/kelurahan berdasarkan titik lokasi...</span>
-                  </>
-                ) : (
-                  <span>{detectedLocationNote}</span>
-                )}
+                <Loader2
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-[#077A57]"
+                  aria-hidden="true"
+                />
+                <span>Menyesuaikan kecamatan dan desa/kelurahan berdasarkan titik lokasi...</span>
               </div>
-            )}
+            ) : detectedLocationNote ? (
+              locationStatusTone === 'warning' ? (
+                <Alert
+                  variant="warning"
+                  compact
+                  title={
+                    isOutOfCoverage || detectedLocationNote.includes('di luar')
+                      ? 'Lokasi tidak sesuai — di luar jangkauan'
+                      : 'Periksa kembali titik lokasi'
+                  }
+                >
+                  {detectedLocationNote}
+                </Alert>
+              ) : (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="rounded-lg border border-[#DCE3EC] bg-[#FAFBFD] px-3.5 py-2.5 text-xs leading-relaxed text-[#425466]"
+                >
+                  {detectedLocationNote}
+                </div>
+              )
+            ) : null}
 
             <div className="h-80 overflow-clip rounded-xl border border-[#DDE5EE]">
               <CilacapMap
@@ -761,6 +844,7 @@ export default function CreateReportPage() {
                 onPickLocation={handleMapPickLocation}
                 accuracyMeters={locationAccuracy}
                 pickZoom={pickZoom}
+                showBoundary
                 center={[coords.lat, coords.lng]}
                 zoom={13}
                 className="h-80 min-h-[320px]"

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet.markercluster';
 import { getCategoryColor } from '@/config/categoryColors';
+import { CILACAP_POLYGON_LATLNG } from '@/config/cilacapBoundary';
 import { CILACAP_BOUNDS } from '@/config/regions';
 import { STATUS_CONFIG } from '@/config/statuses';
 import type { Category, Report } from '@/types/pastara';
@@ -19,6 +20,8 @@ interface CilacapMapProps {
   accuracyMeters?: number | null;
   /** Minimum zoom level applied when pickLocation updates */
   pickZoom?: number;
+  /** Draw the Kabupaten Cilacap administrative boundary outline & dimmed exterior mask */
+  showBoundary?: boolean;
   center?: [number, number];
   zoom?: number;
   className?: string;
@@ -46,6 +49,7 @@ export function CilacapMap({
   onPickLocation,
   accuracyMeters = null,
   pickZoom = 13,
+  showBoundary = false,
   center = CILACAP_BOUNDS.center,
   zoom = CILACAP_BOUNDS.defaultZoom,
   className,
@@ -77,6 +81,23 @@ export function CilacapMap({
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
     }).addTo(map);
+
+    if (showBoundary) {
+      const worldOuterRing: [number, number][] = [
+        [-90, -180],
+        [-90, 180],
+        [90, 180],
+        [90, -180],
+      ];
+      L.polygon([worldOuterRing, [...CILACAP_POLYGON_LATLNG]], {
+        color: '#077A57',
+        weight: 2,
+        dashArray: '6 4',
+        fillColor: '#112B44',
+        fillOpacity: 0.09,
+        interactive: false,
+      }).addTo(map);
+    }
 
     const cluster = L.markerClusterGroup({
       showCoverageOnHover: false,
