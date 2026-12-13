@@ -187,7 +187,7 @@ describe('Fase 5 — Live M08 Inspektorat & M11 Super Admin Integration', () => 
     const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.includes('/admin/reports')) {
-        expect(url).toContain('status_group=IN_PROGRESS');
+        expect(url).toContain('status_group=in_progress');
         return Promise.resolve(
           jsonResponse({
             success: true,

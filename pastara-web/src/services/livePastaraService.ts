@@ -1318,7 +1318,7 @@ export const livePastaraService: PastaraServiceContract = {
     const res = await apiRequest<RawReportResource[]>('/admin/reports', {
       query: {
         q: filter.q?.trim() || undefined,
-        status_group: filter.statusGroup || undefined,
+        status_group: filter.statusGroup ? filter.statusGroup.toLowerCase() : undefined,
         category_id: toOptionalPositiveInt(filter.categoryId) ?? undefined,
         opd_unit_id: toOptionalPositiveInt(filter.opdUnitId) ?? undefined,
         district_id: toOptionalPositiveInt(filter.districtId) ?? undefined,
@@ -1743,8 +1743,19 @@ export const livePastaraService: PastaraServiceContract = {
     return mapOpdUnit(res.data);
   },
 
-  // =========================================================================
-  // Fase 1 — M10 Notifications In-App
+  async superAdminDeleteUnit(unitId: string): Promise<{ id: string; deleted: boolean }> {
+    const res = await apiRequest<{ id: number | string; deleted: boolean }>(
+      `/admin/opd-units/${encodeURIComponent(unitId)}`,
+      {
+        method: 'DELETE',
+      },
+    );
+    syncServerTime(res.serverTime);
+    return {
+      id: String(res.data.id),
+      deleted: Boolean(res.data.deleted),
+    };
+  },
   // =========================================================================
   async getNotifications(): Promise<AppNotification[]> {
     const feed = await this.getNotificationFeed();

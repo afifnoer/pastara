@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, Camera, CheckCircle2, MapPin, Search, Wrench } from 'lucide-react';
 import { CilacapTopoPattern } from '@/components/brand/CilacapTopoPattern';
@@ -10,10 +10,15 @@ import { Button } from '@/components/ui/Button';
 import { CountUpNumber } from '@/components/ui/CountUpNumber';
 import { Skeleton } from '@/components/ui/Input';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
+import { getCategoryColor } from '@/config/categoryColors';
 import { useAuth } from '@/context/AuthContext';
 import { isLiveApiMode } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
 import { cn } from '@/lib/cn';
+
+const LazyCilacapMap = lazy(() =>
+  import('@/components/map/CilacapMap').then((mod) => ({ default: mod.CilacapMap })),
+);
 
 const MECHANISM_STEPS = [
   {
@@ -71,8 +76,11 @@ function getScoreGrade(score: number): {
 
 export default function HomePage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const [quickCode, setQuickCode] = useState('');
+  const [completedCategoryId, setCompletedCategoryId] = useState<string>('ALL');
+  const [selectedCompletedId, setSelectedCompletedId] = useState<string | null>(null);
 
   const portalQuery = useQuery({
     queryKey: ['public-portal'],
@@ -84,12 +92,69 @@ export default function HomePage() {
     queryFn: () => pastaraService.getMasterData(),
   });
 
+  const completedMarkersQuery = useQuery({
+    queryKey: ['public-map-markers', { statusGroup: 'DONE' }],
+    queryFn: () => pastaraService.getPublicMapMarkers({ statusGroup: 'DONE' }),
+  });
+
+  useEffect(() => {
+    if (location.hash === '#peta-selesai') {
+      const target = document.getElementById('peta-selesai');
+      if (target) {
+        window.setTimeout(() => {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 120);
+      }
+    }
+  }, [location.hash]);
+
   const reports = useMemo(() => portalQuery.data?.reports ?? [], [portalQuery.data?.reports]);
   const stats = portalQuery.data?.stats;
   const scorecards = useMemo(() => portalQuery.data?.scorecards ?? [], [portalQuery.data?.scorecards]);
   const districts = useMemo(() => masterQuery.data?.districts ?? [], [masterQuery.data?.districts]);
+  const categories = useMemo(() => masterQuery.data?.categories ?? [], [masterQuery.data?.categories]);
+  const units = useMemo(() => masterQuery.data?.units ?? [], [masterQuery.data?.units]);
+
+  const publicCategories = useMemo(
+    () => categories.filter((c) => c.isActive !== false && !c.recommendSecret),
+    [categories],
+  );
+  const hiddenCategoryIds = useMemo(
+    () => new Set(categories.filter((c) => c.recommendSecret).map((c) => c.id)),
+    [categories],
+  );
+
+  const completedReports = useMemo(
+    () =>
+      (completedMarkersQuery.data?.reports ?? []).filter(
+        (r) => !hiddenCategoryIds.has(r.categoryId),
+      ),
+    [completedMarkersQuery.data?.reports, hiddenCategoryIds],
+  );
+
+  const completedCountByCategory = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of completedReports) {
+      counts.set(r.categoryId, (counts.get(r.categoryId) ?? 0) + 1);
+    }
+    return counts;
+  }, [completedReports]);
+
+  const filteredCompletedReports = useMemo(() => {
+    if (completedCategoryId === 'ALL') return completedReports;
+    return completedReports.filter((r) => r.categoryId === completedCategoryId);
+  }, [completedReports, completedCategoryId]);
+
+  const selectedCompletedReport = useMemo(
+    () =>
+      filteredCompletedReports.find((r) => r.id === selectedCompletedId) ??
+      filteredCompletedReports[0] ??
+      null,
+    [filteredCompletedReports, selectedCompletedId],
+  );
 
   const districtName = (id: string) => districts.find((d) => d.id === id)?.name ?? 'Cilacap';
+  const unitName = (id: string) => units.find((u) => u.id === id)?.name ?? 'Unit Kerja';
 
   const avgComplianceScore = useMemo(() => {
     if (stats?.avgComplianceScore !== undefined && stats?.avgComplianceScore !== null) {
@@ -487,6 +552,262 @@ export default function HomePage() {
               ))}
             </div>
           )}
+        </div>
+      </section>
+
+      {/* 5. COMPLETED REPORTS MAP IN CILACAP (MOVED FROM /peta) */}
+      <section
+        id="peta-selesai"
+        aria-labelledby="peta-selesai-heading"
+        className="border-t border-[#DDE5EE] bg-[#F4F7FA] py-16 sm:py-20"
+      >
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-1.5 max-w-2xl">
+              <div className="font-mono text-xs font-bold uppercase tracking-widest text-[#077A57]">
+                Bukti Penanganan Selesai
+              </div>
+              <h2
+                id="peta-selesai-heading"
+                className="font-display text-2xl font-extrabold tracking-tight text-[#112B44] sm:text-3xl"
+              >
+                Peta Laporan yang Sudah Selesai
+              </h2>
+              <p className="text-sm leading-relaxed text-[#425466]">
+                Sebaran titik fasilitas publik di Kabupaten Cilacap yang sudah tuntas ditangani dan
+                diverifikasi. Klik titik pada peta atau pilih laporan untuk melihat bukti perbaikannya.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#0D986E]/30 bg-[#ECFDF5] px-3.5 py-1.5 font-mono text-xs font-bold text-[#077A57] tabular-nums">
+                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+                <span>{filteredCompletedReports.length} titik selesai</span>
+              </span>
+              <Link
+                to="/peta"
+                className="inline-flex min-h-[42px] items-center gap-1.5 text-sm font-bold text-[#112B44] hover:text-[#077A57] hover:underline no-underline"
+              >
+                <span>Pantau Laporan Berjalan</span>
+                <ArrowRight className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+
+          {/* Category Filter Chips */}
+          {publicCategories.length > 0 && (
+            <div
+              role="group"
+              aria-label="Filter kategori peta laporan selesai"
+              className="flex flex-wrap gap-2"
+            >
+              <button
+                type="button"
+                aria-pressed={completedCategoryId === 'ALL'}
+                onClick={() => {
+                  setCompletedCategoryId('ALL');
+                  setSelectedCompletedId(null);
+                }}
+                className={cn(
+                  'inline-flex min-h-[40px] items-center gap-2 rounded-full border px-3.5 text-xs font-bold transition-colors cursor-pointer tabular-nums',
+                  completedCategoryId === 'ALL'
+                    ? 'border-[#112B44] bg-[#112B44] text-white'
+                    : 'border-[#DCE3EC] bg-white text-[#112B44] hover:border-[#7B8FA6]',
+                )}
+              >
+                <span>Semua</span>
+                <span
+                  className={cn(
+                    'rounded-full px-1.5 py-0.5 font-mono text-[11px]',
+                    completedCategoryId === 'ALL'
+                      ? 'bg-white/15 text-white'
+                      : 'bg-[#F1F5F9] text-[#425466]',
+                  )}
+                >
+                  {completedReports.length}
+                </span>
+              </button>
+
+              {publicCategories.map((cat, idx) => {
+                const color = getCategoryColor(cat, idx);
+                const count = completedCountByCategory.get(cat.id) ?? 0;
+                const active = completedCategoryId === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setCompletedCategoryId(active ? 'ALL' : cat.id);
+                      setSelectedCompletedId(null);
+                    }}
+                    className={cn(
+                      'inline-flex min-h-[40px] items-center gap-2 rounded-full border px-3.5 text-xs font-semibold transition-colors cursor-pointer tabular-nums',
+                      active
+                        ? 'border-[#077A57] bg-[#ECFDF5] text-[#065F46]'
+                        : 'border-[#DCE3EC] bg-white text-[#112B44] hover:border-[#7B8FA6]',
+                    )}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: color.hex }}
+                      aria-hidden="true"
+                    />
+                    <span>{cat.shortName}</span>
+                    <span className="font-mono text-[11px] font-bold text-[#64748B]">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Map + Selected Preview & Completed List */}
+          <div className="daylight-card overflow-clip rounded-2xl bg-white">
+            {completedMarkersQuery.isLoading ? (
+              <div className="grid grid-cols-1 lg:grid-cols-12">
+                <Skeleton className="h-[420px] w-full rounded-none lg:col-span-8 lg:h-[480px]" />
+                <div className="space-y-4 p-5 lg:col-span-4">
+                  <Skeleton className="h-36 w-full rounded-xl" />
+                  <Skeleton className="h-14 w-full rounded-lg" />
+                  <Skeleton className="h-14 w-full rounded-lg" />
+                  <Skeleton className="h-14 w-full rounded-lg" />
+                </div>
+              </div>
+            ) : completedMarkersQuery.isError ? (
+              <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+                <p className="text-sm font-semibold text-[#112B44]">
+                  Gagal memuat peta laporan yang sudah selesai.
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void completedMarkersQuery.refetch()}
+                >
+                  Muat Ulang Peta
+                </Button>
+              </div>
+            ) : filteredCompletedReports.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+                <p className="text-sm font-semibold text-[#112B44]">
+                  Belum ada laporan selesai untuk kategori ini.
+                </p>
+                {completedCategoryId !== 'ALL' && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setCompletedCategoryId('ALL');
+                      setSelectedCompletedId(null);
+                    }}
+                  >
+                    Tampilkan Semua Kategori
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-12">
+                <div className="relative h-[380px] bg-[#DCE7EE] sm:h-[440px] lg:col-span-8 lg:h-[500px]">
+                  <Suspense fallback={<Skeleton className="h-full w-full rounded-none" />}>
+                    <LazyCilacapMap
+                      reports={filteredCompletedReports}
+                      categories={categories}
+                      selectedId={selectedCompletedReport?.id}
+                      onSelectReport={(r) => setSelectedCompletedId(r.id)}
+                      className="h-full w-full"
+                    />
+                  </Suspense>
+                </div>
+
+                <div className="flex flex-col border-t border-[#DDE5EE] bg-white lg:col-span-4 lg:h-[500px] lg:border-t-0 lg:border-l">
+                  {selectedCompletedReport && (
+                    <div className="space-y-3 border-b border-[#DDE5EE] bg-[#F8FAFC] p-4">
+                      <div className="flex gap-3">
+                        <img
+                          src={
+                            selectedCompletedReport.beforePhotoUrl ??
+                            selectedCompletedReport.photos[0]?.url ??
+                            '/images/road-sadabumi.jpg'
+                          }
+                          alt={selectedCompletedReport.title}
+                          loading="lazy"
+                          className="h-18 w-22 shrink-0 rounded-xl border border-[#DDE5EE] bg-[#EBF1F6] object-cover"
+                        />
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <StatusIndicator status={selectedCompletedReport.status} compact />
+                            <span className="font-mono text-[11px] font-semibold text-[#64748B] tabular-nums">
+                              {selectedCompletedReport.ticketCode}
+                            </span>
+                          </div>
+                          <h3 className="line-clamp-2 text-sm font-bold leading-snug text-[#112B44]">
+                            {selectedCompletedReport.title}
+                          </h3>
+                        </div>
+                      </div>
+
+                      <p className="truncate text-xs text-[#425466]">
+                        Kec. {districtName(selectedCompletedReport.districtId)} ·{' '}
+                        {unitName(selectedCompletedReport.opdUnitId)}
+                      </p>
+
+                      <Link
+                        to={`/tiket/${selectedCompletedReport.ticketCode}`}
+                        className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#077A57] px-4 text-xs font-bold text-white no-underline transition-colors hover:bg-[#066346]"
+                      >
+                        <span>Lihat Bukti Perbaikan</span>
+                        <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+                      </Link>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between border-b border-[#EEF2F6] px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                    <span>Daftar Titik Selesai</span>
+                    <span className="font-mono tabular-nums">{filteredCompletedReports.length}</span>
+                  </div>
+
+                  <div className="max-h-[240px] divide-y divide-[#EEF2F6] overflow-y-auto overscroll-contain lg:max-h-none lg:flex-1">
+                    {filteredCompletedReports.map((report) => {
+                      const isSelected = selectedCompletedReport?.id === report.id;
+                      const cat = categories.find((c) => c.id === report.categoryId);
+                      const catColor = getCategoryColor(cat);
+                      return (
+                        <button
+                          key={report.id}
+                          type="button"
+                          onClick={() => setSelectedCompletedId(report.id)}
+                          className={cn(
+                            'flex w-full items-start gap-2.5 border-0 px-4 py-3 text-left transition-colors cursor-pointer',
+                            isSelected
+                              ? 'border-l-[3px] border-l-[#077A57] bg-[#ECFDF5]/60'
+                              : 'bg-white hover:bg-[#F4F7FA]',
+                          )}
+                        >
+                          <span
+                            className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: catColor.hex }}
+                            aria-hidden="true"
+                          />
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="line-clamp-1 text-xs font-bold text-[#112B44]">
+                              {report.title}
+                            </div>
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-[#64748B]">
+                              <span className="truncate">
+                                Kec. {districtName(report.districtId)}
+                              </span>
+                              <span className="shrink-0 font-mono tabular-nums">
+                                {report.ticketCode}
+                              </span>
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </section>
     </div>

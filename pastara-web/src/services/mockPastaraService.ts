@@ -160,6 +160,13 @@ function requireAuth(store: PastaraStoreData): User {
 function matchesStatusGroup(status: TicketStatus, group?: BackendStatusGroup): boolean {
   if (!group) return true;
   switch (group) {
+    case 'ACTIVE':
+      return (
+        status !== 'VERIFIED_CLOSED' &&
+        status !== 'AUTO_VERIFIED_CLOSED' &&
+        status !== 'CLOSED_BY_AUDIT' &&
+        status !== 'REJECTED'
+      );
     case 'NOT_STARTED':
       return status === 'SUBMITTED' || status === 'ROUTED_TO_UNIT';
     case 'IN_PROGRESS':
@@ -2069,6 +2076,15 @@ export const mockPastaraService = {
     }
 
     const groupStatuses: Record<BackendStatusGroup, TicketStatus[]> = {
+      ACTIVE: [
+        'SUBMITTED',
+        'ROUTED_TO_UNIT',
+        'IN_PROGRESS',
+        'PENDING_CITIZEN_SIGN_OFF',
+        'BUDGET_SCHEDULED',
+        'DISPUTED',
+        'REOPENED_BY_AUDIT',
+      ],
       NOT_STARTED: ['SUBMITTED', 'ROUTED_TO_UNIT'],
       IN_PROGRESS: ['IN_PROGRESS', 'REOPENED_BY_AUDIT'],
       WAITING_CONFIRM: ['PENDING_CITIZEN_SIGN_OFF', 'DISPUTED'],
@@ -2205,7 +2221,20 @@ export const mockPastaraService = {
     const store = loadStore();
     const me = requireAuth(store);
     if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
-    return [...store.units];
+    const finalStatuses = new Set(['VERIFIED_CLOSED', 'AUTO_VERIFIED_CLOSED', 'CLOSED_BY_AUDIT', 'REJECTED']);
+    return store.units.map((u) => {
+      const unitReports = store.reports.filter((r) => r.opdUnitId === u.id);
+      const activeReportsCount = unitReports.filter((r) => !finalStatuses.has(r.status)).length;
+      const completedReportsCount = unitReports.length - activeReportsCount;
+      const usersCount = store.users.filter((usr) => usr.opdUnitId === u.id).length;
+      return {
+        ...u,
+        usersCount,
+        reportsCount: unitReports.length,
+        activeReportsCount,
+        completedReportsCount,
+      };
+    });
   },
 
   async superAdminListCategories(): Promise<Category[]> {
@@ -2683,6 +2712,38 @@ export const mockPastaraService = {
     });
     saveStore(store);
     return { ...unit };
+  },
+
+  async superAdminDeleteUnit(unitId: string): Promise<{ id: string; deleted: boolean }> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    if (me.role !== 'SUPER_ADMIN') throw new PastaraApiError(403, 'FORBIDDEN_ROLE', 'Akses ditolak.');
+    const idx = store.units.findIndex((u) => u.id === unitId);
+    if (idx === -1) throw new PastaraApiError(404, 'NOT_FOUND', 'Unit kerja tidak ditemukan.');
+    const unit = store.units[idx];
+    const activeCount = store.reports.filter(
+      (r) =>
+        r.opdUnitId === unit.id &&
+        !['VERIFIED_CLOSED', 'AUTO_VERIFIED_CLOSED', 'CLOSED_BY_AUDIT', 'REJECTED'].includes(r.status),
+    ).length;
+    if (activeCount > 0) {
+      throw new PastaraApiError(
+        409,
+        'ACTIVE_TICKETS_EXIST',
+        `Dinas/unit kerja tidak dapat dihapus karena masih memiliki ${activeCount} laporan yang belum selesai.`,
+      );
+    }
+    store.units.splice(idx, 1);
+    addAudit(store, {
+      reportId: null,
+      actorId: me.id,
+      actorRole: 'SUPER_ADMIN',
+      actorLabel: 'Super Admin',
+      actionType: 'UNIT_UPDATED',
+      note: `Menghapus unit ${unit.name} (${unit.code}).`,
+    });
+    saveStore(store);
+    return { id: unit.id, deleted: true };
   },
 
   // Notifications (M10)

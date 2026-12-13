@@ -3,12 +3,14 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowRight,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   Layers,
   MapPin,
+  RotateCcw,
   Search,
   SlidersHorizontal,
   X,
@@ -16,6 +18,7 @@ import {
 import { CilacapMap } from '@/components/map/CilacapMap';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Skeleton } from '@/components/ui/Input';
+import { ModalDialog } from '@/components/ui/ModalDialog';
 import { RiskFlag, StatusIndicator } from '@/components/ui/StatusIndicator';
 import { EmptyState } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
@@ -27,6 +30,21 @@ import { pastaraService } from '@/services/pastaraService';
 import { PastaraApiError, type TicketStatus } from '@/types/pastara';
 
 const PAGE_SIZE = 20;
+
+const ACTIVE_STATUS_OPTIONS: TicketStatus[] = [
+  'ROUTED_TO_UNIT',
+  'IN_PROGRESS',
+  'PENDING_CITIZEN_SIGN_OFF',
+  'BUDGET_SCHEDULED',
+  'DISPUTED',
+  'REOPENED_BY_AUDIT',
+];
+
+const SORT_LABELS: Record<'newest' | 'upvotes' | 'sla', string> = {
+  newest: 'Terbaru',
+  upvotes: 'Dukungan Terbanyak',
+  sla: 'Sisa Waktu Tersedikit',
+};
 
 export default function PublicPortalPage() {
   const { user } = useAuth();
@@ -45,11 +63,47 @@ export default function PublicPortalPage() {
   const [districtId, setDistrictId] = useState<string>(initialDistrict);
   const [sortBy, setSortBy] = useState<'newest' | 'upvotes' | 'sla'>('newest');
   const [overdueOnly, setOverdueOnly] = useState(false);
-  const [showFilters, setShowFilters] = useState(initialDistrict !== 'ALL');
+  const [filterModalOpen, setFilterModalOpen] = useState(false);
+  const [draftStatus, setDraftStatus] = useState<string>('ALL');
+  const [draftDistrict, setDraftDistrict] = useState<string>(initialDistrict);
+  const [draftSort, setDraftSort] = useState<'newest' | 'upvotes' | 'sla'>('newest');
+  const [draftOverdue, setDraftOverdue] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
   const [legendOpen, setLegendOpen] = useState(true);
+
+  const openFilterModal = () => {
+    setDraftStatus(statusFilter);
+    setDraftDistrict(districtId);
+    setDraftSort(sortBy);
+    setDraftOverdue(overdueOnly);
+    setFilterModalOpen(true);
+  };
+
+  const applyFilterModal = () => {
+    setStatusFilter(draftStatus);
+    setDistrictId(draftDistrict);
+    updateUrlParam('district', draftDistrict);
+    setSortBy(draftSort);
+    setOverdueOnly(draftOverdue);
+    setPage(1);
+    setFilterModalOpen(false);
+  };
+
+  const resetAllFilters = () => {
+    setDraftStatus('ALL');
+    setDraftDistrict('ALL');
+    setDraftSort('newest');
+    setDraftOverdue(false);
+    setStatusFilter('ALL');
+    setDistrictId('ALL');
+    updateUrlParam('district', 'ALL');
+    setSortBy('newest');
+    setOverdueOnly(false);
+    setPage(1);
+    setFilterModalOpen(false);
+  };
 
   useEffect(() => {
     const trimmed = search.trim();
@@ -64,6 +118,7 @@ export default function PublicPortalPage() {
   const baseFilterParams = useMemo(
     () => ({
       status: statusFilter !== 'ALL' ? (statusFilter as TicketStatus) : undefined,
+      statusGroup: statusFilter === 'ALL' ? ('ACTIVE' as const) : undefined,
       districtId: districtId !== 'ALL' ? districtId : undefined,
       overdueOnly: overdueOnly || undefined,
     }),
@@ -150,8 +205,11 @@ export default function PublicPortalPage() {
   );
 
   const pagedReports = useMemo(
-    () => reportsQuery.data?.reports ?? [],
-    [reportsQuery.data?.reports],
+    () =>
+      (reportsQuery.data?.reports ?? []).filter(
+        (item) => !hiddenMapCategoryIds.has(item.categoryId),
+      ),
+    [reportsQuery.data?.reports, hiddenMapCategoryIds],
   );
 
   const activeMarkersData = categoryId === 'ALL' ? baseMarkersQuery.data : markersQuery.data;
@@ -287,7 +345,23 @@ export default function PublicPortalPage() {
           },
         }
       : null,
+    sortBy !== 'newest'
+      ? {
+          id: 'sort',
+          label: `Urut: ${SORT_LABELS[sortBy]}`,
+          clear: () => {
+            setSortBy('newest');
+            setPage(1);
+          },
+        }
+      : null,
   ].filter(Boolean) as Array<{ id: string; label: string; clear: () => void }>;
+
+  const modalActiveCount =
+    (statusFilter !== 'ALL' ? 1 : 0) +
+    (districtId !== 'ALL' ? 1 : 0) +
+    (overdueOnly ? 1 : 0) +
+    (sortBy !== 'newest' ? 1 : 0);
 
   const handleUpvote = (reportId: string) => {
     if (!user) {
@@ -338,13 +412,22 @@ export default function PublicPortalPage() {
         } flex-col border-b border-[#DDE5EE] bg-white lg:col-span-5 lg:h-full lg:min-h-0 lg:overflow-clip lg:border-r lg:border-b-0 xl:col-span-4`}
       >
         {/* Header + Search & Category Filter */}
-        <div className="space-y-3 border-b border-[#DDE5EE] p-4">
-          <div className="flex items-baseline justify-between gap-2">
-            <h1 className="font-display text-lg font-extrabold tracking-tight text-[#112B44]">
-              Peta &amp; Jelajah Cilacap
-            </h1>
-            <span className="font-mono text-xs font-bold text-[#077A57] tabular-nums">
-              {totalCount} laporan
+        <div className="space-y-2.5 border-b border-[#DDE5EE] p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h1 className="font-display text-lg font-extrabold tracking-tight text-[#112B44]">
+                Peta Laporan Berjalan
+              </h1>
+              <Link
+                to="/#peta-selesai"
+                className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#077A57] hover:text-[#066346] hover:underline no-underline"
+              >
+                <span>Laporan selesai ada di Beranda</span>
+                <ArrowRight className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" />
+              </Link>
+            </div>
+            <span className="shrink-0 font-mono text-xs font-bold text-[#077A57] tabular-nums">
+              {totalCount} aktif
             </span>
           </div>
 
@@ -371,13 +454,20 @@ export default function PublicPortalPage() {
               />
             </div>
             <Button
-              variant={showFilters || activeFilterChips.length > 0 ? 'primary' : 'outline'}
-              size="icon"
-              onClick={() => setShowFilters((v) => !v)}
-              aria-label="Tampilkan penyaring lanjutan"
-              aria-expanded={showFilters}
+              variant={modalActiveCount > 0 ? 'primary' : 'outline'}
+              size="sm"
+              onClick={openFilterModal}
+              aria-label="Buka filter lanjutan laporan"
+              aria-haspopup="dialog"
+              className="relative shrink-0 gap-1.5 px-3"
             >
-              <SlidersHorizontal className="h-4 w-4" strokeWidth={1.85} />
+              <SlidersHorizontal className="h-4 w-4" strokeWidth={1.85} aria-hidden="true" />
+              <span>Filter</span>
+              {modalActiveCount > 0 && (
+                <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-white/20 px-1 font-mono text-[11px] font-bold text-white tabular-nums">
+                  {modalActiveCount}
+                </span>
+              )}
             </Button>
           </div>
 
@@ -422,91 +512,39 @@ export default function PublicPortalPage() {
           </div>
 
           {activeFilterChips.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               {activeFilterChips.map((chip) => (
                 <button
                   key={chip.id}
                   type="button"
                   onClick={chip.clear}
-                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-[#0D986E]/30 bg-[#ECFDF5] px-3 text-xs font-semibold text-[#112B44] hover:bg-[#D1FAE5] cursor-pointer"
+                  className="inline-flex min-h-[30px] items-center gap-1.5 rounded-full border border-[#0D986E]/30 bg-[#ECFDF5] px-2.5 text-xs font-semibold text-[#112B44] hover:bg-[#D1FAE5] cursor-pointer"
                 >
                   <span>{chip.label}</span>
                   <X className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
                 </button>
               ))}
-            </div>
-          )}
-
-          {showFilters && (
-            <div className="grid grid-cols-1 gap-2 border-t border-[#DDE5EE] pt-3">
-              <Select
-                aria-label="Filter status"
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="ALL">Semua Status</option>
-                {Object.entries(STATUS_CONFIG)
-                  .filter(([k]) => k !== 'SUBMITTED')
-                  .map(([key, cfg]) => (
-                    <option key={key} value={key}>
-                      {cfg.label}
-                    </option>
-                  ))}
-              </Select>
-              <Select
-                aria-label="Filter kecamatan"
-                value={districtId}
-                onChange={(e) => {
-                  setDistrictId(e.target.value);
-                  updateUrlParam('district', e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="ALL">Semua Kecamatan (24)</option>
-                {districts.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    Kec. {d.name}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                aria-label="Urutkan laporan"
-                value={sortBy}
-                onChange={(e) => {
-                  setSortBy(e.target.value as 'newest' | 'upvotes' | 'sla');
-                  setPage(1);
-                }}
-              >
-                <option value="newest">Urut: Terbaru</option>
-                <option value="upvotes">Urut: Dukungan Terbanyak</option>
-                <option value="sla">Urut: Sisa Waktu Tersedikit</option>
-              </Select>
-              <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-[#DDE5EE] bg-[#F4F7FA] px-3 text-sm font-medium text-[#112B44]">
-                <input
-                  type="checkbox"
-                  checked={overdueOnly}
-                  onChange={(e) => {
-                    setOverdueOnly(e.target.checked);
-                    setPage(1);
-                  }}
-                  className="h-4 w-4 accent-[#112B44]"
-                />
-                <span>Melewati Batas Waktu</span>
-              </label>
+              {activeFilterChips.length > 1 && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="inline-flex min-h-[30px] items-center gap-1 rounded-full border border-[#DCE3EC] bg-white px-2.5 text-xs font-semibold text-[#425466] hover:border-[#7B8FA6] hover:text-[#112B44] cursor-pointer"
+                >
+                  <RotateCcw className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                  <span>Reset</span>
+                </button>
+              )}
             </div>
           )}
         </div>
 
-        {/* Quiet 3-Stat Hairline Strip */}
-        <div className="grid grid-cols-3 divide-x divide-[#DDE5EE] border-b border-[#DDE5EE] bg-[#F4F7FA] py-3 text-center tabular-nums">
+        {/* Quiet 3-Stat Hairline Strip (Active Work Overview) */}
+        <div className="grid grid-cols-3 divide-x divide-[#DDE5EE] border-b border-[#DDE5EE] bg-[#F4F7FA] py-2.5 text-center tabular-nums">
           <div>
-            <div className="font-display text-base font-extrabold text-[#077A57]">
-              {stats ? stats.verifiedPhysical : '0'}
+            <div className="font-display text-base font-extrabold text-[#EA580C]">
+              {stats ? stats.inProgress : '0'}
             </div>
-            <div className="text-xs font-medium text-[#425466]">Sudah Selesai</div>
+            <div className="text-xs font-medium text-[#425466]">Sedang Dikerjakan</div>
           </div>
           <div>
             <div className="font-display text-base font-extrabold text-[#1E40AF]">
@@ -839,6 +877,98 @@ export default function PublicPortalPage() {
           )}
         </AnimatePresence>
       </section>
+
+      {/* Filter & Sort ModalDialog (keeps left feed scroll spacious at all times) */}
+      <ModalDialog
+        open={filterModalOpen}
+        onClose={() => setFilterModalOpen(false)}
+        title="Filter & Urutkan Laporan"
+        description="Saring laporan yang sedang berjalan berdasarkan status penanganan, kecamatan, atau prioritas waktu."
+        className="w-[min(480px,calc(100vw-32px))]"
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="peta-filter-status" className="block text-[13.5px] font-semibold text-[#112B44]">
+              Status Laporan
+            </label>
+            <Select
+              id="peta-filter-status"
+              value={draftStatus}
+              onChange={(e) => setDraftStatus(e.target.value)}
+            >
+              <option value="ALL">Semua Status Berjalan</option>
+              {ACTIVE_STATUS_OPTIONS.map((key) => (
+                <option key={key} value={key}>
+                  {STATUS_CONFIG[key].label}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="peta-filter-district" className="block text-[13.5px] font-semibold text-[#112B44]">
+              Kecamatan
+            </label>
+            <Select
+              id="peta-filter-district"
+              value={draftDistrict}
+              onChange={(e) => setDraftDistrict(e.target.value)}
+            >
+              <option value="ALL">Semua Kecamatan (24)</option>
+              {districts.map((d) => (
+                <option key={d.id} value={d.id}>
+                  Kec. {d.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="peta-filter-sort" className="block text-[13.5px] font-semibold text-[#112B44]">
+              Urutkan Berdasarkan
+            </label>
+            <Select
+              id="peta-filter-sort"
+              value={draftSort}
+              onChange={(e) => setDraftSort(e.target.value as 'newest' | 'upvotes' | 'sla')}
+            >
+              <option value="newest">Terbaru</option>
+              <option value="upvotes">Dukungan Terbanyak</option>
+              <option value="sla">Sisa Waktu Tersedikit</option>
+            </Select>
+          </div>
+
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-[#DDE5EE] bg-[#F8FAFC] px-3.5 text-sm font-medium text-[#112B44]">
+            <input
+              type="checkbox"
+              checked={draftOverdue}
+              onChange={(e) => setDraftOverdue(e.target.checked)}
+              className="h-4 w-4 accent-[#112B44]"
+            />
+            <span>Hanya tampilkan laporan melewati batas waktu</span>
+          </label>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-4">
+            <Button type="button" variant="outline" size="sm" onClick={resetAllFilters}>
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Reset Filter</span>
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setFilterModalOpen(false)}
+              >
+                Batal
+              </Button>
+              <Button type="button" variant="primary" size="sm" onClick={applyFilterModal}>
+                Terapkan Filter
+              </Button>
+            </div>
+          </div>
+        </div>
+      </ModalDialog>
     </div>
   );
 }

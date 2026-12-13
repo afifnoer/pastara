@@ -80,6 +80,8 @@ export interface OpdUnit {
   villageId?: string | null;
   usersCount?: number;
   reportsCount?: number;
+  activeReportsCount?: number;
+  completedReportsCount?: number;
   isActive: boolean;
 }
 
@@ -243,6 +245,7 @@ export interface RatingSubmissionResult {
 }
 
 export type BackendStatusGroup =
+  | 'ACTIVE'
   | 'NOT_STARTED'
   | 'IN_PROGRESS'
   | 'WAITING_CONFIRM'

@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Input';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useToast } from '@/components/ui/Toast';
-import type { StatusGroupKey } from '@/config/statuses';
+import { countReportsByStatusGroup, type StatusGroupKey } from '@/config/statuses';
 import { useAuth } from '@/context/AuthContext';
 import { formatWib } from '@/lib/sla';
 import { isLiveApiMode } from '@/services/httpClient';
@@ -169,6 +169,11 @@ export default function WargaDashboardPage() {
     setTab('all');
   };
 
+  const serverStatusCounts = useMemo(
+    () => (tab === 'own' ? countReportsByStatusGroup(own) : tab === 'watched' ? countReportsByStatusGroup(watched) : undefined),
+    [tab, own, watched],
+  );
+
   const serverMode: ReportsTableServerMode | undefined = isServerTab
     ? {
         meta: citizenTabQuery.data?.meta ?? {
@@ -182,6 +187,7 @@ export default function WargaDashboardPage() {
         sortBy: serverSort,
         pageSize: serverPageSize,
         isLoading: citizenTabQuery.isFetching,
+        statusCounts: serverStatusCounts,
         onSearchChange: (nextQ) => {
           setServerSearch(nextQ);
           setServerPage(1);
