@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Citizen;
 
+use App\Support\CilacapBoundary;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class NearbyReportRequest extends FormRequest
 {
@@ -28,13 +30,33 @@ class NearbyReportRequest extends FormRequest
     }
 
     /**
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if ($validator->errors()->has('latitude') || $validator->errors()->has('longitude')) {
+                    return;
+                }
+
+                $lat = $this->input('latitude');
+                $lng = $this->input('longitude');
+                if (is_numeric($lat) && is_numeric($lng) && ! CilacapBoundary::contains((float) $lat, (float) $lng)) {
+                    $validator->errors()->add('latitude', CilacapBoundary::OUT_OF_BOUNDS_MESSAGE);
+                }
+            },
+        ];
+    }
+
+    /**
      * @return array<string, string>
      */
     public function messages(): array
     {
         return [
-            'latitude.between' => 'Lokasi berada di luar wilayah Kabupaten Cilacap.',
-            'longitude.between' => 'Lokasi berada di luar wilayah Kabupaten Cilacap.',
+            'latitude.between' => CilacapBoundary::OUT_OF_BOUNDS_MESSAGE,
+            'longitude.between' => CilacapBoundary::OUT_OF_BOUNDS_MESSAGE,
             'category_id.exists' => 'Kategori laporan tidak ditemukan.',
         ];
     }

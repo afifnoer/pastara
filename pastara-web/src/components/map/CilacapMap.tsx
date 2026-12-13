@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet.markercluster';
 import { getCategoryColor } from '@/config/categoryColors';
+import { CILACAP_POLYGON_LATLNG } from '@/config/cilacapBoundary';
 import { CILACAP_BOUNDS } from '@/config/regions';
 import { STATUS_CONFIG } from '@/config/statuses';
 import type { Category, Report } from '@/types/pastara';
@@ -15,6 +16,12 @@ interface CilacapMapProps {
   /** Pin-picker mode for CreateReportPage (FR-009) */
   pickLocation?: { lat: number; lng: number } | null;
   onPickLocation?: (coords: { lat: number; lng: number }) => void;
+  /** Optional GPS accuracy radius (meters) rendered around pickLocation */
+  accuracyMeters?: number | null;
+  /** Minimum zoom level applied when pickLocation updates */
+  pickZoom?: number;
+  /** Draw the Kabupaten Cilacap administrative boundary outline & dimmed exterior mask */
+  showBoundary?: boolean;
   center?: [number, number];
   zoom?: number;
   className?: string;
@@ -40,6 +47,9 @@ export function CilacapMap({
   onSelectReport,
   pickLocation,
   onPickLocation,
+  accuracyMeters = null,
+  pickZoom = 13,
+  showBoundary = false,
   center = CILACAP_BOUNDS.center,
   zoom = CILACAP_BOUNDS.defaultZoom,
   className,
@@ -48,6 +58,7 @@ export function CilacapMap({
   const mapRef = useRef<L.Map | null>(null);
   const clusterRef = useRef<L.MarkerClusterGroup | null>(null);
   const pickMarkerRef = useRef<L.Marker | null>(null);
+  const accuracyCircleRef = useRef<L.Circle | null>(null);
   const selectedCoordsRef = useRef<[number, number] | null>(null);
 
   useEffect(() => {
@@ -70,6 +81,23 @@ export function CilacapMap({
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
     }).addTo(map);
+
+    if (showBoundary) {
+      const worldOuterRing: [number, number][] = [
+        [-90, -180],
+        [-90, 180],
+        [90, 180],
+        [90, -180],
+      ];
+      L.polygon([worldOuterRing, [...CILACAP_POLYGON_LATLNG]], {
+        color: '#077A57',
+        weight: 2,
+        dashArray: '6 4',
+        fillColor: '#112B44',
+        fillOpacity: 0.09,
+        interactive: false,
+      }).addTo(map);
+    }
 
     const cluster = L.markerClusterGroup({
       showCoverageOnHover: false,
@@ -118,6 +146,7 @@ export function CilacapMap({
       mapRef.current = null;
       clusterRef.current = null;
       pickMarkerRef.current = null;
+      accuracyCircleRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -253,8 +282,8 @@ export function CilacapMap({
 
     const handleClick = (e: L.LeafletMouseEvent) => {
       onPickLocation({
-        lat: Number(e.latlng.lat.toFixed(5)),
-        lng: Number(e.latlng.lng.toFixed(5)),
+        lat: Number(e.latlng.lat.toFixed(6)),
+        lng: Number(e.latlng.lng.toFixed(6)),
       });
     };
     map.on('click', handleClick);
@@ -283,8 +312,8 @@ export function CilacapMap({
         m.on('dragend', () => {
           const pos = m.getLatLng();
           onPickLocation({
-            lat: Number(pos.lat.toFixed(5)),
-            lng: Number(pos.lng.toFixed(5)),
+            lat: Number(pos.lat.toFixed(6)),
+            lng: Number(pos.lng.toFixed(6)),
           });
         });
       }
@@ -292,8 +321,31 @@ export function CilacapMap({
     } else {
       pickMarkerRef.current.setLatLng([pickLocation.lat, pickLocation.lng]);
     }
-    map.setView([pickLocation.lat, pickLocation.lng], Math.max(map.getZoom(), 13), { animate: true });
-  }, [pickLocation, onPickLocation]);
+
+    if (accuracyMeters && Number.isFinite(accuracyMeters) && accuracyMeters > 0) {
+      const clampedRadius = Math.min(accuracyMeters, 5000);
+      if (!accuracyCircleRef.current) {
+        accuracyCircleRef.current = L.circle([pickLocation.lat, pickLocation.lng], {
+          radius: clampedRadius,
+          color: '#0D986E',
+          weight: 1.5,
+          fillColor: '#0D986E',
+          fillOpacity: 0.12,
+          interactive: false,
+        }).addTo(map);
+      } else {
+        accuracyCircleRef.current.setLatLng([pickLocation.lat, pickLocation.lng]);
+        accuracyCircleRef.current.setRadius(clampedRadius);
+      }
+    } else if (accuracyCircleRef.current) {
+      accuracyCircleRef.current.remove();
+      accuracyCircleRef.current = null;
+    }
+
+    map.setView([pickLocation.lat, pickLocation.lng], Math.max(map.getZoom(), pickZoom), {
+      animate: true,
+    });
+  }, [pickLocation, onPickLocation, accuracyMeters, pickZoom]);
 
   return (
     <div
