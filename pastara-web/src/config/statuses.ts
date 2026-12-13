@@ -85,10 +85,49 @@ export const STATUS_FILTER_GROUPS: StatusGroupMeta[] = [
   },
 ];
 
-export function matchesStatusGroup(status: TicketStatus, group: StatusGroupKey): boolean {
+export function matchesStatusGroup(
+  status: TicketStatus,
+  group: StatusGroupKey | 'ACTIVE',
+): boolean {
   if (group === 'ALL') return true;
+  if (group === 'ACTIVE') return !STATUS_CONFIG[status].isFinal;
   const meta = STATUS_FILTER_GROUPS.find((g) => g.key === group);
   return meta ? meta.statuses.includes(status) : true;
+}
+
+/**
+ * Aggregate per-status database counts into the plain-language status filter groups
+ * used by ReportsTable quick-filter chips.
+ */
+export function buildStatusGroupCounts(
+  countsByStatus?: Partial<Record<TicketStatus, number>>,
+  totalReports?: number,
+): Partial<Record<StatusGroupKey, number>> | undefined {
+  if (!countsByStatus) return undefined;
+  const sum = (statuses: TicketStatus[]) =>
+    statuses.reduce((acc, st) => acc + (countsByStatus[st] ?? 0), 0);
+
+  const computedTotal =
+    totalReports ??
+    Object.values(countsByStatus).reduce((acc, n) => acc + (typeof n === 'number' ? n : 0), 0);
+
+  const result: Partial<Record<StatusGroupKey, number>> = { ALL: computedTotal };
+  for (const group of STATUS_FILTER_GROUPS) {
+    if (group.key === 'ALL') continue;
+    result[group.key] = sum(group.statuses);
+  }
+  return result;
+}
+
+export function countReportsByStatusGroup(
+  reports: ReadonlyArray<{ status: TicketStatus }>,
+): Partial<Record<StatusGroupKey, number>> {
+  const result: Partial<Record<StatusGroupKey, number>> = { ALL: reports.length };
+  for (const group of STATUS_FILTER_GROUPS) {
+    if (group.key === 'ALL') continue;
+    result[group.key] = reports.filter((r) => group.statuses.includes(r.status)).length;
+  }
+  return result;
 }
 
 /**

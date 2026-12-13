@@ -185,3 +185,52 @@ it('rejects wrong password on active user, expires Sanctum tokens after 24 hours
         ->assertStatus(401)
         ->assertJsonPath('error.code', 'UNAUTHENTICATED');
 });
+
+it('enforces strict case-sensitive email matching against database values on login', function (): void {
+    $this->seed(CilacapSimulationSeeder::class);
+
+    // Lowercase email in DB rejects capitalized variants
+    $this->postJson('/api/v1/auth/login', [
+        'email' => 'Admin.dpupr@pastara.id',
+        'password' => 'Pastara2027!',
+    ])
+        ->assertStatus(401)
+        ->assertJsonPath('error.code', 'UNAUTHENTICATED')
+        ->assertJsonPath('error.message', 'Email atau password salah.');
+
+    $this->postJson('/api/v1/auth/login', [
+        'email' => 'ADMIN.DPUPR@PASTARA.ID',
+        'password' => 'Pastara2027!',
+    ])
+        ->assertStatus(401)
+        ->assertJsonPath('error.code', 'UNAUTHENTICATED')
+        ->assertJsonPath('error.message', 'Email atau password salah.');
+
+    $this->postJson('/api/v1/auth/login', [
+        'email' => 'admin.dpupr@pastara.id',
+        'password' => 'Pastara2027!',
+    ])->assertStatus(200);
+
+    // Mixed-case email stored directly in DB requires exact case match
+    User::create([
+        'name' => 'Warga Kapital',
+        'email' => 'Mixed.Case@Pastara.id',
+        'password' => 'Pastara2027!',
+        'role' => UserRole::WARGA,
+        'is_active' => true,
+    ]);
+
+    $this->postJson('/api/v1/auth/login', [
+        'email' => 'mixed.case@pastara.id',
+        'password' => 'Pastara2027!',
+    ])
+        ->assertStatus(401)
+        ->assertJsonPath('error.code', 'UNAUTHENTICATED');
+
+    $this->postJson('/api/v1/auth/login', [
+        'email' => 'Mixed.Case@Pastara.id',
+        'password' => 'Pastara2027!',
+    ])
+        ->assertStatus(200)
+        ->assertJsonPath('data.user.email', 'Mixed.Case@Pastara.id');
+});

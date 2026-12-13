@@ -53,6 +53,8 @@ export interface RawOpdUnitResource {
   village_id?: number | string | null;
   users_count?: number;
   reports_count?: number;
+  active_reports_count?: number;
+  completed_reports_count?: number;
   is_active?: boolean;
 }
 
@@ -397,6 +399,8 @@ export function mapOpdUnit(raw: RawOpdUnitResource): OpdUnit {
     villageId: raw.village_id !== null && raw.village_id !== undefined ? String(raw.village_id) : null,
     usersCount: raw.users_count,
     reportsCount: raw.reports_count,
+    activeReportsCount: raw.active_reports_count,
+    completedReportsCount: raw.completed_reports_count,
     isActive: raw.is_active ?? true,
   };
 }

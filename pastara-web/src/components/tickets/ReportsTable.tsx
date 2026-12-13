@@ -278,11 +278,7 @@ export function ReportsTable({
     setSortBy(sortBy === 'newest' ? 'oldest' : 'newest');
   };
 
-  const quickChips = STATUS_FILTER_GROUPS.filter((g) => {
-    if (g.key === 'ALL' || g.key === statusGroup) return true;
-    if (serverMode && !serverMode.statusCounts) return true;
-    return (statusCounts.get(g.key) ?? 0) > 0;
-  });
+  const quickChips = STATUS_FILTER_GROUPS;
   const hasRowAction = Boolean(renderRowAction);
 
   return (
@@ -327,7 +323,9 @@ export function ReportsTable({
                   >
                     {STATUS_FILTER_GROUPS.map((g) => (
                       <option key={g.key} value={g.key}>
-                        {g.label}
+                        {statusCounts.has(g.key)
+                          ? `${g.label} (${statusCounts.get(g.key)})`
+                          : g.label}
                       </option>
                     ))}
                   </Select>
@@ -564,7 +562,7 @@ export function ReportsTable({
                             src={thumb}
                             alt=""
                             loading="lazy"
-                            className="mt-0.5 hidden h-9 w-12 shrink-0 rounded-md border border-[#E2E8F0] bg-[#F4F7FA] object-cover xl:block"
+                            className="mt-0.5 hidden h-9 w-12 shrink-0 rounded-md border border-[#E2E8F0] bg-[#F4F7FA] object-cover sm:block"
                           />
                         )}
                         <div className="min-w-0 flex-1">

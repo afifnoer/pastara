@@ -49,7 +49,7 @@ describe('Fase 1 — Live M01 Auth & Profile + M10 Notifications', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
 
-    const res = await pastaraService.login('  ADMIN.DPUPR@pastara.id ', 'Pastara2027!');
+    const res = await pastaraService.login('  Admin.dpupr@pastara.id ', 'Pastara2027!');
 
     expect(res.token).toBe('1|sanctum_live_token');
     expect(getAuthToken()).toBe('1|sanctum_live_token');
@@ -64,9 +64,20 @@ describe('Fase 1 — Live M01 Auth & Profile + M10 Notifications', () => {
     expect(url).toBe('http://localhost:8000/api/v1/auth/login');
     expect(init.method).toBe('POST');
     expect(JSON.parse(String(init.body))).toEqual({
-      email: 'admin.dpupr@pastara.id',
+      email: 'Admin.dpupr@pastara.id',
       password: 'Pastara2027!',
     });
+  });
+
+  it('enforces strict case-sensitive email matching in mock login mode', async () => {
+    setApiModeOverride('mock');
+
+    await expect(pastaraService.login('Warga@cilacap.demo', 'Pastara2027')).rejects.toMatchObject({
+      status: 401,
+    });
+
+    const res = await pastaraService.login('warga@cilacap.demo', 'Pastara2027');
+    expect(res.user.email).toBe('warga@cilacap.demo');
   });
 
   it('registers citizen via POST /auth/register with password_confirmation and nullable phone', async () => {

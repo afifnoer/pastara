@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   Building2,
   ChevronLeft,
   ChevronRight,
   Copy,
+  Eye,
   FileClock,
   Inbox,
   KeyRound,
@@ -17,6 +19,7 @@ import {
   PowerOff,
   Search,
   SlidersHorizontal,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { RoleDashboardOverview } from '@/components/dashboard/RoleDashboardOverview';
@@ -28,7 +31,7 @@ import { Input, Select, Skeleton } from '@/components/ui/Input';
 import { ModalDialog } from '@/components/ui/ModalDialog';
 import { EmptyState } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
-import type { StatusGroupKey } from '@/config/statuses';
+import { buildStatusGroupCounts, type StatusGroupKey } from '@/config/statuses';
 import { formatWib } from '@/lib/sla';
 import { pastaraService } from '@/services/pastaraService';
 import {
@@ -129,6 +132,11 @@ export default function SuperAdminPage() {
   const [unitNameInput, setUnitNameInput] = useState('');
   const [unitCodeInput, setUnitCodeInput] = useState('');
   const [unitLevelInput, setUnitLevelInput] = useState<OpdUnit['level']>('OPD');
+
+  // Detail & Delete Modals (Pengguna & Dinas/Unit)
+  const [detailUserId, setDetailUserId] = useState<string | null>(null);
+  const [detailUnitId, setDetailUnitId] = useState<string | null>(null);
+  const [confirmDeleteUnit, setConfirmDeleteUnit] = useState<OpdUnit | null>(null);
 
   // Create Category Modal
   const [catModalOpen, setCatModalOpen] = useState(false);
@@ -394,6 +402,21 @@ export default function SuperAdminPage() {
       ),
   });
 
+  const deleteUnitMut = useMutation({
+    mutationFn: (unit: OpdUnit) => pastaraService.superAdminDeleteUnit(unit.id),
+    onSuccess: (_res, unit) => {
+      setConfirmDeleteUnit(null);
+      setDetailUnitId(null);
+      notify(`Dinas/unit ${unit.name} berhasil dihapus.`, 'success');
+      invalidateAll();
+    },
+    onError: (err) =>
+      notify(
+        err instanceof PastaraApiError ? err.message : 'Gagal menghapus dinas/unit kerja.',
+        'error',
+      ),
+  });
+
   const createCatMut = useMutation({
     mutationFn: () =>
       pastaraService.superAdminCreateCategory({
@@ -559,6 +582,9 @@ export default function SuperAdminPage() {
   const reports = reportsQuery.data?.reports ?? [];
   const auditLogs = auditLogsQuery.data?.auditLogs ?? [];
   const auditMeta = auditLogsQuery.data?.meta;
+
+  const detailUser = detailUserId ? (users.find((u) => u.id === detailUserId) ?? null) : null;
+  const detailUnit = detailUnitId ? (units.find((u) => u.id === detailUnitId) ?? null) : null;
 
   const filteredUnits = units.filter((u) => {
     if (unitLevelFilter !== 'ALL' && u.level !== unitLevelFilter) return false;
@@ -854,6 +880,10 @@ export default function SuperAdminPage() {
             statusGroup: ticketStatusGroup,
             sortBy: ticketSort,
             isLoading: reportsQuery.isFetching,
+            statusCounts: buildStatusGroupCounts(
+              overviewQuery.data?.countsByStatus,
+              overviewQuery.data?.totalReports,
+            ),
             onPageChange: setTicketPage,
             onPageSizeChange: (nextSize) => {
               setTicketPerPage(nextSize);
@@ -1017,7 +1047,7 @@ export default function SuperAdminPage() {
                         <th scope="col" className="w-[96px] border-b border-[#DCE3EC] px-3.5 py-3.5 text-left font-bold whitespace-nowrap">
                           Status
                         </th>
-                        <th scope="col" className="w-[330px] border-b border-[#DCE3EC] px-4 py-3.5 text-center font-bold whitespace-nowrap">
+                        <th scope="col" className="w-[130px] border-b border-[#DCE3EC] px-4 py-3.5 text-center font-bold whitespace-nowrap">
                           Aksi
                         </th>
                       </tr>
@@ -1041,57 +1071,21 @@ export default function SuperAdminPage() {
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-right align-middle">
-                          {u.role !== 'SUPER_ADMIN' && (
-                            <div className="inline-flex flex-nowrap items-center justify-end gap-2 whitespace-nowrap">
-                              <TableActionButton
-                                intent="slate"
-                                icon={
-                                  <Pencil
-                                    className="h-3.5 w-3.5 shrink-0 text-[#077A57] transition-transform duration-150 group-hover:-rotate-12 group-hover:text-[#34D399]"
-                                    strokeWidth={2}
-                                    aria-hidden="true"
-                                  />
-                                }
-                                onClick={() => openEditUser(u)}
-                              >
-                                Edit
-                              </TableActionButton>
-                              <TableActionButton
-                                intent="amber"
-                                icon={
-                                  <KeyRound
-                                    className="h-3.5 w-3.5 shrink-0 text-[#B45309] transition-transform duration-150 group-hover:rotate-12 group-hover:text-white"
-                                    strokeWidth={2}
-                                    aria-hidden="true"
-                                  />
-                                }
-                                onClick={() => setConfirmResetUser(u)}
-                              >
-                                Reset Sandi
-                              </TableActionButton>
-                              <TableActionButton
-                                intent={u.isActive ? 'dangerSoft' : 'emerald'}
-                                icon={
-                                  u.isActive ? (
-                                    <PowerOff
-                                      className="h-3.5 w-3.5 shrink-0 text-[#B91C1C] transition-transform duration-150 group-hover:scale-110 group-hover:text-white"
-                                      strokeWidth={2}
-                                      aria-hidden="true"
-                                    />
-                                  ) : (
-                                    <Power
-                                      className="h-3.5 w-3.5 shrink-0 text-[#A7F3D0] transition-transform duration-150 group-hover:scale-110 group-hover:text-white"
-                                      strokeWidth={2.2}
-                                      aria-hidden="true"
-                                    />
-                                  )
-                                }
-                                onClick={() => toggleUserMut.mutate(u)}
-                              >
-                                {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                              </TableActionButton>
-                            </div>
-                          )}
+                          <div className="inline-flex flex-nowrap items-center justify-end whitespace-nowrap">
+                            <TableActionButton
+                              intent="slate"
+                              icon={
+                                <Eye
+                                  className="h-3.5 w-3.5 shrink-0 text-[#077A57] transition-transform duration-150 group-hover:scale-110 group-hover:text-[#34D399]"
+                                  strokeWidth={2}
+                                  aria-hidden="true"
+                                />
+                              }
+                              onClick={() => setDetailUserId(u.id)}
+                            >
+                              Detail
+                            </TableActionButton>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1114,57 +1108,21 @@ export default function SuperAdminPage() {
                       <div className="text-[13px] text-[#425466]">
                         {ROLE_LABELS[u.role]} · {unitName(u.opdUnitId)}
                       </div>
-                      {u.role !== 'SUPER_ADMIN' && (
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          <TableActionButton
-                            intent="slate"
-                            icon={
-                              <Pencil
-                                className="h-3.5 w-3.5 shrink-0 text-[#077A57] transition-colors group-hover:text-[#34D399]"
-                                strokeWidth={2}
-                                aria-hidden="true"
-                              />
-                            }
-                            onClick={() => openEditUser(u)}
-                          >
-                            Edit
-                          </TableActionButton>
-                          <TableActionButton
-                            intent="amber"
-                            icon={
-                              <KeyRound
-                                className="h-3.5 w-3.5 shrink-0 text-[#B45309] transition-colors group-hover:text-white"
-                                strokeWidth={2}
-                                aria-hidden="true"
-                              />
-                            }
-                            onClick={() => setConfirmResetUser(u)}
-                          >
-                            Reset Sandi
-                          </TableActionButton>
-                          <TableActionButton
-                            intent={u.isActive ? 'dangerSoft' : 'emerald'}
-                            icon={
-                              u.isActive ? (
-                                <PowerOff
-                                  className="h-3.5 w-3.5 shrink-0 text-[#B91C1C] transition-colors group-hover:text-white"
-                                  strokeWidth={2}
-                                  aria-hidden="true"
-                                />
-                              ) : (
-                                <Power
-                                  className="h-3.5 w-3.5 shrink-0 text-[#A7F3D0] transition-colors group-hover:text-white"
-                                  strokeWidth={2.2}
-                                  aria-hidden="true"
-                                />
-                              )
-                            }
-                            onClick={() => toggleUserMut.mutate(u)}
-                          >
-                            {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                          </TableActionButton>
-                        </div>
-                      )}
+                      <div className="flex justify-end pt-1">
+                        <TableActionButton
+                          intent="slate"
+                          icon={
+                            <Eye
+                              className="h-3.5 w-3.5 shrink-0 text-[#077A57] transition-colors group-hover:text-[#34D399]"
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
+                          }
+                          onClick={() => setDetailUserId(u.id)}
+                        >
+                          Detail
+                        </TableActionButton>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1312,7 +1270,7 @@ export default function SuperAdminPage() {
                       <th scope="col" className="w-[96px] border-b border-[#DCE3EC] px-4 py-3.5 text-left font-bold whitespace-nowrap">
                         Status
                       </th>
-                      <th scope="col" className="w-[225px] border-b border-[#DCE3EC] px-4 py-3.5 text-center font-bold whitespace-nowrap">
+                      <th scope="col" className="w-[130px] border-b border-[#DCE3EC] px-4 py-3.5 text-center font-bold whitespace-nowrap">
                         Aksi
                       </th>
                     </tr>
@@ -1331,40 +1289,19 @@ export default function SuperAdminPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3.5 text-right align-middle">
-                        <div className="inline-flex flex-nowrap items-center justify-end gap-2 whitespace-nowrap">
+                        <div className="inline-flex flex-nowrap items-center justify-end whitespace-nowrap">
                           <TableActionButton
                             intent="slate"
                             icon={
-                              <Pencil
-                                className="h-3.5 w-3.5 shrink-0 text-[#077A57] transition-transform duration-150 group-hover:-rotate-12 group-hover:text-[#34D399]"
+                              <Eye
+                                className="h-3.5 w-3.5 shrink-0 text-[#077A57] transition-transform duration-150 group-hover:scale-110 group-hover:text-[#34D399]"
                                 strokeWidth={2}
                                 aria-hidden="true"
                               />
                             }
-                            onClick={() => openEditUnit(u)}
+                            onClick={() => setDetailUnitId(u.id)}
                           >
-                            Edit
-                          </TableActionButton>
-                          <TableActionButton
-                            intent={u.isActive ? 'dangerSoft' : 'emerald'}
-                            icon={
-                              u.isActive ? (
-                                <PowerOff
-                                  className="h-3.5 w-3.5 shrink-0 text-[#B91C1C] transition-transform duration-150 group-hover:scale-110 group-hover:text-white"
-                                  strokeWidth={2}
-                                  aria-hidden="true"
-                                />
-                              ) : (
-                                <Power
-                                  className="h-3.5 w-3.5 shrink-0 text-[#A7F3D0] transition-transform duration-150 group-hover:scale-110 group-hover:text-white"
-                                  strokeWidth={2.2}
-                                  aria-hidden="true"
-                                />
-                              )
-                            }
-                            onClick={() => toggleUnitMut.mutate(u)}
-                          >
-                            {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                            Detail
                           </TableActionButton>
                         </div>
                       </td>
@@ -1388,40 +1325,19 @@ export default function SuperAdminPage() {
                         {u.isActive ? 'Aktif' : 'Nonaktif'}
                       </span>
                     </div>
-                    <div className="flex flex-wrap gap-2 pt-1">
+                    <div className="flex justify-end pt-1">
                       <TableActionButton
                         intent="slate"
                         icon={
-                          <Pencil
+                          <Eye
                             className="h-3.5 w-3.5 shrink-0 text-[#077A57] transition-colors group-hover:text-[#34D399]"
                             strokeWidth={2}
                             aria-hidden="true"
                           />
                         }
-                        onClick={() => openEditUnit(u)}
+                        onClick={() => setDetailUnitId(u.id)}
                       >
-                        Edit
-                      </TableActionButton>
-                      <TableActionButton
-                        intent={u.isActive ? 'dangerSoft' : 'emerald'}
-                        icon={
-                          u.isActive ? (
-                            <PowerOff
-                              className="h-3.5 w-3.5 shrink-0 text-[#B91C1C] transition-colors group-hover:text-white"
-                              strokeWidth={2}
-                              aria-hidden="true"
-                            />
-                          ) : (
-                            <Power
-                              className="h-3.5 w-3.5 shrink-0 text-[#A7F3D0] transition-colors group-hover:text-white"
-                              strokeWidth={2.2}
-                              aria-hidden="true"
-                            />
-                          )
-                        }
-                        onClick={() => toggleUnitMut.mutate(u)}
-                      >
-                        {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                        Detail
                       </TableActionButton>
                     </div>
                   </div>
@@ -2346,6 +2262,299 @@ export default function SuperAdminPage() {
             </Button>
           </div>
         </div>
+      </ModalDialog>
+
+      {/* Modal Detail Pengguna */}
+      <ModalDialog
+        open={Boolean(detailUser)}
+        onClose={() => setDetailUserId(null)}
+        title="Detail Akun Pengguna"
+        description={detailUser ? `${detailUser.name} · ${ROLE_LABELS[detailUser.role]}` : undefined}
+        className="w-[min(520px,calc(100vw-32px))]"
+      >
+        {detailUser && (
+          <div className="space-y-5 text-[14px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#FAFBFD] px-4 py-3">
+              <div className="min-w-0">
+                <div className="text-[15px] font-bold text-[#112B44]">{detailUser.name}</div>
+                <div className="break-all font-mono text-[12.5px] text-[#5B687A]">
+                  {detailUser.email}
+                </div>
+              </div>
+              <span
+                className={
+                  detailUser.isActive
+                    ? 'inline-flex items-center rounded-full border border-[#0D986E]/30 bg-[#ECFDF5] px-2.5 py-0.5 text-xs font-bold text-[#077A57]'
+                    : 'inline-flex items-center rounded-full border border-[#CBD5E1] bg-[#F1F5F9] px-2.5 py-0.5 text-xs font-bold text-[#475569]'
+                }
+              >
+                {detailUser.isActive ? 'Aktif' : 'Nonaktif'}
+              </span>
+            </div>
+
+            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-lg border border-[#EEF2F6] bg-white px-3.5 py-2.5">
+                <dt className="text-[11.5px] font-semibold uppercase tracking-wide text-[#64748B]">
+                  Peran
+                </dt>
+                <dd className="mt-0.5 font-semibold text-[#112B44]">
+                  {ROLE_LABELS[detailUser.role]}
+                </dd>
+              </div>
+              <div className="rounded-lg border border-[#EEF2F6] bg-white px-3.5 py-2.5">
+                <dt className="text-[11.5px] font-semibold uppercase tracking-wide text-[#64748B]">
+                  Dinas / Unit Kerja
+                </dt>
+                <dd className="mt-0.5 font-semibold text-[#112B44]">
+                  {unitName(detailUser.opdUnitId)}
+                </dd>
+              </div>
+              <div className="rounded-lg border border-[#EEF2F6] bg-white px-3.5 py-2.5">
+                <dt className="text-[11.5px] font-semibold uppercase tracking-wide text-[#64748B]">
+                  Nomor HP
+                </dt>
+                <dd className="mt-0.5 font-mono text-[13px] font-semibold text-[#112B44]">
+                  {detailUser.phone || 'Belum diisi'}
+                </dd>
+              </div>
+              <div className="rounded-lg border border-[#EEF2F6] bg-white px-3.5 py-2.5">
+                <dt className="text-[11.5px] font-semibold uppercase tracking-wide text-[#64748B]">
+                  Terdaftar
+                </dt>
+                <dd className="mt-0.5 text-[13px] font-medium text-[#425466]">
+                  {detailUser.createdAt ? formatWib(detailUser.createdAt) : '-'}
+                </dd>
+              </div>
+            </dl>
+
+            {detailUser.role === 'SUPER_ADMIN' ? (
+              <div className="rounded-xl border border-[#DCE3EC] bg-[#F8FAFC] px-4 py-3 text-[13px] text-[#425466]">
+                Akun Super Admin dilindungi dan tidak dapat dinonaktifkan atau direset sandi dari daftar pengguna.
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E2E8F0] pt-4">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const target = detailUser;
+                    setDetailUserId(null);
+                    openEditUser(target);
+                  }}
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Edit</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    const target = detailUser;
+                    setDetailUserId(null);
+                    setConfirmResetUser(target);
+                  }}
+                >
+                  <KeyRound className="h-3.5 w-3.5 text-[#B45309]" aria-hidden="true" />
+                  <span>Reset Sandi</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant={detailUser.isActive ? 'dangerOutline' : 'emerald'}
+                  isLoading={toggleUserMut.isPending}
+                  onClick={() => toggleUserMut.mutate(detailUser)}
+                >
+                  {detailUser.isActive ? (
+                    <PowerOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <Power className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{detailUser.isActive ? 'Nonaktifkan' : 'Aktifkan'}</span>
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </ModalDialog>
+
+      {/* Modal Detail Dinas / Unit Kerja */}
+      <ModalDialog
+        open={Boolean(detailUnit)}
+        onClose={() => setDetailUnitId(null)}
+        title="Detail Dinas / Unit Kerja"
+        description={detailUnit ? `${detailUnit.code} · ${detailUnit.level}` : undefined}
+        className="w-[min(540px,calc(100vw-32px))]"
+      >
+        {detailUnit && (() => {
+          const activeReportsCount = detailUnit.activeReportsCount ?? 0;
+          const completedReportsCount =
+            detailUnit.completedReportsCount ??
+            Math.max(0, (detailUnit.reportsCount ?? 0) - activeReportsCount);
+          const canDeleteUnit = activeReportsCount === 0;
+
+          return (
+            <div className="space-y-5 text-[14px]">
+              <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-[#FAFBFD] px-4 py-3.5">
+                <div className="min-w-0 space-y-1">
+                  <div className="text-[15.5px] font-bold text-[#112B44]">{detailUnit.name}</div>
+                  <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[#5B687A]">
+                    <span className="rounded bg-[#EBF1F6] px-2 py-0.5 font-mono font-bold text-[#112B44]">
+                      {detailUnit.code}
+                    </span>
+                    <span>Tingkat: {detailUnit.level}</span>
+                  </div>
+                </div>
+                <span
+                  className={
+                    detailUnit.isActive
+                      ? 'inline-flex items-center rounded-full border border-[#0D986E]/30 bg-[#ECFDF5] px-2.5 py-0.5 text-xs font-bold text-[#077A57]'
+                      : 'inline-flex items-center rounded-full border border-[#CBD5E1] bg-[#F1F5F9] px-2.5 py-0.5 text-xs font-bold text-[#475569]'
+                  }
+                >
+                  {detailUnit.isActive ? 'Aktif' : 'Nonaktif'}
+                </span>
+              </div>
+
+              {detailUnit.description && (
+                <p className="m-0 text-[13.5px] leading-relaxed text-[#425466]">
+                  {detailUnit.description}
+                </p>
+              )}
+
+              <div className="grid grid-cols-3 gap-2.5 tabular-nums">
+                <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-center">
+                  <div className="font-display text-xl font-extrabold text-[#112B44]">
+                    {detailUnit.usersCount ?? 0}
+                  </div>
+                  <div className="mt-0.5 text-[11.5px] font-medium text-[#64748B]">
+                    Akun Terhubung
+                  </div>
+                </div>
+                <div
+                  className={
+                    activeReportsCount > 0
+                      ? 'rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-3 text-center'
+                      : 'rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-3 py-3 text-center'
+                  }
+                >
+                  <div
+                    className={
+                      activeReportsCount > 0
+                        ? 'font-display text-xl font-extrabold text-[#B45309]'
+                        : 'font-display text-xl font-extrabold text-[#077A57]'
+                    }
+                  >
+                    {activeReportsCount}
+                  </div>
+                  <div className="mt-0.5 text-[11.5px] font-medium text-[#64748B]">
+                    Belum Selesai
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-3 text-center">
+                  <div className="font-display text-xl font-extrabold text-[#077A57]">
+                    {completedReportsCount}
+                  </div>
+                  <div className="mt-0.5 text-[11.5px] font-medium text-[#64748B]">
+                    Sudah Selesai
+                  </div>
+                </div>
+              </div>
+
+              {canDeleteUnit ? (
+                <div className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] px-4 py-3 text-[13px] text-[#065F46]">
+                  Seluruh laporan pada dinas ini sudah terselesaikan. Dinas memenuhi syarat untuk dihapus jika sudah tidak beroperasi.
+                </div>
+              ) : (
+                <div className="flex items-start gap-2.5 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-4 py-3 text-[13px] text-[#92400E]">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" aria-hidden="true" />
+                  <span>
+                    Dinas ini belum dapat dihapus karena masih memiliki{' '}
+                    <strong className="text-[#112B44]">{activeReportsCount} laporan yang belum selesai</strong>.
+                    Selesaikan atau alihkan semua laporan aktif terlebih dahulu.
+                  </span>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-4">
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={!canDeleteUnit}
+                  title={
+                    canDeleteUnit
+                      ? 'Hapus dinas ini dari pengelolaan aktif'
+                      : `Tidak dapat dihapus karena masih ada ${activeReportsCount} laporan belum selesai`
+                  }
+                  onClick={() => setConfirmDeleteUnit(detailUnit)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Hapus Dinas</span>
+                </Button>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const target = detailUnit;
+                      setDetailUnitId(null);
+                      openEditUnit(target);
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Edit</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={detailUnit.isActive ? 'dangerOutline' : 'emerald'}
+                    isLoading={toggleUnitMut.isPending}
+                    onClick={() => toggleUnitMut.mutate(detailUnit)}
+                  >
+                    {detailUnit.isActive ? (
+                      <PowerOff className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Power className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{detailUnit.isActive ? 'Nonaktifkan' : 'Aktifkan'}</span>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      </ModalDialog>
+
+      {/* Confirm Delete Unit Modal */}
+      <ModalDialog
+        open={Boolean(confirmDeleteUnit)}
+        onClose={() => setConfirmDeleteUnit(null)}
+        title="Konfirmasi Hapus Dinas / Unit"
+        description={
+          confirmDeleteUnit
+            ? `Hapus ${confirmDeleteUnit.name} (${confirmDeleteUnit.code}) dari daftar dinas aktif.`
+            : undefined
+        }
+      >
+        {confirmDeleteUnit && (
+          <div className="space-y-4 text-[14px] text-[#425466]">
+            <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3.5 text-[13.5px] text-[#991B1B]">
+              Dinas <strong className="text-[#112B44]">{confirmDeleteUnit.name}</strong> akan
+              dihapus secara lembut (arsip) dari daftar pengelolaan aktif dan tidak lagi menerima
+              laporan baru. Riwayat laporan yang sudah selesai dan catatan audit tetap tersimpan aman.
+            </div>
+            <div className="flex justify-end gap-2.5 pt-1">
+              <Button variant="outline" onClick={() => setConfirmDeleteUnit(null)}>
+                Batal
+              </Button>
+              <Button
+                variant="danger"
+                isLoading={deleteUnitMut.isPending}
+                onClick={() => deleteUnitMut.mutate(confirmDeleteUnit)}
+              >
+                Ya, Hapus Dinas
+              </Button>
+            </div>
+          </div>
+        )}
       </ModalDialog>
 
       {/* Confirm Reset Password Modal */}

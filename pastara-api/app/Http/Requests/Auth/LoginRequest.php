@@ -18,7 +18,7 @@ class LoginRequest extends FormRequest
         $rawEmail = $this->input('email');
         if (is_string($rawEmail)) {
             $this->merge([
-                'email' => strtolower(trim($rawEmail)),
+                'email' => trim($rawEmail),
             ]);
         }
     }

@@ -301,6 +301,40 @@ export default function TicketDetailPage() {
               geotagToleranceMeters={report.geotagToleranceMeters}
             />
 
+            {/* Field Progress Photos (uploaded by officer during IN_PROGRESS) */}
+            {(() => {
+              const progressPhotos = report.photos.filter((p) => p.type === 'PROGRESS');
+              if (progressPhotos.length === 0) return null;
+              return (
+                <div className="space-y-2.5">
+                  <h2 className="font-display text-xs font-bold uppercase tracking-wider text-[#64748B]">
+                    Dokumentasi Progres Lapangan ({progressPhotos.length})
+                  </h2>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {progressPhotos.map((photo, idx) => (
+                      <a
+                        key={photo.id}
+                        href={photo.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="group relative aspect-[16/10] overflow-clip rounded-xl border border-[#DDE5EE] bg-[#F4F7FA]"
+                      >
+                        <img
+                          src={photo.url}
+                          alt={`Foto progres lapangan ${idx + 1}`}
+                          loading="lazy"
+                          className="block h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                        />
+                        <span className="absolute bottom-2 left-2 rounded bg-[#112B44]/85 px-2 py-0.5 text-[11px] font-semibold text-white">
+                          Progres {idx + 1}
+                        </span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Description & Officer Note */}
             <div className="space-y-5 pt-2">
               <div className="space-y-1.5">

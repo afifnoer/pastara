@@ -25,7 +25,7 @@ import { Skeleton, Textarea } from '@/components/ui/Input';
 import { ModalDialog } from '@/components/ui/ModalDialog';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useToast } from '@/components/ui/Toast';
-import type { StatusGroupKey } from '@/config/statuses';
+import { buildStatusGroupCounts, type StatusGroupKey } from '@/config/statuses';
 import { useAuth } from '@/context/AuthContext';
 import { validatePhotoFiles } from '@/lib/fileUpload';
 import { isLiveApiMode } from '@/services/httpClient';
@@ -244,6 +244,11 @@ export default function PetugasPage() {
         ? activeTasks
         : allAssigned;
 
+  const serverStatusCounts = useMemo(
+    () => buildStatusGroupCounts(overviewQuery.data?.countsByStatus, overviewQuery.data?.totalReports),
+    [overviewQuery.data?.countsByStatus, overviewQuery.data?.totalReports],
+  );
+
   const serverMode: ReportsTableServerMode | undefined = isServerTab
     ? {
         meta: officerTabQuery.data?.meta ?? {
@@ -257,6 +262,7 @@ export default function PetugasPage() {
         sortBy: serverSort,
         pageSize: serverPageSize,
         isLoading: officerTabQuery.isFetching,
+        statusCounts: serverStatusCounts,
         onSearchChange: (nextQ) => {
           setServerSearch(nextQ);
           setServerPage(1);

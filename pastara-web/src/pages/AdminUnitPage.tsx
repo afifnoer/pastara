@@ -28,7 +28,7 @@ import { ModalDialog } from '@/components/ui/ModalDialog';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { TabsBar } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
-import { REJECTION_REASONS, type StatusGroupKey } from '@/config/statuses';
+import { REJECTION_REASONS, buildStatusGroupCounts, type StatusGroupKey } from '@/config/statuses';
 import { useAuth } from '@/context/AuthContext';
 import { validateDocumentFile } from '@/lib/fileUpload';
 import { isLiveApiMode } from '@/services/httpClient';
@@ -393,6 +393,11 @@ export default function AdminUnitPage() {
     setServerPage(1);
   };
 
+  const serverStatusCounts = useMemo(
+    () => buildStatusGroupCounts(overviewQuery.data?.countsByStatus, overviewQuery.data?.totalReports),
+    [overviewQuery.data?.countsByStatus, overviewQuery.data?.totalReports],
+  );
+
   const serverMode: ReportsTableServerMode | undefined = isServerTableTab
     ? {
         meta: unitTabQuery.data?.meta ?? {
@@ -406,6 +411,7 @@ export default function AdminUnitPage() {
         sortBy: serverSort,
         pageSize: serverPageSize,
         isLoading: unitTabQuery.isFetching,
+        statusCounts: serverStatusCounts,
         onSearchChange: (nextQ) => {
           setServerSearch(nextQ);
           setServerPage(1);
