@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -26,6 +26,7 @@ import { SlaCountdown } from '@/components/tickets/SlaCountdown';
 import { getCategoryColor } from '@/config/categoryColors';
 import { STATUS_CONFIG } from '@/config/statuses';
 import { useAuth } from '@/context/AuthContext';
+import { buildTicketLinkState } from '@/lib/navigation';
 import { pastaraService } from '@/services/pastaraService';
 import { PastaraApiError, type TicketStatus } from '@/types/pastara';
 
@@ -50,6 +51,7 @@ export default function PublicPortalPage() {
   const { user } = useAuth();
   const { notify } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -882,6 +884,7 @@ export default function PublicPortalPage() {
                 </Button>
                 <Link
                   to={`/tiket/${selectedReport.ticketCode}`}
+                  state={buildTicketLinkState(location)}
                   className="inline-flex min-h-[44px] items-center rounded-lg bg-[#112B44] px-4 text-sm font-semibold text-white no-underline transition-colors hover:bg-[#1A3D5F]"
                 >
                   Lihat Detail

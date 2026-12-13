@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   BookmarkCheck,
@@ -28,12 +28,15 @@ import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useToast } from '@/components/ui/Toast';
 import { countReportsByStatusGroup, type StatusGroupKey } from '@/config/statuses';
 import { useAuth } from '@/context/AuthContext';
+import { buildTicketLinkState, useTabSearchParam } from '@/lib/navigation';
 import { formatWib } from '@/lib/sla';
 import { isLiveApiMode } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
 import { PastaraApiError, type BackendStatusGroup } from '@/types/pastara';
 
-type WargaTab = 'dashboard' | 'own' | 'watched' | 'all';
+const WARGA_TABS = ['dashboard', 'own', 'watched', 'all'] as const;
+
+type WargaTab = (typeof WARGA_TABS)[number];
 
 const TAB_META: Record<WargaTab, { title: string; subtitle: string }> = {
   dashboard: {
@@ -59,9 +62,10 @@ const TAB_META: Record<WargaTab, { title: string; subtitle: string }> = {
 export default function WargaDashboardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const { notify } = useToast();
-  const [tab, setTab] = useState<WargaTab>('dashboard');
+  const [tab, setTab] = useTabSearchParam(WARGA_TABS, 'dashboard');
   const [drillFilter, setDrillFilter] = useState<StatusGroupKey>('ALL');
   const [tableKey, setTableKey] = useState(0);
   const [serverSearch, setServerSearch] = useState('');
@@ -283,7 +287,11 @@ export default function WargaDashboardPage() {
               <Button
                 size="sm"
                 variant="emerald"
-                onClick={() => navigate(`/tiket/${pendingSignOffTickets[0].ticketCode}`)}
+                onClick={() =>
+                  navigate(`/tiket/${pendingSignOffTickets[0].ticketCode}`, {
+                    state: buildTicketLinkState(location),
+                  })
+                }
               >
                 <span>Periksa Sekarang</span>
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
@@ -322,8 +330,12 @@ export default function WargaDashboardPage() {
                 </Button>
               }
               onSelectStatusGroup={handleDrillDown}
-              onSelectMapReport={(report) => navigate(`/tiket/${report.ticketCode}`)}
-              onSelectMapTicketCode={(ticketCode) => navigate(`/tiket/${ticketCode}`)}
+              onSelectMapReport={(report) =>
+                navigate(`/tiket/${report.ticketCode}`, { state: buildTicketLinkState(location) })
+              }
+              onSelectMapTicketCode={(ticketCode) =>
+                navigate(`/tiket/${ticketCode}`, { state: buildTicketLinkState(location) })
+              }
             />
 
             {/* Recent Reports Quick-Action Card */}
@@ -386,7 +398,11 @@ export default function WargaDashboardPage() {
                                   aria-hidden="true"
                                 />
                               }
-                              onClick={() => navigate(`/tiket/${report.ticketCode}`)}
+                              onClick={() =>
+                                navigate(`/tiket/${report.ticketCode}`, {
+                                  state: buildTicketLinkState(location),
+                                })
+                              }
                             >
                               Konfirmasi
                             </TableActionButton>
@@ -429,7 +445,11 @@ export default function WargaDashboardPage() {
                           aria-hidden="true"
                         />
                       }
-                      onClick={() => navigate(`/tiket/${report.ticketCode}`)}
+                      onClick={() =>
+                        navigate(`/tiket/${report.ticketCode}`, {
+                          state: buildTicketLinkState(location),
+                        })
+                      }
                     >
                       Konfirmasi
                     </TableActionButton>

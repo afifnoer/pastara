@@ -31,6 +31,7 @@ import { useToast } from '@/components/ui/Toast';
 import { REJECTION_REASONS, buildStatusGroupCounts, type StatusGroupKey } from '@/config/statuses';
 import { useAuth } from '@/context/AuthContext';
 import { validateDocumentFile } from '@/lib/fileUpload';
+import { useTabSearchParam } from '@/lib/navigation';
 import { isLiveApiMode } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
 import {
@@ -40,16 +41,19 @@ import {
   type UnitInboxTab,
 } from '@/types/pastara';
 
-type AdminNavTab =
-  | 'dashboard'
-  | 'all'
-  | 'verify'
-  | 'progress'
-  | 'apbd'
-  | 'signoff'
-  | 'disputed'
-  | 'closed'
-  | 'rejected';
+const ADMIN_NAV_TABS = [
+  'dashboard',
+  'all',
+  'verify',
+  'progress',
+  'apbd',
+  'signoff',
+  'disputed',
+  'closed',
+  'rejected',
+] as const;
+
+type AdminNavTab = (typeof ADMIN_NAV_TABS)[number];
 
 type DispositionAction = 'track1' | 'apbd' | 'reroute' | 'reject';
 
@@ -108,7 +112,7 @@ export default function AdminUnitPage() {
   const jakartaDate = useMemo(() => getJakartaDateInfo(), []);
   const liveMode = isLiveApiMode();
 
-  const [navTab, setNavTab] = useState<AdminNavTab>('dashboard');
+  const [navTab, setNavTab] = useTabSearchParam(ADMIN_NAV_TABS, 'dashboard');
   const [managedReportId, setManagedReportId] = useState<string | null>(null);
   const [actionTab, setActionTab] = useState<DispositionAction>('track1');
 
