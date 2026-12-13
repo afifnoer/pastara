@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -10,6 +10,7 @@ import {
   Droplets,
   GraduationCap,
   Lamp,
+  Loader2,
   Lock,
   Route,
   ShieldAlert,
@@ -24,6 +25,10 @@ import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useToast } from '@/components/ui/Toast';
 import { isWithinCilacapBounds } from '@/config/regions';
 import { validatePhotoFiles } from '@/lib/fileUpload';
+import {
+  formatAccuracyMeters,
+  resolveRegionFromCoordinates,
+} from '@/lib/locationResolver';
 import { sanitizePublicText } from '@/lib/piiSanitizer';
 import { isLiveApiMode } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
@@ -73,6 +78,12 @@ export default function CreateReportPage() {
   const [photos, setPhotos] = useState<PhotoUploadItem[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
   const [checkingNearby, setCheckingNearby] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
+  const [isResolvingRegion, setIsResolvingRegion] = useState(false);
+  const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
+  const [pickZoom, setPickZoom] = useState<number>(13);
+  const [detectedLocationNote, setDetectedLocationNote] = useState<string | null>(null);
+  const geocodeAbortRef = useRef<AbortController | null>(null);
 
   const [nearbyMatches, setNearbyMatches] = useState<NearbyMatch[]>([]);
   const [softModalOpen, setSoftModalOpen] = useState(false);
@@ -201,7 +212,94 @@ export default function CreateReportPage() {
     },
   });
 
+  useEffect(() => {
+    return () => {
+      geocodeAbortRef.current?.abort();
+    };
+  }, []);
+
+  const syncRegionFromCoords = useCallback(
+    async (
+      lat: number,
+      lng: number,
+      options?: { accuracy?: number | null; fromGps?: boolean },
+    ) => {
+      if (districts.length === 0) return;
+
+      geocodeAbortRef.current?.abort();
+      const controller = new AbortController();
+      geocodeAbortRef.current = controller;
+      setIsResolvingRegion(true);
+
+      try {
+        const resolved = await resolveRegionFromCoordinates(
+          lat,
+          lng,
+          districts,
+          villages,
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+
+        if (resolved.district) {
+          setDistrictId(resolved.district.id);
+          if (resolved.village) {
+            setVillageId(resolved.village.id);
+          }
+        }
+
+        const accuracy = options?.accuracy ?? null;
+        const notes: string[] = [];
+
+        if (options?.fromGps && accuracy !== null) {
+          if (accuracy > 500) {
+            notes.push(
+              `Akurasi perangkat rendah (${formatAccuracyMeters(accuracy)}, kemungkinan berbasis jaringan/Wi-Fi) — geser pin di peta bila posisi belum tepat.`,
+            );
+          } else {
+            notes.push(`Akurasi lokasi perangkat: ${formatAccuracyMeters(accuracy)}.`);
+          }
+        }
+
+        if (resolved.district) {
+          if (resolved.villageMatchedBy === 'fallback_first' && resolved.detectedAreaLabel) {
+            notes.push(
+              `Area terdeteksi di Kec. ${resolved.district.name}: ${resolved.detectedAreaLabel} (belum ada di daftar desa; silakan pilih desa terdekat).`,
+            );
+          } else if (resolved.village) {
+            notes.push(
+              `Wilayah disesuaikan ke ${resolved.village.name}, Kec. ${resolved.district.name}.`,
+            );
+          }
+        }
+
+        setDetectedLocationNote(notes.length > 0 ? notes.join(' ') : null);
+
+        if (options?.fromGps) {
+          if (resolved.district && resolved.village) {
+            notify(
+              `Lokasi diperbarui ke ${resolved.village.name}, Kec. ${resolved.district.name}.`,
+              'success',
+            );
+          } else {
+            notify('Titik peta diperbarui sesuai lokasi perangkat Anda.', 'success');
+          }
+        }
+      } finally {
+        if (geocodeAbortRef.current === controller) {
+          setIsResolvingRegion(false);
+        }
+      }
+    },
+    [districts, villages, notify],
+  );
+
   const handleDistrictChange = (newDistrictId: string) => {
+    geocodeAbortRef.current?.abort();
+    setIsResolvingRegion(false);
+    setLocationAccuracy(null);
+    setDetectedLocationNote(null);
+    setPickZoom(13);
     setDistrictId(newDistrictId);
     const d = districts.find((x) => x.id === newDistrictId);
     if (d) setCoords({ lat: d.lat, lng: d.lng });
@@ -209,24 +307,98 @@ export default function CreateReportPage() {
     if (firstVillage) setVillageId(firstVillage.id);
   };
 
-  const handleLocateMe = () => {
+  const handleMapPickLocation = useCallback(
+    (nextCoords: { lat: number; lng: number }) => {
+      setCoords(nextCoords);
+      setLocationAccuracy(null);
+      setPickZoom(13);
+      if (isWithinCilacapBounds(nextCoords.lat, nextCoords.lng)) {
+        void syncRegionFromCoords(nextCoords.lat, nextCoords.lng, { fromGps: false });
+      }
+    },
+    [syncRegionFromCoords],
+  );
+
+  const handleLocateMe = async () => {
     if (!navigator.geolocation) {
       notify('Peramban tidak mendukung deteksi lokasi. Pilih titik langsung pada peta.', 'info');
       return;
     }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        const lat = Number(pos.coords.latitude.toFixed(5));
-        const lng = Number(pos.coords.longitude.toFixed(5));
-        if (isWithinCilacapBounds(lat, lng)) {
-          setCoords({ lat, lng });
-          notify('Titik peta diperbarui sesuai lokasi perangkat Anda.', 'success');
+
+    const requestPosition = (opts: PositionOptions) =>
+      new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(resolve, reject, opts);
+      });
+
+    setIsLocating(true);
+    setFormError(null);
+    try {
+      let pos: GeolocationPosition;
+      try {
+        pos = await requestPosition({
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: 15000,
+        });
+      } catch (err) {
+        const geoErr = err as GeolocationPositionError | undefined;
+        // Retry once with standard accuracy when high-accuracy GPS times out indoors
+        if (geoErr?.code === 3) {
+          pos = await requestPosition({
+            enableHighAccuracy: false,
+            maximumAge: 30000,
+            timeout: 8000,
+          });
         } else {
-          notify('Lokasi perangkat di luar Kabupaten Cilacap. Geser pin manual di peta.', 'info');
+          throw err;
         }
-      },
-      () => notify('Izin lokasi ditolak. Klik atau geser pin langsung di peta.', 'info'),
-    );
+      }
+
+      const lat = Number(pos.coords.latitude.toFixed(6));
+      const lng = Number(pos.coords.longitude.toFixed(6));
+      const accuracy = Number.isFinite(pos.coords.accuracy)
+        ? Math.round(pos.coords.accuracy)
+        : null;
+
+      if (isWithinCilacapBounds(lat, lng)) {
+        setCoords({ lat, lng });
+        setLocationAccuracy(accuracy);
+        setPickZoom(15);
+        await syncRegionFromCoords(lat, lng, { accuracy, fromGps: true });
+      } else {
+        setLocationAccuracy(null);
+        const accSuffix = accuracy !== null ? `, ${formatAccuracyMeters(accuracy)}` : '';
+        setDetectedLocationNote(
+          `Lokasi perangkat terdeteksi di luar Kabupaten Cilacap (${lat}, ${lng}${accSuffix}). Silakan pilih kecamatan atau geser pin manual di peta.`,
+        );
+        notify(
+          'Lokasi perangkat terdeteksi di luar Kabupaten Cilacap. Geser pin manual di peta.',
+          'info',
+        );
+      }
+    } catch (err) {
+      const geoErr = err as GeolocationPositionError | undefined;
+      if (geoErr?.code === 1) {
+        notify(
+          'Izin lokasi ditolak di peramban. Aktifkan izin lokasi atau klik/geser pin langsung di peta.',
+          'info',
+        );
+      } else if (geoErr?.code === 2) {
+        notify(
+          'Lokasi perangkat tidak tersedia saat ini. Klik atau geser pin langsung di peta.',
+          'info',
+        );
+      } else if (geoErr?.code === 3) {
+        notify(
+          'Waktu pencarian lokasi habis. Coba lagi atau klik/geser pin langsung di peta.',
+          'info',
+        );
+      } else {
+        notify('Gagal mendeteksi lokasi perangkat. Klik atau geser pin langsung di peta.', 'info');
+      }
+    } finally {
+      setIsLocating(false);
+    }
   };
 
   const handleStepNext = async () => {
@@ -545,18 +717,50 @@ export default function CreateReportPage() {
                 <span className="font-mono font-bold text-[#112B44] tabular-nums">
                   {coords.lat}, {coords.lng}
                 </span>
+                {locationAccuracy !== null && (
+                  <span className="ml-1 font-mono text-xs font-semibold text-[#077A57]">
+                    · {formatAccuracyMeters(locationAccuracy)}
+                  </span>
+                )}
                 )
               </span>
-              <Button size="sm" variant="outline" onClick={handleLocateMe}>
+              <Button
+                size="sm"
+                variant="outline"
+                isLoading={isLocating}
+                onClick={() => void handleLocateMe()}
+              >
                 <Crosshair className="h-4 w-4" />
                 <span>Gunakan Lokasi Saya</span>
               </Button>
             </div>
 
+            {(isResolvingRegion || detectedLocationNote) && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-start gap-2 rounded-lg border border-[#DCE3EC] bg-[#FAFBFD] px-3.5 py-2.5 text-xs leading-relaxed text-[#425466]"
+              >
+                {isResolvingRegion ? (
+                  <>
+                    <Loader2
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin text-[#077A57]"
+                      aria-hidden="true"
+                    />
+                    <span>Menyesuaikan kecamatan dan desa/kelurahan berdasarkan titik lokasi...</span>
+                  </>
+                ) : (
+                  <span>{detectedLocationNote}</span>
+                )}
+              </div>
+            )}
+
             <div className="h-80 overflow-clip rounded-xl border border-[#DDE5EE]">
               <CilacapMap
                 pickLocation={coords}
-                onPickLocation={setCoords}
+                onPickLocation={handleMapPickLocation}
+                accuracyMeters={locationAccuracy}
+                pickZoom={pickZoom}
                 center={[coords.lat, coords.lng]}
                 zoom={13}
                 className="h-80 min-h-[320px]"
