@@ -80,12 +80,31 @@ it('BE-ALIGN-01: returns district coordinates and category short_name in referen
             'type' => 'district',
             'code' => '33.01.99',
             'name' => 'Kecamatan Uji Baru',
-            'latitude' => -7.55,
+            'latitude' => -7.62,
             'longitude' => 109.05,
         ]);
     $createdDist->assertStatus(201)
-        ->assertJsonPath('data.latitude', -7.55)
+        ->assertJsonPath('data.latitude', -7.62)
         ->assertJsonPath('data.longitude', 109.05);
+
+    // Ajibarang (Banyumas) falls inside the rectangular bounding box but outside Cilacap polygon -> 422
+    $this->actingAs($superAdmin, 'sanctum')
+        ->postJson('/api/v1/admin/locations', [
+            'type' => 'district',
+            'code' => '33.01.98',
+            'name' => 'Luar Cilacap',
+            'latitude' => -7.4087,
+            'longitude' => 109.0801,
+        ])
+        ->assertStatus(422)
+        ->assertJsonStructure(['error' => ['fields' => ['latitude']]]);
+
+    $citizen = User::where('role', UserRole::WARGA)->firstOrFail();
+    $categoryId = (int) Category::firstOrFail()->id;
+    $this->actingAs($citizen, 'sanctum')
+        ->getJson("/api/v1/reports/nearby?category_id={$categoryId}&latitude=-7.4087&longitude=109.0801")
+        ->assertStatus(422)
+        ->assertJsonStructure(['error' => ['fields' => ['latitude']]]);
 
     $distId = $createdDist->json('data.id');
     $this->actingAs($superAdmin, 'sanctum')

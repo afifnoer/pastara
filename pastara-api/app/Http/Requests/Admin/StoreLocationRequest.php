@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Requests\Admin;
 
 use App\Enums\UserRole;
+use App\Support\CilacapBoundary;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class StoreLocationRequest extends FormRequest
 {
@@ -56,6 +58,26 @@ class StoreLocationRequest extends FormRequest
                 Rule::exists('opd_units', 'id')->where('is_active', true),
             ],
             'village_type' => ['required_if:type,village', 'nullable', 'string', Rule::in(['DESA', 'KELURAHAN'])],
+        ];
+    }
+
+    /**
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                if ($validator->errors()->has('latitude') || $validator->errors()->has('longitude')) {
+                    return;
+                }
+
+                $lat = $this->input('latitude');
+                $lng = $this->input('longitude');
+                if ($lat !== null && $lng !== null && is_numeric($lat) && is_numeric($lng) && ! CilacapBoundary::contains((float) $lat, (float) $lng)) {
+                    $validator->errors()->add('latitude', CilacapBoundary::OUT_OF_BOUNDS_MESSAGE);
+                }
+            },
         ];
     }
 

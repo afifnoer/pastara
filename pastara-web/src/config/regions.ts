@@ -1,3 +1,4 @@
+import { isPointInCilacapPolygon } from '@/config/cilacapBoundary';
 import type { District, Village } from '@/types/pastara';
 
 /**
@@ -12,13 +13,24 @@ export const CILACAP_BOUNDS = {
   defaultZoom: 10,
 };
 
+/**
+ * Checks whether a coordinate lies within Kabupaten Cilacap using fast bounding-box
+ * rejection followed by deterministic Ray-Casting against the official OSM boundary polygon.
+ * Synchronized bit-for-bit with backend `App\Support\CilacapBoundary::contains()`.
+ */
 export function isWithinCilacapBounds(lat: number, lng: number): boolean {
-  return (
-    lat >= CILACAP_BOUNDS.minLat &&
-    lat <= CILACAP_BOUNDS.maxLat &&
-    lng >= CILACAP_BOUNDS.minLng &&
-    lng <= CILACAP_BOUNDS.maxLng
-  );
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < CILACAP_BOUNDS.minLat ||
+    lat > CILACAP_BOUNDS.maxLat ||
+    lng < CILACAP_BOUNDS.minLng ||
+    lng > CILACAP_BOUNDS.maxLng
+  ) {
+    return false;
+  }
+
+  return isPointInCilacapPolygon(lat, lng);
 }
 
 /**

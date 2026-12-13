@@ -21,6 +21,7 @@ use App\Models\OpdUnit;
 use App\Models\Report;
 use App\Models\User;
 use App\Models\Village;
+use App\Support\CilacapBoundary;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
@@ -96,13 +97,9 @@ class ReportStateMachineService
 
         $lat = (float) $payload['latitude'];
         $lng = (float) $payload['longitude'];
-        $bounds = config('pastara.cilacap');
-        if (
-            $lat < (float) $bounds['min_lat'] || $lat > (float) $bounds['max_lat']
-            || $lng < (float) $bounds['min_lng'] || $lng > (float) $bounds['max_lng']
-        ) {
+        if (! CilacapBoundary::contains($lat, $lng)) {
             throw ValidationException::withMessages([
-                'latitude' => ['Koordinat laporan harus berada di dalam wilayah Kabupaten Cilacap.'],
+                'latitude' => [CilacapBoundary::OUT_OF_BOUNDS_MESSAGE],
             ]);
         }
 
