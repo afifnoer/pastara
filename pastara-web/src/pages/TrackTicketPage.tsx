@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight,
@@ -20,6 +20,7 @@ import { Input, Skeleton } from '@/components/ui/Input';
 import { StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/cn';
+import { buildTicketLinkState } from '@/lib/navigation';
 import { isLiveApiMode } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
 import { PastaraApiError } from '@/types/pastara';
@@ -93,6 +94,7 @@ const TRACKING_FAQ = [
 export default function TrackTicketPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const initialToken = (searchParams.get('token') ?? '').trim().toUpperCase();
 
@@ -148,7 +150,9 @@ export default function TrackTicketPage() {
       }
       const tokenVal = needsToken ? secretToken.trim().toUpperCase() : '';
       const query = tokenVal ? `?token=${encodeURIComponent(tokenVal)}` : '';
-      navigate(`/tiket/${res.report.ticketCode}${query}`);
+      navigate(`/tiket/${res.report.ticketCode}${query}`, {
+        state: buildTicketLinkState(location),
+      });
     } catch (err) {
       setError(
         err instanceof PastaraApiError
@@ -463,6 +467,7 @@ export default function TrackTicketPage() {
                     <Link
                       key={report.id}
                       to={`/tiket/${report.ticketCode}`}
+                      state={buildTicketLinkState(location)}
                       className="block px-5 py-3.5 no-underline transition-colors hover:bg-[#F8FAFC]"
                     >
                       <div className="flex items-center justify-between gap-2">

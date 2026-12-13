@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Building2,
@@ -27,6 +27,7 @@ import { SlaCountdown } from '@/components/tickets/SlaCountdown';
 import { TicketLifecycleBar } from '@/components/tickets/TicketLifecycleBar';
 import { useAuth } from '@/context/AuthContext';
 import { validatePhotoFiles } from '@/lib/fileUpload';
+import { resolveTicketBackNavigation } from '@/lib/navigation';
 import { maskCitizenName } from '@/lib/piiSanitizer';
 import { formatWib } from '@/lib/sla';
 import { isLiveApiMode } from '@/services/httpClient';
@@ -36,7 +37,9 @@ import { cn } from '@/lib/cn';
 
 export default function TicketDetailPage() {
   const { code = '' } = useParams();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
+  const backNav = resolveTicketBackNavigation(location.state);
   const secretToken = searchParams.get('token') ?? undefined;
   const { user } = useAuth();
   const { notify } = useToast();
@@ -235,11 +238,11 @@ export default function TicketDetailPage() {
         {/* Top Breadcrumb Bar */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <Link
-            to="/peta"
+            to={backNav.to}
             className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-[#DDE5EE] bg-white px-3.5 text-sm font-semibold text-[#112B44] hover:bg-[#EBF1F6] no-underline transition-colors"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            <span>Kembali ke Peta Cilacap</span>
+            <span>{backNav.label}</span>
           </Link>
           <span className="rounded-lg border border-[#DDE5EE] bg-white px-3.5 py-2 font-mono text-sm font-bold text-[#112B44] tabular-nums">
             {report.ticketCode}
