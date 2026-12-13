@@ -579,9 +579,23 @@ export default function PublicPortalPage() {
             <EmptyState
               icon={<MapPin className="h-5 w-5" />}
               title="Gagal memuat daftar laporan"
-              description="Periksa koneksi Anda lalu coba muat ulang halaman."
+              description={
+                reportsQuery.error instanceof PastaraApiError
+                  ? reportsQuery.error.message
+                  : 'Periksa koneksi Anda lalu coba muat ulang halaman.'
+              }
               action={
-                <Button variant="outline" size="sm" onClick={() => void reportsQuery.refetch()}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    void reportsQuery.refetch();
+                    void baseMarkersQuery.refetch();
+                    if (categoryId !== 'ALL') {
+                      void markersQuery.refetch();
+                    }
+                  }}
+                >
                   Muat Ulang
                 </Button>
               }

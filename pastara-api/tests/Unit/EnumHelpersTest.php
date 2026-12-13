@@ -44,7 +44,17 @@ it('provides accurate cases and helper outputs for all 11 enums', function (): v
         ->and(ReportStatus::REOPENED_BY_AUDIT->isSlaRunning())->toBeTrue()
         ->and(ReportStatus::PENDING_CITIZEN_SIGN_OFF->isSlaRunning())->toBeFalse()
         ->and(ReportStatus::PENDING_CITIZEN_SIGN_OFF->label())->toBe('Menunggu Konfirmasi Warga')
-        ->and(ReportStatus::VERIFIED_CLOSED->badgeColor())->toBe('emerald');
+        ->and(ReportStatus::VERIFIED_CLOSED->badgeColor())->toBe('emerald')
+        ->and(ReportStatus::groupNames())->toContain('active')
+        ->and(ReportStatus::statusesForGroup('active'))->toEqualCanonicalizing([
+            ReportStatus::SUBMITTED->value,
+            ReportStatus::ROUTED_TO_UNIT->value,
+            ReportStatus::BUDGET_SCHEDULED->value,
+            ReportStatus::IN_PROGRESS->value,
+            ReportStatus::PENDING_CITIZEN_SIGN_OFF->value,
+            ReportStatus::DISPUTED->value,
+            ReportStatus::REOPENED_BY_AUDIT->value,
+        ]);
 
     expect(SlaZone::cases())->toHaveCount(6)
         ->and(SlaZone::YELLOW->label())->toBe('Zona Kuning');

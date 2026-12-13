@@ -166,6 +166,22 @@ it('BE-ALIGN-03 and BE-ALIGN-06: supports has_after_photo, before/after card URL
         expect($doneStatuses)->toContain($item['status']);
     }
 
+    // 2b. status_group=active returns only non-final statuses on reports and map-markers (/peta default)
+    $activeStatuses = ReportStatus::statusesForGroup('active');
+    $activeReportsRes = $this->getJson('/api/v1/public/reports?status_group=active&sort=latest&page=1&per_page=20');
+    $activeReportsRes->assertStatus(200);
+    expect($activeReportsRes->json('data'))->not->toBeEmpty();
+    foreach ($activeReportsRes->json('data') as $item) {
+        expect($activeStatuses)->toContain($item['status']);
+    }
+
+    $activeMarkersRes = $this->getJson('/api/v1/public/map-markers?status_group=active');
+    $activeMarkersRes->assertStatus(200);
+    expect($activeMarkersRes->json('data'))->not->toBeEmpty();
+    foreach ($activeMarkersRes->json('data') as $marker) {
+        expect($activeStatuses)->toContain($marker['status']);
+    }
+
     // 3. status_group on map-markers & admin/reports & citizen/reports
     $this->getJson('/api/v1/public/map-markers?status_group=budget')->assertStatus(200);
 

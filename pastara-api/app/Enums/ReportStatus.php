@@ -80,6 +80,7 @@ enum ReportStatus: string
     public static function groupNames(): array
     {
         return [
+            'active',
             'not_started',
             'in_progress',
             'waiting_confirm',
@@ -98,6 +99,15 @@ enum ReportStatus: string
     public static function statusesForGroup(string $group): array
     {
         return match (strtolower(trim($group))) {
+            'active' => [
+                self::SUBMITTED->value,
+                self::ROUTED_TO_UNIT->value,
+                self::BUDGET_SCHEDULED->value,
+                self::IN_PROGRESS->value,
+                self::PENDING_CITIZEN_SIGN_OFF->value,
+                self::DISPUTED->value,
+                self::REOPENED_BY_AUDIT->value,
+            ],
             'not_started' => [
                 self::SUBMITTED->value,
                 self::ROUTED_TO_UNIT->value,
