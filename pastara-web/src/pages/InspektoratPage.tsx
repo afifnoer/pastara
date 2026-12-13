@@ -20,6 +20,7 @@ import { ModalDialog } from '@/components/ui/ModalDialog';
 import { RiskFlag, StatusIndicator } from '@/components/ui/StatusIndicator';
 import { useToast } from '@/components/ui/Toast';
 import { formatWib } from '@/lib/sla';
+import { useTabSearchParam } from '@/lib/navigation';
 import { pastaraService } from '@/services/pastaraService';
 import {
   PastaraApiError,
@@ -28,7 +29,16 @@ import {
   type ScorecardQueryParams,
 } from '@/types/pastara';
 
-type InspectorTab = 'dashboard' | 'disputed' | 'overdue' | 'milestone' | 'all' | 'scorecard';
+const INSPECTOR_TABS = [
+  'dashboard',
+  'disputed',
+  'overdue',
+  'milestone',
+  'all',
+  'scorecard',
+] as const;
+
+type InspectorTab = (typeof INSPECTOR_TABS)[number];
 type PeriodPreset = 'all' | 'this_month' | 'last_month' | 'this_year';
 
 function toServerTab(tab: InspectorTab): InspectorateTabFilter {
@@ -60,7 +70,7 @@ export default function InspektoratPage() {
   const queryClient = useQueryClient();
   const { notify } = useToast();
 
-  const [tab, setTab] = useState<InspectorTab>('dashboard');
+  const [tab, setTab] = useTabSearchParam(INSPECTOR_TABS, 'dashboard');
   const [tablePage, setTablePage] = useState(1);
   const [tablePerPage, setTablePerPage] = useState(10);
   const [tableSearch, setTableSearch] = useState('');

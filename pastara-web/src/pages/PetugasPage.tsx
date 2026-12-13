@@ -28,11 +28,14 @@ import { useToast } from '@/components/ui/Toast';
 import { buildStatusGroupCounts, type StatusGroupKey } from '@/config/statuses';
 import { useAuth } from '@/context/AuthContext';
 import { validatePhotoFiles } from '@/lib/fileUpload';
+import { useTabSearchParam } from '@/lib/navigation';
 import { isLiveApiMode } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
 import { PastaraApiError, type PhotoUploadItem, type Report } from '@/types/pastara';
 
-type PetugasTab = 'dashboard' | 'active' | 'reopened' | 'all';
+const PETUGAS_TABS = ['dashboard', 'active', 'reopened', 'all'] as const;
+
+type PetugasTab = (typeof PETUGAS_TABS)[number];
 
 function getApiErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof PastaraApiError) {
@@ -48,7 +51,7 @@ export default function PetugasPage() {
   const { notify } = useToast();
   const liveMode = isLiveApiMode();
 
-  const [tab, setTab] = useState<PetugasTab>('dashboard');
+  const [tab, setTab] = useTabSearchParam(PETUGAS_TABS, 'dashboard');
   const [selectedTask, setSelectedTask] = useState<Report | null>(null);
   const [progressNote, setProgressNote] = useState('');
   const [progressPhotos, setProgressPhotos] = useState<PhotoUploadItem[]>([]);

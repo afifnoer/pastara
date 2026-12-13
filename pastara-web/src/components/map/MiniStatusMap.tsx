@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import { CILACAP_BOUNDS } from '@/config/regions';
 import { STATUS_CONFIG } from '@/config/statuses';
+import { buildTicketLinkState } from '@/lib/navigation';
 import type { DashboardOverviewData, Report } from '@/types/pastara';
 
 const CILACAP_CENTER = { lat: CILACAP_BOUNDS.center[0], lng: CILACAP_BOUNDS.center[1] };
@@ -39,6 +40,7 @@ export function MiniStatusMap({
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     const el = containerRef.current;
@@ -139,7 +141,7 @@ export function MiniStatusMap({
         } else if (onSelectReport && item.report) {
           onSelectReport(item.report);
         } else {
-          navigate(`/tiket/${item.ticketCode}`);
+          navigate(`/tiket/${item.ticketCode}`, { state: buildTicketLinkState(location) });
         }
       });
 
@@ -154,7 +156,7 @@ export function MiniStatusMap({
     } else {
       map.setView([CILACAP_CENTER.lat, CILACAP_CENTER.lng], 11);
     }
-  }, [reports, mapPoints, navigate, onSelectReport, onSelectTicketCode]);
+  }, [reports, mapPoints, navigate, location, onSelectReport, onSelectTicketCode]);
 
   return (
     <section className="admin-card flex h-full flex-col rounded-xl p-5">

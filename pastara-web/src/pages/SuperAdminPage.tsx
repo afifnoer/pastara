@@ -36,6 +36,7 @@ import { ModalDialog } from '@/components/ui/ModalDialog';
 import { EmptyState } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
 import { buildStatusGroupCounts, type StatusGroupKey } from '@/config/statuses';
+import { useTabSearchParam } from '@/lib/navigation';
 import { formatWib } from '@/lib/sla';
 import { pastaraService } from '@/services/pastaraService';
 import {
@@ -48,14 +49,15 @@ import {
   type Village,
 } from '@/types/pastara';
 
-type AdminTab =
-  | 'dashboard'
-  | 'tickets'
-  | 'users'
-  | 'units'
-  | 'categories'
-  | 'locations'
-  | 'audit';
+const SUPER_ADMIN_TABS = [
+  'dashboard',
+  'tickets',
+  'users',
+  'units',
+  'categories',
+  'locations',
+  'audit',
+] as const;
 
 const ROLE_LABELS: Record<User['role'], string> = {
   WARGA: 'Warga',
@@ -69,7 +71,7 @@ export default function SuperAdminPage() {
   const queryClient = useQueryClient();
   const { notify } = useToast();
 
-  const [tab, setTab] = useState<AdminTab>('dashboard');
+  const [tab, setTab] = useTabSearchParam(SUPER_ADMIN_TABS, 'dashboard');
   const [tempCreds, setTempCreds] = useState<TemporaryCredentialPayload | null>(null);
 
   // Tickets server-mode state

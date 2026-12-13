@@ -1,8 +1,9 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { ChevronRight, Eye } from 'lucide-react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/cn';
+import { buildTicketLinkState } from '@/lib/navigation';
 
 const tableActionVariants = cva(
   'group inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold whitespace-nowrap transition-all duration-150 select-none active:translate-y-0 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-55 md:h-[34px] md:min-h-[34px] md:text-[12.5px]',
@@ -59,16 +60,22 @@ interface TableDetailLinkProps {
   to: string;
   label?: string;
   className?: string;
+  state?: unknown;
 }
 
 export function TableDetailLink({
   to,
   label = 'Detail',
   className,
+  state,
 }: TableDetailLinkProps) {
+  const location = useLocation();
+  const linkState = state ?? buildTicketLinkState(location);
+
   return (
     <Link
       to={to}
+      state={linkState}
       className={cn(
         'group inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#CBD8E6] bg-gradient-to-b from-white to-[#F4F7FA] px-3 text-[13px] font-semibold whitespace-nowrap text-[#112B44] no-underline shadow-[0_1px_2px_rgba(17,43,68,0.06),inset_0_1px_0_rgba(255,255,255,0.9)] transition-all duration-150 hover:-translate-y-[0.5px] hover:border-[#112B44] hover:from-[#173859] hover:to-[#112B44] hover:text-white hover:shadow-[0_4px_12px_-2px_rgba(17,43,68,0.24),inset_0_1px_0_rgba(255,255,255,0.14)] active:translate-y-0 active:scale-[0.98] md:h-[34px] md:min-h-[34px] md:text-[12.5px]',
         className,

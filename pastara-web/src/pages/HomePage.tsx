@@ -15,6 +15,7 @@ import { useAuth } from '@/context/AuthContext';
 import { isLiveApiMode } from '@/services/httpClient';
 import { pastaraService } from '@/services/pastaraService';
 import { cn } from '@/lib/cn';
+import { buildTicketLinkState } from '@/lib/navigation';
 
 const LazyCilacapMap = lazy(() =>
   import('@/components/map/CilacapMap').then((mod) => ({ default: mod.CilacapMap })),
@@ -205,7 +206,7 @@ export default function HomePage() {
     }
     const found = reports.find((r) => r.ticketCode.toUpperCase() === cleaned);
     if (found) {
-      navigate(`/tiket/${found.ticketCode}`);
+      navigate(`/tiket/${found.ticketCode}`, { state: buildTicketLinkState(location) });
     } else {
       navigate(`/lacak?code=${encodeURIComponent(cleaned)}`);
     }
@@ -342,6 +343,7 @@ export default function HomePage() {
                       </span>
                       <Link
                         to={`/tiket/${heroProofReport.ticketCode}`}
+                        state={buildTicketLinkState(location)}
                         className="inline-flex shrink-0 items-center gap-1 font-bold text-[#077A57] hover:text-[#066346] hover:underline no-underline"
                       >
                         <span>Lihat detail</span>
@@ -518,6 +520,7 @@ export default function HomePage() {
                 <Link
                   key={report.id}
                   to={`/tiket/${report.ticketCode}`}
+                  state={buildTicketLinkState(location)}
                   className="group daylight-card flex flex-col overflow-clip rounded-2xl no-underline transition-all duration-200 hover:-translate-y-0.5 hover:border-[#112B44]"
                 >
                   {/* 1. Clean Photo */}
@@ -752,6 +755,7 @@ export default function HomePage() {
 
                       <Link
                         to={`/tiket/${selectedCompletedReport.ticketCode}`}
+                        state={buildTicketLinkState(location)}
                         className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#077A57] px-4 text-xs font-bold text-white no-underline transition-colors hover:bg-[#066346]"
                       >
                         <span>Lihat Bukti Perbaikan</span>
