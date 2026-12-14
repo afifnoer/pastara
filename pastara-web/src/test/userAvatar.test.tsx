@@ -61,7 +61,7 @@ describe('UserAvatar, mock validation & ProfilePage avatar flow', () => {
     );
   });
 
-  it('preserves unsaved name input on ProfilePage when uploading a new avatar', async () => {
+  it('renders single banner avatar controls without duplication, preserves unsaved name on upload, and supports removal', async () => {
     resetSimulationData();
     await mockPastaraService.login('warga@cilacap.demo', 'Pastara2027');
 
@@ -82,6 +82,13 @@ describe('UserAvatar, mock validation & ProfilePage avatar flow', () => {
     );
 
     const nameInput = (await screen.findByLabelText(/Nama Lengkap/i)) as HTMLInputElement;
+
+    // Duplicate avatar block inside Data Pribadi and corner camera icon button must not exist
+    expect(screen.queryByText('Foto Profil')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ubah foto profil/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /Unggah Foto/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Hapus$/i })).toBeNull();
+
     fireEvent.change(nameInput, { target: { value: 'Budi Santoso Diedit' } });
     expect(nameInput.value).toBe('Budi Santoso Diedit');
 
@@ -90,11 +97,23 @@ describe('UserAvatar, mock validation & ProfilePage avatar flow', () => {
     fireEvent.change(fileInput, { target: { files: [validFile] } });
 
     await waitFor(() => {
+      // Exactly 2 avatar images: WorkspaceShell topbar + Profile Identity Banner (no duplicate in form card)
       const imgs = screen.getAllByRole('img', { name: /Foto profil/i });
-      expect(imgs.length).toBeGreaterThanOrEqual(2);
+      expect(imgs.length).toBe(2);
+      expect(screen.getByRole('button', { name: /Ganti Foto/i })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^Hapus$/i })).toBeTruthy();
     });
 
     // Unsaved edits in Nama Lengkap must NOT be wiped by avatar update
     expect(nameInput.value).toBe('Budi Santoso Diedit');
+
+    // Removing avatar restores initials and switches button label back to Unggah Foto
+    fireEvent.click(screen.getByRole('button', { name: /^Hapus$/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('img', { name: /Foto profil/i })).toBeNull();
+      expect(screen.getByRole('button', { name: /Unggah Foto/i })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /^Hapus$/i })).toBeNull();
+    });
   });
 });
