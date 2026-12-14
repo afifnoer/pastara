@@ -221,6 +221,23 @@ dialog.pastara-dialog::backdrop {
   backdrop-filter: blur(3px);
 }
 
+.pastara-toast-layer {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  z-index: 50;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  width: min(24rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+
+.pastara-toast-layer::backdrop {
+  display: none;
+}
+
 .leaflet-container {
   font-family: var(--font-sans);
   z-index: 1;
