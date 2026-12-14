@@ -55,6 +55,7 @@ function shortenUnitName(name: string): string {
     .replace(/\s*\(Unit Penanganan\)/gi, '')
     .replace(/\s*Kabupaten Cilacap/gi, '')
     .replace(/\s*Kab\.?\s*Cilacap/gi, '')
+    .replace(/^Pemerintah Kecamatan\s+/i, 'Kec. ')
     .replace(/^Pemerintah Desa\s+/i, 'Pemdes ')
     .trim();
 
@@ -148,7 +149,7 @@ export function OpdBreakdownChart({
   reports = [],
   maxUnits,
   height = 310,
-  caption = 'Distribusi status penanganan laporan per unit kerja OPD dan pemerintah desa Kabupaten Cilacap. Arahkan kursor pada batang grafik untuk melihat nama resmi lengkap dan rinciannya.',
+  caption = 'Distribusi status penanganan laporan per unit kerja OPD dan pemerintah kecamatan Kabupaten Cilacap. Arahkan kursor pada batang grafik untuk melihat nama resmi lengkap dan rinciannya.',
 }: OpdBreakdownChartProps) {
   const chartData = useMemo<ChartRow[]>(() => {
     const activeRows = scorecards

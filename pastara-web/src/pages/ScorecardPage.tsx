@@ -67,6 +67,7 @@ function parsePeriodToQuery(period: string): ScorecardQueryParams {
 export default function ScorecardPage() {
   const periodOptions = useMemo(() => buildPeriodOptions(), []);
   const [period, setPeriod] = useState('all');
+  const [levelFilter, setLevelFilter] = useState<'ALL' | 'OPD' | 'KECAMATAN'>('ALL');
   const periodParams = useMemo(() => parsePeriodToQuery(period), [period]);
 
   const { data, isLoading, isError } = useQuery({
@@ -75,7 +76,16 @@ export default function ScorecardPage() {
   });
 
   const stats = data?.stats;
-  const rows = useMemo(() => data?.scorecards ?? [], [data?.scorecards]);
+  const allRows = useMemo(() => data?.scorecards ?? [], [data?.scorecards]);
+  const rows = useMemo(() => {
+    if (levelFilter === 'OPD') {
+      return allRows.filter((r) => r.level === 'OPD' || r.level === 'INSPEKTORAT');
+    }
+    if (levelFilter === 'KECAMATAN') {
+      return allRows.filter((r) => r.level === 'KECAMATAN');
+    }
+    return allRows;
+  }, [allRows, levelFilter]);
 
   const totalValid = Math.max(1, stats?.totalValid ?? 1);
   const pctVerified = stats ? Math.round((stats.verifiedPhysical / totalValid) * 1000) / 10 : 0;
@@ -228,10 +238,39 @@ export default function ScorecardPage() {
             {rows.length > 0 && (
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <div className="rounded-xl border border-[#DCE3EC] bg-white p-6 lg:col-span-8">
-                  <h2 className="mb-4 text-[19px] font-bold text-[#112B44]">
-                    Dinas mana yang paling banyak menyelesaikan laporan di lapangan?
-                  </h2>
-                  <OpdBreakdownChart scorecards={rows} height={310} />
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="m-0 text-[19px] font-bold text-[#112B44]">
+                      Dinas &amp; Kecamatan mana yang paling banyak menyelesaikan laporan?
+                    </h2>
+                    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter tingkat unit kerja">
+                      {(
+                        [
+                          { id: 'ALL', label: 'Semua' },
+                          { id: 'OPD', label: 'OPD & Inspektorat' },
+                          { id: 'KECAMATAN', label: 'Kecamatan' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setLevelFilter(opt.id)}
+                          aria-pressed={levelFilter === opt.id}
+                          className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold transition-colors ${
+                            levelFilter === opt.id
+                              ? 'bg-[#112B44] text-white'
+                              : 'border border-[#DCE3EC] bg-[#F8FAFC] text-[#425466] hover:bg-[#EEF2F6]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <OpdBreakdownChart
+                    scorecards={rows}
+                    maxUnits={levelFilter === 'ALL' ? 12 : undefined}
+                    height={310}
+                  />
                 </div>
 
                 <div className="flex flex-col gap-5 lg:col-span-4">

@@ -65,7 +65,7 @@ export interface RawCategoryResource {
   short_name?: string | null;
   description?: string | null;
   default_opd_unit_id?: number | string | null;
-  route_by_village?: boolean;
+  route_by_district?: boolean;
   default_sla_hours: number;
   issue_type: IssueType;
   duplicate_radius_m: number;
@@ -78,6 +78,8 @@ export interface RawDistrictResource {
   id: number | string;
   code?: string;
   name: string;
+  opd_unit_id?: number | string | null;
+  opd_unit?: { id: number | string; code?: string; name: string; level?: string } | null;
   latitude?: number | string | null;
   longitude?: number | string | null;
 }
@@ -85,8 +87,6 @@ export interface RawDistrictResource {
 export interface RawVillageResource {
   id: number | string;
   district_id: number | string;
-  opd_unit_id?: number | string | null;
-  opd_unit?: { id: number | string; code?: string; name: string; level?: string } | null;
   name: string;
   type?: 'DESA' | 'KELURAHAN';
   village_type?: 'DESA' | 'KELURAHAN';
@@ -417,7 +417,7 @@ export function mapCategory(raw: RawCategoryResource): Category {
       raw.default_opd_unit_id !== null && raw.default_opd_unit_id !== undefined
         ? String(raw.default_opd_unit_id)
         : '',
-    routeByVillage: raw.route_by_village,
+    routeByDistrict: raw.route_by_district,
     slaHours: toSlaHours(raw.default_sla_hours),
     issueType: raw.issue_type,
     duplicateRadiusMeters: Number(raw.duplicate_radius_m),
@@ -444,6 +444,7 @@ export function mapDistrict(raw: RawDistrictResource): District {
     id: String(raw.id),
     code: raw.code,
     name: raw.name,
+    opdUnitId: raw.opd_unit_id !== null && raw.opd_unit_id !== undefined ? String(raw.opd_unit_id) : null,
     lat,
     lng,
   };
@@ -462,7 +463,6 @@ export function mapVillage(raw: RawVillageResource): Village {
     districtId: String(raw.district_id),
     name: raw.name,
     kind,
-    opdUnitId: raw.opd_unit_id !== null && raw.opd_unit_id !== undefined ? String(raw.opd_unit_id) : null,
   };
 }
 
@@ -480,13 +480,13 @@ export function mapAdminLocationDistrict(raw: RawAdminLocationDistrict): AdminLo
     id: String(raw.id),
     code: raw.code ?? '',
     name: raw.name,
+    opdUnitId: raw.opd_unit_id !== null && raw.opd_unit_id !== undefined ? String(raw.opd_unit_id) : null,
+    opdUnitName: raw.opd_unit?.name ?? null,
     lat: lat !== null && Number.isFinite(lat) ? lat : null,
     lng: lng !== null && Number.isFinite(lng) ? lng : null,
     villages: (raw.villages ?? []).map((v) => ({
       id: String(v.id),
       districtId: String(v.district_id),
-      opdUnitId: v.opd_unit_id !== null && v.opd_unit_id !== undefined ? String(v.opd_unit_id) : null,
-      opdUnitName: v.opd_unit?.name ?? null,
       name: v.name,
       kind: v.village_type ?? v.type ?? 'DESA',
     })),

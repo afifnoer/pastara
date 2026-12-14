@@ -271,7 +271,7 @@ class AdminManagementService
     }
 
     /**
-     * Create a new OPD / Desa / Kelurahan / Inspektorat unit.
+     * Create a new OPD / Kecamatan / Inspektorat unit.
      *
      * @param  array<string, mixed>  $data
      */
@@ -392,7 +392,7 @@ class AdminManagementService
                 ? strtoupper(trim($data['code']))
                 : $this->generateNextCategoryCode();
 
-            $routeByVillage = (bool) ($data['route_by_village'] ?? false);
+            $routeByDistrict = (bool) ($data['route_by_district'] ?? false);
 
             $category = Category::create([
                 'code' => $code,
@@ -406,7 +406,7 @@ class AdminManagementService
                 'default_opd_unit_id' => isset($data['default_opd_unit_id'])
                     ? (int) $data['default_opd_unit_id']
                     : null,
-                'route_by_village' => $routeByVillage,
+                'route_by_district' => $routeByDistrict,
                 'default_sla_hours' => (int) $data['default_sla_hours'],
                 'issue_type' => IssueType::from((string) $data['issue_type']),
                 'duplicate_radius_m' => (int) $data['duplicate_radius_m'],
@@ -622,16 +622,19 @@ class AdminManagementService
     }
 
     /**
-     * List all districts with their villages and assigned village OPD units (zero lazy loading).
+     * List all districts with their assigned Kecamatan OPD unit and villages (zero lazy loading).
      *
      * @return array<int, array<string, mixed>>
      */
     public function listLocations(): array
     {
         $districts = District::query()
-            ->with(['villages' => static function ($query): void {
-                $query->with('opdUnit')->orderBy('name');
-            }])
+            ->with([
+                'opdUnit',
+                'villages' => static function ($query): void {
+                    $query->orderBy('name');
+                },
+            ])
             ->orderBy('name')
             ->get();
 
@@ -639,18 +642,18 @@ class AdminManagementService
             'id' => $district->id,
             'code' => $district->code,
             'name' => $district->name,
+            'opd_unit_id' => $district->opd_unit_id,
+            'opd_unit' => $district->opdUnit !== null ? [
+                'id' => $district->opdUnit->id,
+                'code' => $district->opdUnit->code,
+                'name' => $district->opdUnit->name,
+                'level' => $district->opdUnit->level->value,
+            ] : null,
             'latitude' => $district->latitude,
             'longitude' => $district->longitude,
             'villages' => $district->villages->map(static fn (Village $village): array => [
                 'id' => $village->id,
                 'district_id' => $village->district_id,
-                'opd_unit_id' => $village->opd_unit_id,
-                'opd_unit' => $village->opdUnit !== null ? [
-                    'id' => $village->opdUnit->id,
-                    'code' => $village->opdUnit->code,
-                    'name' => $village->opdUnit->name,
-                    'level' => $village->opdUnit->level->value,
-                ] : null,
                 'name' => $village->name,
                 'village_type' => $village->type,
             ])->values()->all(),
@@ -671,10 +674,13 @@ class AdminManagementService
             if ($type === 'district') {
                 $district = District::create([
                     'code' => (string) $data['code'],
+                    'opd_unit_id' => isset($data['opd_unit_id']) ? (int) $data['opd_unit_id'] : null,
                     'name' => (string) $data['name'],
                     'latitude' => isset($data['latitude']) ? (float) $data['latitude'] : null,
                     'longitude' => isset($data['longitude']) ? (float) $data['longitude'] : null,
                 ]);
+
+                $district->load('opdUnit');
 
                 $this->auditLogger->log(
                     actionType: AuditActionType::UNIT_UPDATED,
@@ -684,6 +690,7 @@ class AdminManagementService
                         'location_type' => 'district',
                         'action' => 'created',
                         'district_id' => $district->id,
+                        'opd_unit_id' => $district->opd_unit_id,
                         'code' => $district->code,
                         'name' => $district->name,
                         'latitude' => $district->latitude,
@@ -696,6 +703,13 @@ class AdminManagementService
                     'id' => $district->id,
                     'code' => $district->code,
                     'name' => $district->name,
+                    'opd_unit_id' => $district->opd_unit_id,
+                    'opd_unit' => $district->opdUnit !== null ? [
+                        'id' => $district->opdUnit->id,
+                        'code' => $district->opdUnit->code,
+                        'name' => $district->opdUnit->name,
+                        'level' => $district->opdUnit->level->value,
+                    ] : null,
                     'latitude' => $district->latitude,
                     'longitude' => $district->longitude,
                 ];
@@ -703,12 +717,11 @@ class AdminManagementService
 
             $village = Village::create([
                 'district_id' => (int) $data['district_id'],
-                'opd_unit_id' => isset($data['opd_unit_id']) ? (int) $data['opd_unit_id'] : null,
                 'name' => (string) $data['name'],
                 'type' => (string) $data['village_type'],
             ]);
 
-            $village->load(['district', 'opdUnit']);
+            $village->load('district');
 
             $this->auditLogger->log(
                 actionType: AuditActionType::UNIT_UPDATED,
@@ -719,7 +732,6 @@ class AdminManagementService
                     'action' => 'created',
                     'village_id' => $village->id,
                     'district_id' => $village->district_id,
-                    'opd_unit_id' => $village->opd_unit_id,
                     'name' => $village->name,
                     'village_type' => $village->type,
                 ],
@@ -730,12 +742,6 @@ class AdminManagementService
                 'id' => $village->id,
                 'district_id' => $village->district_id,
                 'district_name' => $village->district?->name,
-                'opd_unit_id' => $village->opd_unit_id,
-                'opd_unit' => $village->opdUnit !== null ? [
-                    'id' => $village->opdUnit->id,
-                    'code' => $village->opdUnit->code,
-                    'name' => $village->opdUnit->name,
-                ] : null,
                 'name' => $village->name,
                 'village_type' => $village->type,
             ];
@@ -763,6 +769,10 @@ class AdminManagementService
                     $district->code = (string) $data['code'];
                 }
 
+                if (array_key_exists('opd_unit_id', $data)) {
+                    $district->opd_unit_id = $data['opd_unit_id'] !== null ? (int) $data['opd_unit_id'] : null;
+                }
+
                 if (array_key_exists('latitude', $data)) {
                     $district->latitude = $data['latitude'] !== null ? (float) $data['latitude'] : null;
                 }
@@ -772,6 +782,7 @@ class AdminManagementService
                 }
 
                 $district->save();
+                $district->load('opdUnit');
 
                 $this->auditLogger->log(
                     actionType: AuditActionType::UNIT_UPDATED,
@@ -781,6 +792,7 @@ class AdminManagementService
                         'location_type' => 'district',
                         'action' => 'updated',
                         'district_id' => $district->id,
+                        'opd_unit_id' => $district->opd_unit_id,
                         'code' => $district->code,
                         'name' => $district->name,
                         'latitude' => $district->latitude,
@@ -793,6 +805,13 @@ class AdminManagementService
                     'id' => $district->id,
                     'code' => $district->code,
                     'name' => $district->name,
+                    'opd_unit_id' => $district->opd_unit_id,
+                    'opd_unit' => $district->opdUnit !== null ? [
+                        'id' => $district->opdUnit->id,
+                        'code' => $district->opdUnit->code,
+                        'name' => $district->opdUnit->name,
+                        'level' => $district->opdUnit->level->value,
+                    ] : null,
                     'latitude' => $district->latitude,
                     'longitude' => $district->longitude,
                 ];
@@ -809,16 +828,12 @@ class AdminManagementService
                 $village->district_id = (int) $data['district_id'];
             }
 
-            if (array_key_exists('opd_unit_id', $data)) {
-                $village->opd_unit_id = $data['opd_unit_id'] !== null ? (int) $data['opd_unit_id'] : null;
-            }
-
             if (array_key_exists('village_type', $data)) {
                 $village->type = (string) $data['village_type'];
             }
 
             $village->save();
-            $village->load(['district', 'opdUnit']);
+            $village->load('district');
 
             $this->auditLogger->log(
                 actionType: AuditActionType::UNIT_UPDATED,
@@ -829,7 +844,6 @@ class AdminManagementService
                     'action' => 'updated',
                     'village_id' => $village->id,
                     'district_id' => $village->district_id,
-                    'opd_unit_id' => $village->opd_unit_id,
                     'name' => $village->name,
                     'village_type' => $village->type,
                 ],
@@ -840,12 +854,6 @@ class AdminManagementService
                 'id' => $village->id,
                 'district_id' => $village->district_id,
                 'district_name' => $village->district?->name,
-                'opd_unit_id' => $village->opd_unit_id,
-                'opd_unit' => $village->opdUnit !== null ? [
-                    'id' => $village->opdUnit->id,
-                    'code' => $village->opdUnit->code,
-                    'name' => $village->opdUnit->name,
-                ] : null,
                 'name' => $village->name,
                 'village_type' => $village->type,
             ];

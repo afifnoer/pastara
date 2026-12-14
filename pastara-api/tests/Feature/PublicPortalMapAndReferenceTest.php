@@ -25,7 +25,7 @@ it('returns active reference data including categories, units, districts, villag
     $response->assertStatus(200)
         ->assertJsonPath('success', true)
         ->assertJsonCount(7, 'data.categories')
-        ->assertJsonCount(8, 'data.opd_units')
+        ->assertJsonCount(29, 'data.opd_units')
         ->assertJsonCount(24, 'data.districts')
         ->assertJsonPath('data.cilacap_bounds.min_lat', -7.85);
 

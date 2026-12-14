@@ -38,25 +38,91 @@ final class CilacapSeedCatalog
     }
 
     /**
-     * Additional operational accounts (beyond the 11 default accounts) so every OPD/Desa unit
-     * can test assignment and officer reassignment (`PATCH /unit/reports/{id}/reassign-officer`).
+     * Canonical catalog of all 24 districts (Kecamatan) in Kabupaten Cilacap,
+     * each mapped 1-to-1 to its Pemerintah Kecamatan unit code and email slug.
+     *
+     * @return list<array{
+     *   code: string,
+     *   name: string,
+     *   slug: string,
+     *   unit_code: string,
+     *   lat: float,
+     *   lng: float,
+     *   villages: list<array{0: string, 1: string}>
+     * }>
+     */
+    public static function districtsCatalog(): array
+    {
+        return [
+            ['code' => '33.01.01', 'name' => 'Kedungreja', 'slug' => 'kedungreja', 'unit_code' => 'KEC_KEDUNGREJA', 'lat' => -7.5152, 'lng' => 108.7654, 'villages' => [['Kedungreja', 'DESA'], ['Tambaksari', 'DESA']]],
+            ['code' => '33.01.02', 'name' => 'Kesugihan', 'slug' => 'kesugihan', 'unit_code' => 'KEC_KESUGIHAN', 'lat' => -7.6264, 'lng' => 109.1021, 'villages' => [['Kesugihan', 'DESA'], ['Planjan', 'DESA']]],
+            ['code' => '33.01.03', 'name' => 'Adipala', 'slug' => 'adipala', 'unit_code' => 'KEC_ADIPALA', 'lat' => -7.6745, 'lng' => 109.1704, 'villages' => [['Adipala', 'DESA'], ['Bunton', 'DESA']]],
+            ['code' => '33.01.04', 'name' => 'Binangun', 'slug' => 'binangun', 'unit_code' => 'KEC_BINANGUN', 'lat' => -7.6842, 'lng' => 109.2661, 'villages' => [['Binangun', 'DESA'], ['Widara Payung', 'DESA']]],
+            ['code' => '33.01.05', 'name' => 'Nusawungu', 'slug' => 'nusawungu', 'unit_code' => 'KEC_NUSAWUNGU', 'lat' => -7.6851, 'lng' => 109.3422, 'villages' => [['Nusawungu', 'DESA'], ['Jetis', 'DESA']]],
+            ['code' => '33.01.06', 'name' => 'Kroya', 'slug' => 'kroya', 'unit_code' => 'KEC_KROYA', 'lat' => -7.6328, 'lng' => 109.2471, 'villages' => [['Kroya', 'DESA'], ['Bajing', 'DESA']]],
+            ['code' => '33.01.07', 'name' => 'Maos', 'slug' => 'maos', 'unit_code' => 'KEC_MAOS', 'lat' => -7.6194, 'lng' => 109.1468, 'villages' => [['Maos Kidul', 'DESA'], ['Maos Lor', 'DESA']]],
+            ['code' => '33.01.08', 'name' => 'Jeruklegi', 'slug' => 'jeruklegi', 'unit_code' => 'KEC_JERUKLEGI', 'lat' => -7.6145, 'lng' => 109.0195, 'villages' => [['Jeruklegi Kulon', 'DESA'], ['Jeruklegi Wetan', 'DESA']]],
+            ['code' => '33.01.09', 'name' => 'Kawunganten', 'slug' => 'kawunganten', 'unit_code' => 'KEC_KAWUNGANTEN', 'lat' => -7.5812, 'lng' => 108.9125, 'villages' => [['Kawunganten', 'DESA'], ['Bojong', 'DESA']]],
+            ['code' => '33.01.10', 'name' => 'Gandrungmangu', 'slug' => 'gandrungmangu', 'unit_code' => 'KEC_GANDRUNGMANGU', 'lat' => -7.5295, 'lng' => 108.8594, 'villages' => [['Gandrungmangu', 'DESA'], ['Sidaurip', 'DESA']]],
+            ['code' => '33.01.11', 'name' => 'Sidareja', 'slug' => 'sidareja', 'unit_code' => 'KEC_SIDAREJA', 'lat' => -7.4842, 'lng' => 108.7924, 'villages' => [['Sidareja', 'DESA'], ['Tinggarjaya', 'DESA']]],
+            ['code' => '33.01.12', 'name' => 'Karangpucung', 'slug' => 'karangpucung', 'unit_code' => 'KEC_KARANGPUCUNG', 'lat' => -7.4104, 'lng' => 108.8982, 'villages' => [['Karangpucung', 'DESA'], ['Ciporos', 'DESA']]],
+            ['code' => '33.01.13', 'name' => 'Cimanggu', 'slug' => 'cimanggu', 'unit_code' => 'KEC_CIMANGGU', 'lat' => -7.3502, 'lng' => 108.8415, 'villages' => [['Cimanggu', 'DESA'], ['Cibalung', 'DESA']]],
+            ['code' => '33.01.14', 'name' => 'Majenang', 'slug' => 'majenang', 'unit_code' => 'KEC_MAJENANG', 'lat' => -7.2995, 'lng' => 108.7634, 'villages' => [['Sadabumi', 'DESA'], ['Ujungbarang', 'DESA'], ['Jenang', 'DESA']]],
+            ['code' => '33.01.15', 'name' => 'Wanareja', 'slug' => 'wanareja', 'unit_code' => 'KEC_WANAREJA', 'lat' => -7.3264, 'lng' => 108.6789, 'villages' => [['Wanareja', 'DESA'], ['Bantar', 'DESA']]],
+            ['code' => '33.01.16', 'name' => 'Dayeuhluhur', 'slug' => 'dayeuhluhur', 'unit_code' => 'KEC_DAYEUHLUHUR', 'lat' => -7.2591, 'lng' => 108.6184, 'villages' => [['Dayeuhluhur', 'DESA'], ['Matenggeng', 'DESA']]],
+            ['code' => '33.01.17', 'name' => 'Sampang', 'slug' => 'sampang', 'unit_code' => 'KEC_SAMPANG', 'lat' => -7.5681, 'lng' => 109.2054, 'villages' => [['Sampang', 'DESA'], ['Karangtengah', 'DESA']]],
+            ['code' => '33.01.18', 'name' => 'Cipari', 'slug' => 'cipari', 'unit_code' => 'KEC_CIPARI', 'lat' => -7.4412, 'lng' => 108.7845, 'villages' => [['Cipari', 'DESA'], ['Segaralangu', 'DESA']]],
+            ['code' => '33.01.19', 'name' => 'Patimuan', 'slug' => 'patimuan', 'unit_code' => 'KEC_PATIMUAN', 'lat' => -7.5865, 'lng' => 108.7712, 'villages' => [['Purwodadi', 'DESA'], ['Patimuan', 'DESA']]],
+            ['code' => '33.01.20', 'name' => 'Bantarsari', 'slug' => 'bantarsari', 'unit_code' => 'KEC_BANTARSARI', 'lat' => -7.5418, 'lng' => 108.8902, 'villages' => [['Bantarsari', 'DESA'], ['Kamulyan', 'DESA']]],
+            ['code' => '33.01.21', 'name' => 'Cilacap Selatan', 'slug' => 'cilacap-selatan', 'unit_code' => 'KEC_CILACAP_SELATAN', 'lat' => -7.7376, 'lng' => 109.0078, 'villages' => [['Tambakreja', 'KELURAHAN'], ['Sidakaya', 'KELURAHAN']]],
+            ['code' => '33.01.22', 'name' => 'Cilacap Tengah', 'slug' => 'cilacap-tengah', 'unit_code' => 'KEC_CILACAP_TENGAH', 'lat' => -7.7165, 'lng' => 109.0154, 'villages' => [['Sidanegara', 'KELURAHAN'], ['Donan', 'KELURAHAN'], ['Gunungsimping', 'KELURAHAN']]],
+            ['code' => '33.01.23', 'name' => 'Cilacap Utara', 'slug' => 'cilacap-utara', 'unit_code' => 'KEC_CILACAP_UTARA', 'lat' => -7.6845, 'lng' => 109.0352, 'villages' => [['Gumilir', 'KELURAHAN'], ['Tritih Kulon', 'KELURAHAN']]],
+            ['code' => '33.01.24', 'name' => 'Kampung Laut', 'slug' => 'kampung-laut', 'unit_code' => 'KEC_KAMPUNG_LAUT', 'lat' => -7.6945, 'lng' => 108.8562, 'villages' => [['Ujung Alang', 'DESA'], ['Klaces', 'DESA']]],
+        ];
+    }
+
+    /**
+     * Additional operational accounts (beyond core OPD defaults) so every OPD and all 24 Kecamatan
+     * units can verify reports, assign field officers, and test reassignment.
      *
      * @return list<array{0: string, 1: string, 2: UserRole, 3: string, 4: string}>
      */
     public static function extraOperationalAccounts(): array
     {
-        return [
+        $accounts = [
             ['Tim Drainase DPUPR', 'petugas.dpupr2@pastara.id', UserRole::PETUGAS, 'DPUPR', '081200000012'],
             ['Tim Rambu & Marka Dishub', 'petugas.dishub2@pastara.id', UserRole::PETUGAS, 'DISHUB', '081200000013'],
             ['Tim Pertamanan & Pohon DLH', 'petugas.dlh2@pastara.id', UserRole::PETUGAS, 'DLH', '081200000014'],
             ['Tim Sarpras Disdikbud', 'petugas.disdikbud@pastara.id', UserRole::PETUGAS, 'DISDIKBUD', '081200000015'],
-            ['Satgas Sarpras Desa Sadabumi', 'petugas.sadabumi@pastara.id', UserRole::PETUGAS, 'DESA_SADABUMI', '081200000016'],
-            ['Admin Desa Purwodadi', 'admin.purwodadi@pastara.id', UserRole::ADMIN_UNIT, 'DESA_PURWODADI', '081200000017'],
-            ['Satgas Sarpras Desa Purwodadi', 'petugas.purwodadi@pastara.id', UserRole::PETUGAS, 'DESA_PURWODADI', '081200000018'],
-            ['Admin Desa Terpadu Cilacap', 'admin.desaumum@pastara.id', UserRole::ADMIN_UNIT, 'DESA_UMUM', '081200000019'],
-            ['Satgas Wilayah Terpadu', 'petugas.desaumum@pastara.id', UserRole::PETUGAS, 'DESA_UMUM', '081200000020'],
-            ['Tim Pemeriksa Inspektorat', 'petugas.inspektorat@pastara.id', UserRole::PETUGAS, 'INSPEKTORAT', '081200000021'],
+            ['Tim Pemeriksa Inspektorat', 'petugas.inspektorat@pastara.id', UserRole::PETUGAS, 'INSPEKTORAT', '081200000016'],
         ];
+
+        $phoneSeq = 100;
+        foreach (self::districtsCatalog() as $district) {
+            $slug = $district['slug'];
+            $name = $district['name'];
+            $unitCode = $district['unit_code'];
+
+            if ($slug !== 'majenang') {
+                $accounts[] = [
+                    "Admin Kecamatan {$name}",
+                    "admin.kec.{$slug}@pastara.id",
+                    UserRole::ADMIN_UNIT,
+                    $unitCode,
+                    sprintf('08120000%04d', $phoneSeq++),
+                ];
+            }
+
+            $accounts[] = [
+                "Satgas Sarpras Kec. {$name}",
+                "petugas.kec.{$slug}@pastara.id",
+                UserRole::PETUGAS,
+                $unitCode,
+                sprintf('08120000%04d', $phoneSeq++),
+            ];
+        }
+
+        return $accounts;
     }
 
     /**
@@ -418,7 +484,7 @@ final class CilacapSeedCatalog
                 'status' => ReportStatus::IN_PROGRESS,
                 'sla_profile' => 'overdue',
                 'reporter' => 'sim:0',
-                'officer' => 'petugas.desaumum@pastara.id',
+                'officer' => 'petugas.kec.kedungreja@pastara.id',
                 'age_hours' => 98,
                 'upvotes' => 10,
                 'before_media' => 'gang-before-1',
@@ -475,8 +541,8 @@ final class CilacapSeedCatalog
                 'description' => 'Paving gang desa amblas dan saluran tepi pecah sehingga menyulitkan gerobak hasil panen warga.',
                 'status' => ReportStatus::PENDING_CITIZEN_SIGN_OFF,
                 'reporter' => 'sim:3',
-                'officer' => 'petugas.sadabumi@pastara.id',
-                'officer_note' => 'Paving blok telah diratakan ulang dan plesteran saluran tepi gang selesai diperbaiki oleh Satgas Desa.',
+                'officer' => 'petugas.kec.majenang@pastara.id',
+                'officer_note' => 'Paving blok telah diratakan ulang dan plesteran saluran tepi gang selesai diperbaiki oleh Satgas Kecamatan Majenang.',
                 'age_hours' => 60,
                 'upvotes' => 11,
                 'before_media' => 'gang-before-1',
@@ -844,9 +910,9 @@ final class CilacapSeedCatalog
                 'description' => 'Paving blok di Gang Anggrek bergeser dan saluran kecil di samping rumah warga mampet.',
                 'status' => ReportStatus::VERIFIED_CLOSED,
                 'reporter' => 'sim:4',
-                'officer' => 'petugas.sadabumi@pastara.id',
+                'officer' => 'petugas.kec.majenang@pastara.id',
                 'officer_note' => 'Pemasangan ulang paving blok dan perbaikan bibir selokan sepanjang 45 meter telah selesai.',
-                'rating' => [5, 5, 'Pengerjaan Pemdes Sadabumi rapi sekali, jalan gang jadi nyaman dilalui.'],
+                'rating' => [5, 5, 'Pengerjaan Satgas Kecamatan Majenang rapi sekali, jalan gang jadi nyaman dilalui.'],
                 'age_hours' => 275,
                 'upvotes' => 12,
                 'before_media' => 'gang-before-1',
@@ -864,7 +930,7 @@ final class CilacapSeedCatalog
                 'description' => 'Akses gang warga Desa Purwodadi ambles dan tergenang setiap turun hujan.',
                 'status' => ReportStatus::VERIFIED_CLOSED,
                 'reporter' => 'sim:5',
-                'officer' => 'petugas.purwodadi@pastara.id',
+                'officer' => 'petugas.kec.patimuan@pastara.id',
                 'officer_note' => 'Paving blok baru telah dipasang rata beserta penutup saluran beton pracetak.',
                 'rating' => [5, 4, 'Sangat membantu warga saat berangkat kerja dan mengantar anak sekolah.'],
                 'age_hours' => 295,
@@ -884,7 +950,7 @@ final class CilacapSeedCatalog
                 'description' => 'Saluran lingkungan di Gang Dahlia pecah sehingga air rembesan merusak susunan paving.',
                 'status' => ReportStatus::VERIFIED_CLOSED,
                 'reporter' => 'sim:6',
-                'officer' => 'petugas.desaumum@pastara.id',
+                'officer' => 'petugas.kec.maos@pastara.id',
                 'officer_note' => 'Saluran tepi telah diplaster ulang dan paving blok dirapikan kembali.',
                 'rating' => [4, 4, 'Pekerjaan bagus dan cepat ditindaklanjuti.'],
                 'age_hours' => 330,
@@ -1091,7 +1157,7 @@ final class CilacapSeedCatalog
                 'description' => 'Jalan setapak paving blok di Klaces sebagian terlepas terkena pasang air.',
                 'status' => ReportStatus::CLOSED_BY_AUDIT,
                 'reporter' => 'sim:1',
-                'officer' => 'petugas.desaumum@pastara.id',
+                'officer' => 'petugas.kec.kampung-laut@pastara.id',
                 'officer_note' => 'Pemasangan ulang dan penguncian tepi paving telah selesai.',
                 'dispute_reason' => 'Warna paving pengganti sedikit berbeda dengan paving lama.',
                 'audit_notes' => 'Pemeriksaan fisik memastikan konstruksi rata, kuat, dan aman dilalui. Perbedaan warna material tidak mengurangi mutu fisik. Tiket ditutup sah.',

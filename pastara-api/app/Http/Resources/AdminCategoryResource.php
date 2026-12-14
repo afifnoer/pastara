@@ -33,7 +33,7 @@ class AdminCategoryResource extends JsonResource
                 'name' => $unit->name,
                 'level' => $unit->level->value,
             ] : null,
-            'route_by_village' => $this->route_by_village,
+            'route_by_district' => $this->route_by_district,
             'default_sla_hours' => $this->default_sla_hours,
             'issue_type' => $this->issue_type->value,
             'issue_type_label' => $this->issue_type->label(),

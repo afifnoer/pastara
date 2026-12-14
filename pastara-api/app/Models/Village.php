@@ -12,7 +12,6 @@ class Village extends Model
 {
     protected $fillable = [
         'district_id',
-        'opd_unit_id',
         'name',
         'type',
     ];
@@ -20,11 +19,6 @@ class Village extends Model
     public function district(): BelongsTo
     {
         return $this->belongsTo(District::class);
-    }
-
-    public function opdUnit(): BelongsTo
-    {
-        return $this->belongsTo(OpdUnit::class);
     }
 
     public function reports(): HasMany

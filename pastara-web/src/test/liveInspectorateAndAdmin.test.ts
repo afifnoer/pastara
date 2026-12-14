@@ -321,14 +321,14 @@ describe('Fase 5 — Live M08 Inspektorat & M11 Super Admin Integration', () => 
                 id: 1,
                 code: '330101',
                 name: 'Cilacap Selatan',
+                opd_unit_id: 26,
+                opd_unit: { id: 26, code: 'KEC_CILACAP_SELATAN', name: 'Pemerintah Kecamatan Cilacap Selatan', level: 'KECAMATAN' },
                 latitude: -7.73,
                 longitude: 109.01,
                 villages: [
                   {
                     id: 10,
                     district_id: 1,
-                    opd_unit_id: 6,
-                    opd_unit: { id: 6, code: 'KEL-SDN', name: 'Kelurahan Sidanegara', level: 'KELURAHAN' },
                     name: 'Tambakreja',
                     village_type: 'KELURAHAN',
                   },
@@ -345,7 +345,6 @@ describe('Fase 5 — Live M08 Inspektorat & M11 Super Admin Integration', () => 
           district_id: 1,
           name: 'Sidakaya',
           village_type: 'KELURAHAN',
-          opd_unit_id: 6,
         });
         return Promise.resolve(
           jsonResponse(
@@ -356,7 +355,6 @@ describe('Fase 5 — Live M08 Inspektorat & M11 Super Admin Integration', () => 
                 type: 'village',
                 id: 99,
                 district_id: 1,
-                opd_unit_id: 6,
                 name: 'Sidakaya',
                 village_type: 'KELURAHAN',
               },
@@ -415,13 +413,12 @@ describe('Fase 5 — Live M08 Inspektorat & M11 Super Admin Integration', () => 
     expect(createdCat.code).toBe('CAT-08');
 
     const locs = await pastaraService.superAdminListLocations();
-    expect(locs.locations[0].villages[0].opdUnitName).toBe('Kelurahan Sidanegara');
+    expect(locs.locations[0].opdUnitName).toBe('Pemerintah Kecamatan Cilacap Selatan');
 
     const createdVil = await pastaraService.superAdminCreateVillage({
       districtId: '1',
       name: 'Sidakaya',
       kind: 'KELURAHAN',
-      opdUnitId: '6',
     });
     expect(createdVil.id).toBe('99');
     expect(createdVil.kind).toBe('KELURAHAN');

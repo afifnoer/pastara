@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\AuditActionType;
 use App\Enums\ReportStatus;
 use App\Models\Category;
+use App\Models\District;
 use App\Models\Report;
 use App\Models\User;
 use App\Models\Village;
@@ -92,11 +93,11 @@ it('creates standard, village-routed, and secret reports with PII sanitization a
     $cat01 = Category::where('code', 'CAT-01')->firstOrFail();
     $cat05 = Category::where('code', 'CAT-05')->firstOrFail();
     $cat06 = Category::where('code', 'CAT-06')->firstOrFail();
-    $villageWithUnit = Village::query()->whereNotNull('opd_unit_id')->firstOrFail();
-    $villageWithoutUnit = Village::query()->whereNull('opd_unit_id')->firstOrFail();
-    $otherDistrictVillage = Village::query()
-        ->where('district_id', '!=', $villageWithUnit->district_id)
-        ->firstOrFail();
+    $majenangDistrict = District::where('name', 'Majenang')->firstOrFail();
+    $kroyaDistrict = District::where('name', 'Kroya')->firstOrFail();
+    $villageWithUnit = Village::query()->where('district_id', $majenangDistrict->id)->firstOrFail();
+    $villageKroya = Village::query()->where('district_id', $kroyaDistrict->id)->firstOrFail();
+    $otherDistrictVillage = $villageKroya;
 
     // 1. TC-F-03: Standard report auto-routed to DPUPR + PII sanitized + WebP saved
     $standardResponse = $this->actingAs($warga, 'sanctum')
@@ -130,22 +131,22 @@ it('creates standard, village-routed, and secret reports with PII sanitization a
     Storage::disk('public')->assertExists($savedReport->photos[0]->file_path);
     Storage::disk('public')->assertExists($savedReport->photos[0]->thumbnail_path);
 
-    // 2. TC-F-04: Village-routed category falls back to DESA_UMUM when village has no dedicated unit
-    $fallbackResponse = $this->actingAs($warga, 'sanctum')
+    // 2. TC-F-04: District-routed category (CAT-05) routes automatically to the selected district's Kecamatan unit
+    $districtResponse = $this->actingAs($warga, 'sanctum')
         ->post('/api/v1/reports', [
             'category_id' => $cat05->id,
-            'district_id' => $villageWithoutUnit->district_id,
-            'village_id' => $villageWithoutUnit->id,
-            'latitude' => -7.6500,
-            'longitude' => 109.0500,
-            'title' => 'Saluran air desa tersumbat lumpur tebal',
-            'description' => 'Drainase jalan desa mampet total sehingga menyebabkan genangan di rumah warga setiap hujan.',
+            'district_id' => $villageKroya->district_id,
+            'village_id' => $villageKroya->id,
+            'latitude' => -7.6330,
+            'longitude' => 109.2470,
+            'title' => 'Saluran air gang tersumbat lumpur tebal',
+            'description' => 'Drainase jalan lingkungan mampet total sehingga menyebabkan genangan di rumah warga setiap hujan.',
             'is_secret' => false,
-            'photos' => [makeCitizenJpegUpload('desa.jpg')],
+            'photos' => [makeCitizenJpegUpload('kecamatan.jpg')],
         ], ['Accept' => 'application/json']);
 
-    $fallbackResponse->assertStatus(201)
-        ->assertJsonPath('data.opd_unit.code', 'DESA_UMUM');
+    $districtResponse->assertStatus(201)
+        ->assertJsonPath('data.opd_unit.code', 'KEC_KROYA');
 
     // 3. TC-F-08: Secret report returns one-time secret_token, hides from public detail, unlocks via /public/track
     $secretResponse = $this->actingAs($warga, 'sanctum')

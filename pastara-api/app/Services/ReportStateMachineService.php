@@ -114,7 +114,7 @@ class ReportStateMachineService
                     ]);
                 }
 
-                $village = Village::query()->with('opdUnit')->whereKey((int) $payload['village_id'])->firstOrFail();
+                $village = Village::query()->with('district.opdUnit')->whereKey((int) $payload['village_id'])->firstOrFail();
                 if ((int) $village->district_id !== (int) $payload['district_id']) {
                     throw ValidationException::withMessages([
                         'village_id' => ['Desa/kelurahan yang dipilih tidak berada pada kecamatan tersebut.'],
@@ -1068,19 +1068,15 @@ class ReportStateMachineService
 
     private function resolveTargetUnit(Category $category, Village $village): OpdUnit
     {
-        if ($category->route_by_village) {
-            if ($village->opdUnit !== null && $village->opdUnit->is_active) {
-                return $village->opdUnit;
-            }
-
-            $fallbackUnit = OpdUnit::query()->where('code', 'DESA_UMUM')->where('is_active', true)->first();
-            if ($fallbackUnit === null) {
+        if ($category->route_by_district) {
+            $districtUnit = $village->district?->opdUnit;
+            if ($districtUnit === null || ! $districtUnit->is_active) {
                 throw ValidationException::withMessages([
-                    'village_id' => ['Unit kerja desa umum (DESA_UMUM) sedang tidak aktif.'],
+                    'district_id' => ['Unit kerja kecamatan untuk wilayah ini belum diatur atau sedang nonaktif.'],
                 ]);
             }
 
-            return $fallbackUnit;
+            return $districtUnit;
         }
 
         $unit = OpdUnit::query()->whereKey($category->default_opd_unit_id)->where('is_active', true)->first();

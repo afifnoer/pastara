@@ -78,6 +78,7 @@ export default function InspektoratPage() {
   const [tableSort, setTableSort] = useState<ReportsTableSortOption>('newest');
 
   const [scorecardPeriod, setScorecardPeriod] = useState<PeriodPreset>('all');
+  const [scorecardLevel, setScorecardLevel] = useState<'ALL' | 'OPD' | 'KECAMATAN'>('ALL');
   const [scorecardSort, setScorecardSort] = useState<
     NonNullable<ScorecardQueryParams['sort']>
   >('compliance_asc');
@@ -171,10 +172,20 @@ export default function InspektoratPage() {
   const milestoneCount = summary?.milestoneOverdueReports ?? 0;
   const totalReportsCount = overview?.totalReports ?? summary?.totalReports ?? 0;
 
-  const scorecards = useMemo(
+  const allScorecards = useMemo(
     () => scorecardQuery.data?.scorecards ?? summaryScorecardQuery.data?.scorecards ?? [],
     [scorecardQuery.data?.scorecards, summaryScorecardQuery.data?.scorecards],
   );
+
+  const scorecards = useMemo(() => {
+    if (scorecardLevel === 'OPD') {
+      return allScorecards.filter((r) => r.level === 'OPD' || r.level === 'INSPEKTORAT');
+    }
+    if (scorecardLevel === 'KECAMATAN') {
+      return allScorecards.filter((r) => r.level === 'KECAMATAN');
+    }
+    return allScorecards;
+  }, [allScorecards, scorecardLevel]);
 
   const tableReports = useMemo(() => reportsQuery.data?.reports ?? [], [reportsQuery.data?.reports]);
   const activeReport = tribunalReport;
@@ -342,6 +353,16 @@ export default function InspektoratPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <Select
+                aria-label="Filter tingkat unit kerja"
+                value={scorecardLevel}
+                onChange={(e) => setScorecardLevel(e.target.value as 'ALL' | 'OPD' | 'KECAMATAN')}
+                className="w-44"
+              >
+                <option value="ALL">Semua Unit</option>
+                <option value="OPD">OPD &amp; Inspektorat</option>
+                <option value="KECAMATAN">Pemerintah Kecamatan</option>
+              </Select>
+              <Select
                 aria-label="Periode rapor internal"
                 value={scorecardPeriod}
                 onChange={(e) => setScorecardPeriod(e.target.value as PeriodPreset)}
@@ -373,7 +394,12 @@ export default function InspektoratPage() {
             <h2 className="mb-4 text-[19px] font-bold text-[#112B44]">
               Perbandingan Penyelesaian Lintas Dinas
             </h2>
-            <OpdBreakdownChart scorecards={scorecards} reports={[]} height={310} />
+            <OpdBreakdownChart
+              scorecards={scorecards}
+              reports={[]}
+              maxUnits={scorecardLevel === 'ALL' ? 12 : undefined}
+              height={310}
+            />
           </div>
 
           <div className="overflow-hidden rounded-xl border border-[#DCE3EC] bg-white">

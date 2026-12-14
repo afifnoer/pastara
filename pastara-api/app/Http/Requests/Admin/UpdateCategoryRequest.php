@@ -62,13 +62,13 @@ class UpdateCategoryRequest extends FormRequest
 
                 if (
                     $category instanceof Category
-                    && ! $category->route_by_village
+                    && ! $category->route_by_district
                     && $this->exists('default_opd_unit_id')
                     && $this->input('default_opd_unit_id') === null
                 ) {
                     $validator->errors()->add(
                         'default_opd_unit_id',
-                        'Unit kerja tujuan default wajib diisi untuk kategori yang tidak dirutekan berdasarkan desa/kelurahan.'
+                        'Unit kerja tujuan default wajib diisi untuk kategori yang tidak dirutekan berdasarkan kecamatan.'
                     );
                 }
             },
