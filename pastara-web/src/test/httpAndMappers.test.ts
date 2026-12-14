@@ -235,22 +235,22 @@ describe('Fase 0 — DTO mappers', () => {
     const dist = mapDistrict({
       id: 22,
       code: '33.01.22',
+      opd_unit_id: 27,
       name: 'Cilacap Tengah',
       latitude: -7.7165,
       longitude: 109.0154,
     });
     expect(dist.lat).toBe(-7.7165);
     expect(dist.lng).toBe(109.0154);
+    expect(dist.opdUnitId).toBe('27');
 
     const villageFromAdmin = mapVillage({
       id: 5,
       district_id: 14,
-      opd_unit_id: 6,
       name: 'Sadabumi',
       village_type: 'DESA',
     });
     expect(villageFromAdmin.kind).toBe('DESA');
-    expect(villageFromAdmin.opdUnitId).toBe('6');
   });
 
   it('maps BaseReportResource (photos_by_cycle, SlaZone, permissions, APBD schedule, disputes, audit_timeline)', () => {

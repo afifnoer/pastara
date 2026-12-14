@@ -66,7 +66,7 @@ class StoreCategoryRequest extends FormRequest
                 'min:1',
                 Rule::exists('opd_units', 'id')->where('is_active', true),
             ],
-            'route_by_village' => ['sometimes', 'boolean'],
+            'route_by_district' => ['sometimes', 'boolean'],
             'default_sla_hours' => ['required', 'integer', Rule::in([24, 48, 72])],
             'issue_type' => ['required', 'string', Rule::enum(IssueType::class)],
             'duplicate_radius_m' => ['required', 'integer', 'min:50', 'max:999'],
@@ -83,12 +83,12 @@ class StoreCategoryRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
-                $routeByVillage = filter_var($this->input('route_by_village', false), FILTER_VALIDATE_BOOLEAN);
+                $routeByDistrict = filter_var($this->input('route_by_district', false), FILTER_VALIDATE_BOOLEAN);
 
-                if (! $routeByVillage && $this->input('default_opd_unit_id') === null) {
+                if (! $routeByDistrict && $this->input('default_opd_unit_id') === null) {
                     $validator->errors()->add(
                         'default_opd_unit_id',
-                        'Unit kerja tujuan default wajib dipilih untuk kategori yang tidak dirutekan berdasarkan desa/kelurahan.'
+                        'Unit kerja tujuan default wajib dipilih untuk kategori yang tidak dirutekan berdasarkan kecamatan.'
                     );
                 }
             },

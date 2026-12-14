@@ -59,7 +59,7 @@ class PublicPortalService
                 'short_name',
                 'description',
                 'default_opd_unit_id',
-                'route_by_village',
+                'route_by_district',
                 'default_sla_hours',
                 'issue_type',
                 'duplicate_radius_m',
@@ -73,7 +73,7 @@ class PublicPortalService
                 'short_name' => $cat->short_name ?? $cat->name,
                 'description' => $cat->description,
                 'default_opd_unit_id' => $cat->default_opd_unit_id,
-                'route_by_village' => $cat->route_by_village,
+                'route_by_district' => $cat->route_by_district,
                 'default_sla_hours' => $cat->default_sla_hours,
                 'issue_type' => $cat->issue_type->value,
                 'duplicate_radius_m' => $cat->duplicate_radius_m,
@@ -90,11 +90,11 @@ class PublicPortalService
 
         $districts = District::query()
             ->orderBy('name')
-            ->get(['id', 'code', 'name', 'latitude', 'longitude']);
+            ->get(['id', 'code', 'opd_unit_id', 'name', 'latitude', 'longitude']);
 
         $villages = Village::query()
             ->orderBy('name')
-            ->get(['id', 'district_id', 'opd_unit_id', 'name', 'type']);
+            ->get(['id', 'district_id', 'name', 'type']);
 
         return [
             'categories' => $categories,

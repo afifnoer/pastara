@@ -23,8 +23,9 @@ it('provides accurate cases and helper outputs for all 11 enums', function (): v
         ->and(UserRole::SUPER_ADMIN->requiresUnit())->toBeFalse()
         ->and(UserRole::WARGA->label())->toBe('Warga');
 
-    expect(UnitLevel::cases())->toHaveCount(4)
-        ->and(UnitLevel::OPD->label())->toBe('OPD Kabupaten');
+    expect(UnitLevel::cases())->toHaveCount(3)
+        ->and(UnitLevel::OPD->label())->toBe('OPD Kabupaten')
+        ->and(UnitLevel::KECAMATAN->label())->toBe('Pemerintah Kecamatan');
 
     expect(IssueType::POINT->defaultRadiusM())->toBe(200)
         ->and(IssueType::LINEAR->defaultRadiusM())->toBe(750)

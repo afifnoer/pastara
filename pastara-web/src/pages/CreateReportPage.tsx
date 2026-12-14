@@ -133,14 +133,12 @@ export default function CreateReportPage() {
 
   const autoRoutedUnitName = useMemo(() => {
     if (!selectedCategory) return 'Belum dipilih';
-    if (selectedCategory.code === 'CAT-05') {
-      const villageUnit =
-        units.find((u) => u.id === selectedVillage?.opdUnitId) ??
-        units.find((u) => u.code === 'DESA_UMUM' || u.id === 'unit-desa-umum');
-      return villageUnit?.name ?? 'Pemerintah Desa/Kelurahan Terpadu';
+    if (selectedCategory.routeByDistrict || selectedCategory.code === 'CAT-05') {
+      const districtUnit = units.find((u) => u.id === selectedDistrict?.opdUnitId);
+      return districtUnit?.name ?? (selectedDistrict ? `Pemerintah Kecamatan ${selectedDistrict.name}` : 'Pemerintah Kecamatan');
     }
     return units.find((u) => u.id === selectedCategory.defaultUnitId)?.name ?? 'Unit Kerja';
-  }, [selectedCategory, selectedVillage, units]);
+  }, [selectedCategory, selectedDistrict, units]);
 
   const autoTitlePreview = useMemo(() => {
     if (!selectedCategory) return 'Laporan Warga Cilacap';

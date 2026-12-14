@@ -178,7 +178,7 @@ it('rejects reports with reason_code and reroutes CAT-05 village tickets to DPUP
     Model::preventLazyLoading(true);
 
     $adminDpupr = User::where('email', 'admin.dpupr@pastara.id')->firstOrFail();
-    $adminDesa = User::where('email', 'admin.sadabumi@pastara.id')->firstOrFail();
+    $adminKec = User::where('email', 'admin.kec.majenang@pastara.id')->firstOrFail();
     $dpuprUnit = OpdUnit::where('code', 'DPUPR')->firstOrFail();
     $cat01 = Category::where('code', 'CAT-01')->firstOrFail();
     $cat05 = Category::where('code', 'CAT-05')->firstOrFail();
@@ -199,16 +199,16 @@ it('rejects reports with reason_code and reroutes CAT-05 village tickets to DPUP
         ->assertJsonPath('data.status', ReportStatus::REJECTED->value)
         ->assertJsonPath('data.rejection_reason_code', RejectionReasonCode::HOAX->value);
 
-    // 2. Reroute a CAT-05 report in Admin Desa's unit -> DPUPR with CAT-01 (recalculates snapshots)
-    $desaReport = Report::create([
+    // 2. Reroute a CAT-05 report in Admin Kecamatan's unit -> DPUPR with CAT-01 (recalculates snapshots)
+    $kecReport = Report::create([
         'ticket_code' => 'PST-REROUTE1',
         'reporter_id' => $warga->id,
         'category_id' => $cat05->id,
-        'opd_unit_id' => $adminDesa->opd_unit_id,
+        'opd_unit_id' => $adminKec->opd_unit_id,
         'district_id' => Report::firstOrFail()->district_id,
         'village_id' => Report::firstOrFail()->village_id,
-        'title' => 'Jalan kabupaten rusak dilaporkan ke kategori desa',
-        'description_sanitized' => 'Kerusakan jalan ternyata kewenangan kabupaten bukan jalan desa.',
+        'title' => 'Jalan kabupaten rusak dilaporkan ke kategori lingkungan RT/RW',
+        'description_sanitized' => 'Kerusakan jalan ternyata kewenangan kabupaten bukan fasilitas lingkungan kecamatan.',
         'latitude' => -7.7188,
         'longitude' => 109.0154,
         'status' => ReportStatus::ROUTED_TO_UNIT,
@@ -219,17 +219,17 @@ it('rejects reports with reason_code and reroutes CAT-05 village tickets to DPUP
     ]);
 
     // Rerouting to same unit rejected with 422
-    $this->actingAs($adminDesa, 'sanctum')
-        ->postJson("/api/v1/unit/reports/{$desaReport->id}/reroute", [
-            'target_opd_unit_id' => $adminDesa->opd_unit_id,
+    $this->actingAs($adminKec, 'sanctum')
+        ->postJson("/api/v1/unit/reports/{$kecReport->id}/reroute", [
+            'target_opd_unit_id' => $adminKec->opd_unit_id,
             'note' => 'Mencoba mengalihkan ke unit yang sama harus ditolak validasi.',
         ])
         ->assertStatus(422)
         ->assertJsonStructure(['error' => ['fields' => ['target_opd_unit_id']]]);
 
     // Valid reroute to DPUPR + CAT-01 updates unit, category, and parameter snapshots
-    $rerouteResponse = $this->actingAs($adminDesa, 'sanctum')
-        ->postJson("/api/v1/unit/reports/{$desaReport->id}/reroute", [
+    $rerouteResponse = $this->actingAs($adminKec, 'sanctum')
+        ->postJson("/api/v1/unit/reports/{$kecReport->id}/reroute", [
             'target_opd_unit_id' => $dpuprUnit->id,
             'new_category_id' => $cat01->id,
             'note' => 'Ruas jalan ini merupakan jalan kabupaten kewenangan penuh DPUPR Cilacap.',
@@ -242,8 +242,8 @@ it('rejects reports with reason_code and reroutes CAT-05 village tickets to DPUP
         ->assertJsonPath('data.sla.sla_hours_snapshot', $cat01->default_sla_hours)
         ->assertJsonPath('data.geotag.geotag_tolerance_snapshot_m', $cat01->geotag_tolerance_m);
 
-    // After reroute, Admin Desa can no longer access the report (404 cross-unit isolation)
-    $this->actingAs($adminDesa, 'sanctum')
-        ->getJson("/api/v1/unit/reports/{$desaReport->id}")
+    // After reroute, Admin Kecamatan can no longer access the report (404 cross-unit isolation)
+    $this->actingAs($adminKec, 'sanctum')
+        ->getJson("/api/v1/unit/reports/{$kecReport->id}")
         ->assertStatus(404);
 });

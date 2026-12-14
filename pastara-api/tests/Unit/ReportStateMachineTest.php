@@ -58,21 +58,26 @@ function createStateMachineActors(): array
 {
     $dpupr = OpdUnit::create(['code' => 'DPUPR', 'name' => 'DPUPR Cilacap', 'level' => UnitLevel::OPD]);
     $dishub = OpdUnit::create(['code' => 'DISHUB', 'name' => 'Dishub Cilacap', 'level' => UnitLevel::OPD]);
-    $desaSadabumi = OpdUnit::create(['code' => 'DESA_SADABUMI', 'name' => 'Desa Sadabumi', 'level' => UnitLevel::DESA]);
-    $desaUmum = OpdUnit::create(['code' => 'DESA_UMUM', 'name' => 'Desa Terpadu Fallback', 'level' => UnitLevel::DESA]);
+    $kecMajenang = OpdUnit::create(['code' => 'KEC_MAJENANG', 'name' => 'Pemerintah Kecamatan Majenang', 'level' => UnitLevel::KECAMATAN]);
+    $kecKroya = OpdUnit::create(['code' => 'KEC_KROYA', 'name' => 'Pemerintah Kecamatan Kroya', 'level' => UnitLevel::KECAMATAN]);
     $inspektoratUnit = OpdUnit::create(['code' => 'INSPEKTORAT', 'name' => 'Inspektorat', 'level' => UnitLevel::INSPEKTORAT]);
 
-    $district = District::create(['code' => '33.01.14', 'name' => 'Majenang']);
+    $district = District::create(['code' => '33.01.14', 'opd_unit_id' => $kecMajenang->id, 'name' => 'Majenang']);
+    $districtKroya = District::create(['code' => '33.01.06', 'opd_unit_id' => $kecKroya->id, 'name' => 'Kroya']);
+    $districtUnlinked = District::create(['code' => '33.01.99', 'opd_unit_id' => null, 'name' => 'Kecamatan Tanpa Unit']);
     $villageIndependent = Village::create([
         'district_id' => $district->id,
-        'opd_unit_id' => $desaSadabumi->id,
         'name' => 'Sadabumi',
         'type' => 'DESA',
     ]);
-    $villageFallback = Village::create([
-        'district_id' => $district->id,
-        'opd_unit_id' => null,
-        'name' => 'Ujungbarang',
+    $villageKroya = Village::create([
+        'district_id' => $districtKroya->id,
+        'name' => 'Kroya',
+        'type' => 'DESA',
+    ]);
+    $villageUnlinked = Village::create([
+        'district_id' => $districtUnlinked->id,
+        'name' => 'Desa Tanpa Unit',
         'type' => 'DESA',
     ]);
 
@@ -89,7 +94,7 @@ function createStateMachineActors(): array
         'code' => 'CAT-05',
         'name' => 'Fasilitas Lingkungan RT/RW',
         'default_opd_unit_id' => null,
-        'route_by_village' => true,
+        'route_by_district' => true,
         'default_sla_hours' => 72,
         'issue_type' => IssueType::POINT,
         'duplicate_radius_m' => 200,
@@ -125,12 +130,12 @@ function createStateMachineActors(): array
         'role' => UserRole::ADMIN_UNIT,
         'opd_unit_id' => $dpupr->id,
     ]);
-    $adminDesa = User::create([
-        'name' => 'Admin Desa Umum',
-        'email' => 'admin.desa.sm@pastara.id',
+    $adminKec = User::create([
+        'name' => 'Admin Kecamatan Kroya',
+        'email' => 'admin.kec.kroya.sm@pastara.id',
         'password' => 'Pastara2027!',
         'role' => UserRole::ADMIN_UNIT,
-        'opd_unit_id' => $desaUmum->id,
+        'opd_unit_id' => $kecKroya->id,
     ]);
     $officerDpupr = User::create([
         'name' => 'Petugas DPUPR',
@@ -161,46 +166,46 @@ function createStateMachineActors(): array
     ]);
 
     return compact(
-        'dpupr', 'dishub', 'desaSadabumi', 'desaUmum', 'district',
-        'villageIndependent', 'villageFallback', 'cat01', 'cat05', 'cat06',
-        'warga', 'otherWarga', 'adminDpupr', 'adminDesa', 'officerDpupr',
+        'dpupr', 'dishub', 'kecMajenang', 'kecKroya', 'district', 'districtKroya', 'districtUnlinked',
+        'villageIndependent', 'villageKroya', 'villageUnlinked', 'cat01', 'cat05', 'cat06',
+        'warga', 'otherWarga', 'adminDpupr', 'adminKec', 'officerDpupr',
         'officerDishub', 'auditor', 'superAdmin'
     );
 }
 
-it('executes TR-01 auto-routing (including DESA_UMUM fallback and secret token), TR-02 reroute, and TR-03 reject', function (): void {
+it('executes TR-01 auto-routing (including district routing, unlinked-district 422, and secret token), TR-02 reroute, and TR-03 reject', function (): void {
     Storage::fake('public');
     $fx = createStateMachineActors();
     $sm = app(ReportStateMachineService::class);
 
-    // 1. TR-01 with DESA_UMUM fallback for CAT-05 + PII sanitization
-    $fallbackResult = $sm->createAndRoute($fx['warga'], [
+    // 1. TR-01 with district-routed CAT-05 (Kroya -> KEC_KROYA) + PII sanitization
+    $kroyaResult = $sm->createAndRoute($fx['warga'], [
         'category_id' => $fx['cat05']->id,
-        'district_id' => $fx['district']->id,
-        'village_id' => $fx['villageFallback']->id,
-        'latitude' => -7.3001,
-        'longitude' => 108.7501,
+        'district_id' => $fx['districtKroya']->id,
+        'village_id' => $fx['villageKroya']->id,
+        'latitude' => -7.6328,
+        'longitude' => 109.2471,
         'title' => 'Got tersumbat hubungi 081234567890',
         'description' => 'NIK saya 3301123456789012, got mampet di RT 02.',
         'is_secret' => false,
     ], [makeFakeImageUpload('before1.jpg')]);
 
-    $fallbackReport = $fallbackResult['report'];
-    expect($fallbackResult['secret_token'])->toBeNull()
-        ->and($fallbackReport->ticket_code)->toMatch('/^PST-[A-Z0-9]{8}$/')
-        ->and($fallbackReport->status)->toBe(ReportStatus::ROUTED_TO_UNIT)
-        ->and($fallbackReport->opd_unit_id)->toBe($fx['desaUmum']->id)
-        ->and($fallbackReport->title)->toContain('[NO. HP DISENSOR]')
-        ->and($fallbackReport->description_sanitized)->toContain('[NIK DISENSOR]')
-        ->and($fallbackReport->photos)->toHaveCount(1)
-        ->and($fallbackReport->photos->first()->photo_type)->toBe(PhotoType::BEFORE)
-        ->and(AuditLog::where('report_id', $fallbackReport->id)->pluck('action_type')->all())
+    $kroyaReport = $kroyaResult['report'];
+    expect($kroyaResult['secret_token'])->toBeNull()
+        ->and($kroyaReport->ticket_code)->toMatch('/^PST-[A-Z0-9]{8}$/')
+        ->and($kroyaReport->status)->toBe(ReportStatus::ROUTED_TO_UNIT)
+        ->and($kroyaReport->opd_unit_id)->toBe($fx['kecKroya']->id)
+        ->and($kroyaReport->title)->toContain('[NO. HP DISENSOR]')
+        ->and($kroyaReport->description_sanitized)->toContain('[NIK DISENSOR]')
+        ->and($kroyaReport->photos)->toHaveCount(1)
+        ->and($kroyaReport->photos->first()->photo_type)->toBe(PhotoType::BEFORE)
+        ->and(AuditLog::where('report_id', $kroyaReport->id)->pluck('action_type')->all())
         ->toBe([AuditActionType::SUBMITTED, AuditActionType::ROUTED]);
 
-    // 2. TR-02 reroute from DESA_UMUM to DPUPR with new category CAT-01 (recalculates snapshots)
+    // 2. TR-02 reroute from KEC_KROYA to DPUPR with new category CAT-01 (recalculates snapshots)
     $rerouted = $sm->reroute(
-        report: $fallbackReport,
-        admin: $fx['adminDesa'],
+        report: $kroyaReport,
+        admin: $fx['adminKec'],
         targetUnitId: $fx['dpupr']->id,
         newCategoryId: $fx['cat01']->id,
         note: 'Termasuk kewenangan jalan kabupaten DPUPR.'
@@ -216,21 +221,33 @@ it('executes TR-01 auto-routing (including DESA_UMUM fallback and secret token),
         ->and($rejected->rejection_reason_code)->toBe(RejectionReasonCode::OUT_OF_JURISDICTION)
         ->and($rejected->sla_stopped_at)->not->toBeNull();
 
-    // 4. TR-01 with CAT-05 independent village (DESA_SADABUMI) & secret mode
+    // 4. TR-01 with CAT-05 Majenang (KEC_MAJENANG) & secret mode
     $secretResult = $sm->createAndRoute($fx['warga'], [
         'category_id' => $fx['cat05']->id,
         'district_id' => $fx['district']->id,
         'village_id' => $fx['villageIndependent']->id,
         'latitude' => -7.2915,
         'longitude' => 108.7420,
-        'title' => 'Laporan rahasia fasilitas desa',
+        'title' => 'Laporan rahasia fasilitas lingkungan',
         'description' => 'Laporan kondisi fasilitas umum yang memerlukan perlindungan identitas.',
         'is_secret' => true,
     ], [makeFakeImageUpload('secret-before.jpg')]);
 
     expect($secretResult['secret_token'])->toMatch('/^TKN-[A-Z0-9]{4}-[A-Z0-9]{4}$/')
-        ->and($secretResult['report']->opd_unit_id)->toBe($fx['desaSadabumi']->id)
+        ->and($secretResult['report']->opd_unit_id)->toBe($fx['kecMajenang']->id)
         ->and($secretResult['report']->verifySecretToken($secretResult['secret_token']))->toBeTrue();
+
+    // 5. District without linked opd_unit_id throws ValidationException
+    expect(fn () => $sm->createAndRoute($fx['warga'], [
+        'category_id' => $fx['cat05']->id,
+        'district_id' => $fx['districtUnlinked']->id,
+        'village_id' => $fx['villageUnlinked']->id,
+        'latitude' => -7.3001,
+        'longitude' => 108.7501,
+        'title' => 'Laporan pada kecamatan tanpa unit kerja',
+        'description' => 'Kecamatan belum memiliki unit kerja aktif sehingga harus ditolak validasi.',
+        'is_secret' => false,
+    ], [makeFakeImageUpload('unlinked.jpg')]))->toThrow(ValidationException::class);
 });
 
 it('executes full Track 1 lifecycle (TR-04 -> TR-07 -> TR-09 -> TR-11 -> TR-13 -> TR-08) and verifies secret-token sign-off (TC-F-09)', function (): void {

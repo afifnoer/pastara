@@ -188,15 +188,15 @@ it('manages OPD units and rejects deactivating units with active tickets (TASK-B
     // 2. Create new OPD unit -> 201
     $createRes = $this->actingAs($superAdmin, 'sanctum')
         ->postJson('/api/v1/admin/opd-units', [
-            'code' => 'desa_uji_baru',
-            'name' => 'Pemerintah Desa Uji Baru',
-            'level' => UnitLevel::DESA->value,
-            'description' => 'Unit desa untuk pengujian Super Admin.',
+            'code' => 'kec_uji_baru',
+            'name' => 'Pemerintah Kecamatan Uji Baru',
+            'level' => UnitLevel::KECAMATAN->value,
+            'description' => 'Unit kecamatan untuk pengujian Super Admin.',
         ]);
 
     $createRes->assertStatus(201)
-        ->assertJsonPath('data.code', 'DESA_UJI_BARU')
-        ->assertJsonPath('data.level', 'DESA')
+        ->assertJsonPath('data.code', 'KEC_UJI_BARU')
+        ->assertJsonPath('data.level', 'KECAMATAN')
         ->assertJsonPath('data.is_active', true);
 
     $newUnitId = (int) $createRes->json('data.id');
@@ -204,9 +204,9 @@ it('manages OPD units and rejects deactivating units with active tickets (TASK-B
     // Duplicate code -> 422
     $this->actingAs($superAdmin, 'sanctum')
         ->postJson('/api/v1/admin/opd-units', [
-            'code' => 'DESA_UJI_BARU',
+            'code' => 'KEC_UJI_BARU',
             'name' => 'Duplikat Unit',
-            'level' => UnitLevel::DESA->value,
+            'level' => UnitLevel::KECAMATAN->value,
         ])
         ->assertStatus(422)
         ->assertJsonPath('error.code', 'VALIDATION_ERROR');
@@ -224,11 +224,11 @@ it('manages OPD units and rejects deactivating units with active tickets (TASK-B
     // 4. Update & deactivate empty unit -> 200 + UNIT_UPDATED audit log
     $this->actingAs($superAdmin, 'sanctum')
         ->patchJson("/api/v1/admin/opd-units/{$newUnitId}", [
-            'name' => 'Pemerintah Desa Uji Baru (Arsip)',
+            'name' => 'Pemerintah Kecamatan Uji Baru (Arsip)',
             'is_active' => false,
         ])
         ->assertStatus(200)
-        ->assertJsonPath('data.name', 'Pemerintah Desa Uji Baru (Arsip)')
+        ->assertJsonPath('data.name', 'Pemerintah Kecamatan Uji Baru (Arsip)')
         ->assertJsonPath('data.is_active', false);
 
     expect(AuditLog::where('action_type', AuditActionType::UNIT_UPDATED->value)->count())->toBeGreaterThanOrEqual(2);
@@ -290,54 +290,55 @@ it('updates category parameters without altering existing ticket snapshots (TASK
         ->assertStatus(200)
         ->assertJsonPath('success', true);
 
+    $kecamatanUnit = OpdUnit::where('level', UnitLevel::KECAMATAN->value)->firstOrFail();
+
     $districtRes = $this->actingAs($superAdmin, 'sanctum')
         ->postJson('/api/v1/admin/locations', [
             'type' => 'district',
             'code' => '330199',
             'name' => 'Kecamatan Uji Cilacap',
+            'opd_unit_id' => $kecamatanUnit->id,
         ]);
 
     $districtRes->assertStatus(201)
         ->assertJsonPath('data.type', 'district')
-        ->assertJsonPath('data.code', '330199');
+        ->assertJsonPath('data.code', '330199')
+        ->assertJsonPath('data.opd_unit_id', $kecamatanUnit->id);
     $districtId = (int) $districtRes->json('data.id');
-
-    $desaUnit = OpdUnit::where('level', UnitLevel::DESA->value)->firstOrFail();
 
     $villageRes = $this->actingAs($superAdmin, 'sanctum')
         ->postJson('/api/v1/admin/locations', [
             'type' => 'village',
             'district_id' => $districtId,
-            'opd_unit_id' => $desaUnit->id,
             'name' => 'Desa Uji Makmur',
             'village_type' => 'DESA',
         ]);
 
     $villageRes->assertStatus(201)
         ->assertJsonPath('data.type', 'village')
-        ->assertJsonPath('data.village_type', 'DESA')
-        ->assertJsonPath('data.opd_unit_id', $desaUnit->id);
+        ->assertJsonPath('data.village_type', 'DESA');
     $villageId = (int) $villageRes->json('data.id');
 
     $this->actingAs($superAdmin, 'sanctum')
         ->patchJson("/api/v1/admin/locations/district/{$districtId}", [
             'name' => 'Kecamatan Uji Cilacap Barat',
+            'opd_unit_id' => null,
         ])
         ->assertStatus(200)
-        ->assertJsonPath('data.name', 'Kecamatan Uji Cilacap Barat');
+        ->assertJsonPath('data.name', 'Kecamatan Uji Cilacap Barat')
+        ->assertJsonPath('data.opd_unit_id', null);
 
     $this->actingAs($superAdmin, 'sanctum')
         ->patchJson("/api/v1/admin/locations/village/{$villageId}", [
             'name' => 'Kelurahan Uji Makmur',
             'village_type' => 'KELURAHAN',
-            'opd_unit_id' => null,
         ])
         ->assertStatus(200)
         ->assertJsonPath('data.name', 'Kelurahan Uji Makmur')
-        ->assertJsonPath('data.village_type', 'KELURAHAN')
-        ->assertJsonPath('data.opd_unit_id', null);
+        ->assertJsonPath('data.village_type', 'KELURAHAN');
 
     expect(District::findOrFail($districtId)->name)->toBe('Kecamatan Uji Cilacap Barat')
+        ->and(District::findOrFail($districtId)->opd_unit_id)->toBeNull()
         ->and(Village::findOrFail($villageId)->type)->toBe('KELURAHAN');
 });
 

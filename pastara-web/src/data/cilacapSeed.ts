@@ -28,7 +28,7 @@ export const DEMO_ACCOUNTS_INFO = [
   { role: 'Warga Pelapor', email: 'warga@cilacap.demo', password: 'Pastara2027', unit: 'Masyarakat' },
   { role: 'Admin Unit (DPUPR)', email: 'admin.dpupr@cilacap.demo', password: 'Pastara2027', unit: 'DPUPR Kab. Cilacap' },
   { role: 'Admin Unit (Dishub)', email: 'admin.dishub@cilacap.demo', password: 'Pastara2027', unit: 'Dishub Kab. Cilacap' },
-  { role: 'Admin Unit (Desa)', email: 'admin.desa@cilacap.demo', password: 'Pastara2027', unit: 'Pemdes Sadabumi' },
+  { role: 'Admin Kec. Majenang', email: 'admin.kec.majenang@cilacap.demo', password: 'Pastara2027', unit: 'Pemerintah Kecamatan Majenang' },
   { role: 'Petugas Lapangan (Dishub)', email: 'petugas.dishub@cilacap.demo', password: 'Pastara2027', unit: 'Dishub Kab. Cilacap' },
   { role: 'Petugas Lapangan (DPUPR)', email: 'petugas.dpupr@cilacap.demo', password: 'Pastara2027', unit: 'DPUPR Kab. Cilacap' },
   { role: 'Inspektorat (Auditor)', email: 'inspektorat@cilacap.demo', password: 'Pastara2027', unit: 'Inspektorat Daerah' },
@@ -54,15 +54,25 @@ function isoOffset(msFromNow: number): string {
 }
 
 export function createInitialSeed(): PastaraStoreData {
+  const kecamatanUnits: OpdUnit[] = DEFAULT_DISTRICTS.map((d) => {
+    const slug = d.id.replace(/^kec-/, '');
+    const code = `KEC_${slug.replace(/-/g, '_').toUpperCase()}`;
+    return {
+      id: d.opdUnitId ?? `unit-kec-${slug}`,
+      code,
+      name: `Pemerintah Kecamatan ${d.name}`,
+      level: 'KECAMATAN' as const,
+      isActive: true,
+    };
+  });
+
   const units: OpdUnit[] = [
     { id: 'unit-dpupr', code: 'DPUPR', name: 'DPUPR Kab. Cilacap', level: 'OPD', isActive: true },
     { id: 'unit-dishub', code: 'DISHUB', name: 'Dishub Kab. Cilacap', level: 'OPD', isActive: true },
     { id: 'unit-dlh', code: 'DLH', name: 'DLH Kab. Cilacap', level: 'OPD', isActive: true },
     { id: 'unit-disdikbud', code: 'DISDIKBUD', name: 'Disdikbud Kab. Cilacap', level: 'OPD', isActive: true },
     { id: 'unit-inspektorat', code: 'INSP_UNIT', name: 'Inspektorat (Unit Penanganan)', level: 'INSPEKTORAT', isActive: true },
-    { id: 'unit-desa-sadabumi', code: 'DESA_SADABUMI', name: 'Pemdes Sadabumi', level: 'DESA', villageId: 'des-sadabumi', isActive: true },
-    { id: 'unit-desa-purwodadi', code: 'DESA_PURWODADI', name: 'Pemdes Purwodadi', level: 'DESA', villageId: 'des-purwodadi', isActive: true },
-    { id: 'unit-desa-umum', code: 'DESA_UMUM', name: 'Pemdes / Kecamatan Terpadu', level: 'DESA', villageId: null, isActive: true },
+    ...kecamatanUnits,
   ];
 
   const users: User[] = [
@@ -72,12 +82,12 @@ export function createInitialSeed(): PastaraStoreData {
     { id: 'usr-admin-dishub', name: 'Rina Kusuma', email: 'admin.dishub@cilacap.demo', phone: '081327003344', role: 'ADMIN_UNIT', opdUnitId: 'unit-dishub', isActive: true, createdAt: isoOffset(-60 * DAY) },
     { id: 'usr-admin-dlh', name: 'Agus Prasetyo', email: 'admin.dlh@cilacap.demo', phone: '081327005566', role: 'ADMIN_UNIT', opdUnitId: 'unit-dlh', isActive: true, createdAt: isoOffset(-60 * DAY) },
     { id: 'usr-admin-disdikbud', name: 'Dewi Lestari', email: 'admin.disdikbud@cilacap.demo', phone: '081327007788', role: 'ADMIN_UNIT', opdUnitId: 'unit-disdikbud', isActive: true, createdAt: isoOffset(-60 * DAY) },
-    { id: 'usr-admin-desa', name: 'Slamet Riyadi', email: 'admin.desa@cilacap.demo', phone: '081327009900', role: 'ADMIN_UNIT', opdUnitId: 'unit-desa-sadabumi', isActive: true, createdAt: isoOffset(-60 * DAY) },
+    { id: 'usr-admin-kec-majenang', name: 'Slamet Riyadi', email: 'admin.kec.majenang@cilacap.demo', phone: '081327009900', role: 'ADMIN_UNIT', opdUnitId: 'unit-kec-majenang', isActive: true, createdAt: isoOffset(-60 * DAY) },
     { id: 'usr-petugas-dpupr', name: 'Tim URC Jalan Barat', email: 'petugas.dpupr@cilacap.demo', phone: '082136110011', role: 'PETUGAS', opdUnitId: 'unit-dpupr', isActive: true, createdAt: isoOffset(-60 * DAY) },
     { id: 'usr-petugas-dpupr-2', name: 'Tim Pemeliharaan Drainase', email: 'petugas.drainase@cilacap.demo', phone: '082136110022', role: 'PETUGAS', opdUnitId: 'unit-dpupr', isActive: true, createdAt: isoOffset(-60 * DAY) },
     { id: 'usr-petugas-dishub', name: 'Tim Teknis PJU Cilacap', email: 'petugas.dishub@cilacap.demo', phone: '082136110033', role: 'PETUGAS', opdUnitId: 'unit-dishub', isActive: true, createdAt: isoOffset(-60 * DAY) },
     { id: 'usr-petugas-dlh', name: 'Tim Armada Kebersihan', email: 'petugas.dlh@cilacap.demo', phone: '082136110044', role: 'PETUGAS', opdUnitId: 'unit-dlh', isActive: true, createdAt: isoOffset(-60 * DAY) },
-    { id: 'usr-petugas-desa', name: 'Satgas Sarpras Sadabumi', email: 'petugas.desa@cilacap.demo', phone: '082136110055', role: 'PETUGAS', opdUnitId: 'unit-desa-sadabumi', isActive: true, createdAt: isoOffset(-60 * DAY) },
+    { id: 'usr-petugas-kec-majenang', name: 'Satgas Sarpras Kec. Majenang', email: 'petugas.kec.majenang@cilacap.demo', phone: '082136110055', role: 'PETUGAS', opdUnitId: 'unit-kec-majenang', isActive: true, createdAt: isoOffset(-60 * DAY) },
     { id: 'usr-inspektorat', name: 'Drs. Bambang Suryono', email: 'inspektorat@cilacap.demo', phone: '08112600999', role: 'INSPEKTORAT', opdUnitId: null, isActive: true, createdAt: isoOffset(-90 * DAY) },
     { id: 'usr-superadmin', name: 'Administrator Pastara', email: 'superadmin@cilacap.demo', phone: '08112600001', role: 'SUPER_ADMIN', opdUnitId: null, isActive: true, createdAt: isoOffset(-90 * DAY) },
   ];
@@ -256,7 +266,7 @@ export function createInitialSeed(): PastaraStoreData {
       duplicateRadiusMeters: 200,
       geotagToleranceMeters: 100,
       opdUnitId: 'unit-disdikbud',
-      assignedOfficerId: 'usr-petugas-desa',
+      assignedOfficerId: 'usr-petugas-kec-majenang',
       resolutionTrack: 'OPERATIONAL',
       status: 'PENDING_CITIZEN_SIGN_OFF',
       currentCycle: 1,
@@ -510,7 +520,7 @@ export function createInitialSeed(): PastaraStoreData {
       createdAt: isoOffset(-4 * HOUR),
       updatedAt: isoOffset(-4 * HOUR),
     },
-    // 7. Admin Desa Inbox Ticket (CAT-05 ready for Reroute or Assign)
+    // 7. Admin Kecamatan Majenang Inbox Ticket (CAT-05 ready for Reroute or Assign)
     {
       id: 'rep-des-55012',
       ticketCode: 'PST-DES55012',
@@ -522,7 +532,7 @@ export function createInitialSeed(): PastaraStoreData {
       slaHours: 72,
       duplicateRadiusMeters: 200,
       geotagToleranceMeters: 100,
-      opdUnitId: 'unit-desa-sadabumi',
+      opdUnitId: 'unit-kec-majenang',
       assignedOfficerId: null,
       resolutionTrack: null,
       status: 'ROUTED_TO_UNIT',
@@ -851,14 +861,14 @@ export function createInitialSeed(): PastaraStoreData {
     const id = `rep-gen-${100 + i}`;
     const code = `PST-CL${String(104000 + i * 137).slice(0, 6)}`;
     const unitId =
-      cat.code === 'CAT-05' ? (village.opdUnitId ?? 'unit-desa-umum') : cat.defaultUnitId;
+      cat.code === 'CAT-05' ? (district.opdUnitId ?? 'unit-kec-majenang') : cat.defaultUnitId;
     const officerId =
       unitId === 'unit-dishub'
         ? 'usr-petugas-dishub'
         : unitId === 'unit-dlh'
           ? 'usr-petugas-dlh'
-          : unitId === 'unit-desa-sadabumi'
-            ? 'usr-petugas-desa'
+          : unitId.startsWith('unit-kec-')
+            ? 'usr-petugas-kec-majenang'
             : 'usr-petugas-dpupr';
 
     const jitterLat = ((i % 7) - 3) * 0.0045;

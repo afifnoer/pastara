@@ -18,7 +18,7 @@ class Category extends Model
         'short_name',
         'description',
         'default_opd_unit_id',
-        'route_by_village',
+        'route_by_district',
         'default_sla_hours',
         'issue_type',
         'duplicate_radius_m',
@@ -28,7 +28,7 @@ class Category extends Model
     ];
 
     protected $attributes = [
-        'route_by_village' => false,
+        'route_by_district' => false,
         'recommend_secret' => false,
         'is_active' => true,
     ];
@@ -36,7 +36,7 @@ class Category extends Model
     protected function casts(): array
     {
         return [
-            'route_by_village' => 'boolean',
+            'route_by_district' => 'boolean',
             'default_sla_hours' => 'integer',
             'issue_type' => IssueType::class,
             'duplicate_radius_m' => 'integer',
