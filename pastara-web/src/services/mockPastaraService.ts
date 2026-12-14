@@ -291,6 +291,19 @@ export const mockPastaraService = {
   async uploadProfileAvatar(file: File): Promise<User> {
     const store = loadStore();
     const me = requireAuth(store);
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      throw new PastaraApiError(
+        422,
+        'VALIDATION_ERROR',
+        'Format foto profil harus JPG, PNG, atau WebP.',
+        { avatar: 'Format foto profil harus JPG, PNG, atau WebP.' },
+      );
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      throw new PastaraApiError(422, 'VALIDATION_ERROR', 'Ukuran foto profil maksimal 2 MB.', {
+        avatar: 'Ukuran foto profil maksimal 2 MB.',
+      });
+    }
     const dataUrl = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () =>

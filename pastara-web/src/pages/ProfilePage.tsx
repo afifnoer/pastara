@@ -26,8 +26,8 @@ import { WorkspaceShell, type WorkspaceNavItem } from '@/components/layout/Works
 import { Button } from '@/components/ui/Button';
 import { FieldError, Input, PasswordInput } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { getDefaultRouteForRole, useAuth } from '@/context/AuthContext';
-import { getUserInitials } from '@/lib/userInitials';
 import { cn } from '@/lib/cn';
 import { maskCitizenName, maskPhoneNumber } from '@/lib/piiSanitizer';
 import { formatWib } from '@/lib/sla';
@@ -163,10 +163,14 @@ export default function ProfilePage() {
     defaultValues: { oldPassword: '', newPassword: '', confirmPassword: '' },
   });
 
+  const userId = user?.id;
+  const userName = user?.name ?? '';
+  const userPhone = user?.phone ?? '';
+
   useEffect(() => {
-    if (!user) return;
-    profileForm.reset({ name: user.name, phone: user.phone ?? '' });
-  }, [user, profileForm]);
+    if (!userId) return;
+    profileForm.reset({ name: userName, phone: userPhone });
+  }, [userId, userName, userPhone, profileForm]);
 
   if (!user) return null;
 
@@ -349,23 +353,19 @@ export default function ProfilePage() {
         <div className="px-5 pt-4 pb-6 sm:px-8 sm:pt-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
             <div className="relative z-10 -mt-14 h-22 w-22 shrink-0 sm:-mt-16 sm:h-24 sm:w-24">
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={`Foto profil ${user.name}`}
-                  className="h-full w-full rounded-2xl border-4 border-white bg-white object-cover shadow-md"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center rounded-2xl border-4 border-white bg-[#112B44] font-display text-[26px] font-extrabold tracking-tight text-white shadow-md">
-                  {getUserInitials(user.name)}
-                </div>
-              )}
+              <UserAvatar
+                name={user.name}
+                avatarUrl={avatarUrl}
+                size="lg"
+                className="h-full w-full rounded-2xl border-4 border-white bg-[#112B44] font-display text-[26px] font-extrabold tracking-tight text-white shadow-md"
+              />
               <button
                 type="button"
+                disabled={uploadingAvatar || removingAvatar}
                 onClick={() => fileInputRef.current?.click()}
                 aria-label="Ubah foto profil"
                 title="Ubah foto profil"
-                className="absolute -right-1.5 -bottom-1.5 inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-[#077A57] text-white shadow-sm transition-colors hover:bg-[#065F46]"
+                className="absolute -right-1.5 -bottom-1.5 inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-[#077A57] text-white shadow-sm transition-colors hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Camera className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </button>
@@ -447,17 +447,12 @@ export default function ProfilePage() {
                 {/* Avatar Controls */}
                 <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2E8F0] bg-[#FAFBFD] p-4">
                   <div className="flex items-center gap-3.5">
-                    {avatarUrl ? (
-                      <img
-                        src={avatarUrl}
-                        alt=""
-                        className="h-14 w-14 rounded-xl border border-[#DCE3EC] object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#112B44] font-display text-[17px] font-extrabold text-white">
-                        {getUserInitials(user.name)}
-                      </div>
-                    )}
+                    <UserAvatar
+                      name={user.name}
+                      avatarUrl={avatarUrl}
+                      alt=""
+                      className="h-14 w-14 rounded-xl border border-[#DCE3EC] bg-[#112B44] font-display text-[17px] font-extrabold text-white"
+                    />
                     <div>
                       <div className="text-[14px] font-bold text-[#112B44]">Foto Profil</div>
                       <p className="mt-0.5 mb-0 text-[12.5px] text-[#64748B]">
