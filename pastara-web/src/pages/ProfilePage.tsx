@@ -359,67 +359,89 @@ export default function ProfilePage() {
                 size="lg"
                 className="h-full w-full rounded-2xl border-4 border-white bg-[#112B44] font-display text-[26px] font-extrabold tracking-tight text-white shadow-md"
               />
-              <button
-                type="button"
-                disabled={uploadingAvatar || removingAvatar}
-                onClick={() => fileInputRef.current?.click()}
-                aria-label="Ubah foto profil"
-                title="Ubah foto profil"
-                className="absolute -right-1.5 -bottom-1.5 inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-[#077A57] text-white shadow-sm transition-colors hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Camera className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleAvatarChange}
-                className="hidden"
-              />
             </div>
 
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="m-0 font-display text-[22px] font-extrabold tracking-tight text-[#112B44] sm:text-[24px]">
-                  {user.name}
-                </h2>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[12px] font-bold text-[#065F46]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#077A57]" aria-hidden="true" />
-                  {user.isActive ? 'Akun Aktif' : 'Nonaktif'}
-                </span>
-                <span className="inline-flex items-center rounded-full border border-[#DCE3EC] bg-[#F4F7FA] px-2.5 py-0.5 text-[12px] font-semibold text-[#112B44]">
-                  {roleMeta.label}
-                </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-4 md:flex-row md:items-start md:justify-between">
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="m-0 font-display text-[22px] font-extrabold tracking-tight text-[#112B44] sm:text-[24px]">
+                    {user.name}
+                  </h2>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-0.5 text-[12px] font-bold text-[#065F46]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#077A57]" aria-hidden="true" />
+                    {user.isActive ? 'Akun Aktif' : 'Nonaktif'}
+                  </span>
+                  <span className="inline-flex items-center rounded-full border border-[#DCE3EC] bg-[#F4F7FA] px-2.5 py-0.5 text-[12px] font-semibold text-[#112B44]">
+                    {roleMeta.label}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13.5px] text-[#425466]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Mail className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={1.85} aria-hidden="true" />
+                    <span className="font-mono text-[13px] font-medium text-[#112B44]">
+                      {user.email}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyEmail}
+                      aria-label="Salin alamat email"
+                      title={copiedEmail ? 'Tersalin' : 'Salin email'}
+                      className="inline-flex h-6 w-6 items-center justify-center rounded border-0 bg-transparent text-[#64748B] transition-colors hover:bg-[#EDF2F7] hover:text-[#112B44]"
+                    >
+                      {copiedEmail ? (
+                        <Check className="h-3.5 w-3.5 text-[#077A57]" strokeWidth={2.2} aria-hidden="true" />
+                      ) : (
+                        <Copy className="h-3 w-3" strokeWidth={1.85} aria-hidden="true" />
+                      )}
+                    </button>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Building2 className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={1.85} aria-hidden="true" />
+                    <span>{resolvedUnitName}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Calendar className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={1.85} aria-hidden="true" />
+                    <span>Terdaftar {joinedDate}</span>
+                  </span>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13.5px] text-[#425466]">
-                <span className="inline-flex items-center gap-1.5">
-                  <Mail className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={1.85} aria-hidden="true" />
-                  <span className="font-mono text-[13px] font-medium text-[#112B44]">
-                    {user.email}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCopyEmail}
-                    aria-label="Salin alamat email"
-                    title={copiedEmail ? 'Tersalin' : 'Salin email'}
-                    className="inline-flex h-6 w-6 items-center justify-center rounded border-0 bg-transparent text-[#64748B] transition-colors hover:bg-[#EDF2F7] hover:text-[#112B44]"
+              <div className="flex shrink-0 flex-col items-start gap-1.5 md:items-end">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleAvatarChange}
+                  className="hidden"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    isLoading={uploadingAvatar}
+                    disabled={removingAvatar}
+                    onClick={() => fileInputRef.current?.click()}
                   >
-                    {copiedEmail ? (
-                      <Check className="h-3.5 w-3.5 text-[#077A57]" strokeWidth={2.2} aria-hidden="true" />
-                    ) : (
-                      <Copy className="h-3 w-3" strokeWidth={1.85} aria-hidden="true" />
-                    )}
-                  </button>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Building2 className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={1.85} aria-hidden="true" />
-                  <span>{resolvedUnitName}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Calendar className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={1.85} aria-hidden="true" />
-                  <span>Terdaftar {joinedDate}</span>
-                </span>
+                    <Camera className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                    <span>{avatarUrl ? 'Ganti Foto' : 'Unggah Foto'}</span>
+                  </Button>
+                  {avatarUrl && (
+                    <Button
+                      size="sm"
+                      variant="dangerOutline"
+                      isLoading={removingAvatar}
+                      disabled={uploadingAvatar}
+                      onClick={() => void handleRemoveAvatar()}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                      <span>Hapus</span>
+                    </Button>
+                  )}
+                </div>
+                <p className="m-0 text-[12px] text-[#64748B]">
+                  JPG, PNG, atau WebP · Maks. 2 MB
+                </p>
               </div>
             </div>
           </div>
@@ -440,50 +462,8 @@ export default function ProfilePage() {
                     Data Pribadi
                   </h3>
                   <p className="mt-1 mb-0 text-[14px] text-[#425466]">
-                    Perbarui foto profil, nama tampilan, dan nomor telepon aktif akun Anda.
+                    Perbarui nama tampilan dan nomor telepon aktif akun Anda.
                   </p>
-                </div>
-
-                {/* Avatar Controls */}
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2E8F0] bg-[#FAFBFD] p-4">
-                  <div className="flex items-center gap-3.5">
-                    <UserAvatar
-                      name={user.name}
-                      avatarUrl={avatarUrl}
-                      alt=""
-                      className="h-14 w-14 rounded-xl border border-[#DCE3EC] bg-[#112B44] font-display text-[17px] font-extrabold text-white"
-                    />
-                    <div>
-                      <div className="text-[14px] font-bold text-[#112B44]">Foto Profil</div>
-                      <p className="mt-0.5 mb-0 text-[12.5px] text-[#64748B]">
-                        Format JPG, PNG, atau WebP (maksimal 2 MB).
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      isLoading={uploadingAvatar}
-                      disabled={removingAvatar}
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      <Camera className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                      <span>Unggah Foto</span>
-                    </Button>
-                    {avatarUrl && (
-                      <Button
-                        size="sm"
-                        variant="dangerOutline"
-                        isLoading={removingAvatar}
-                        disabled={uploadingAvatar}
-                        onClick={() => void handleRemoveAvatar()}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                        <span>Hapus</span>
-                      </Button>
-                    )}
-                  </div>
                 </div>
 
                 <form onSubmit={profileForm.handleSubmit(onSaveProfile)} className="space-y-5" noValidate>
