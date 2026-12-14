@@ -27,6 +27,7 @@ import { Button } from '@/components/ui/Button';
 import { FieldError, Input, PasswordInput } from '@/components/ui/Input';
 import { useToast } from '@/components/ui/Toast';
 import { getDefaultRouteForRole, useAuth } from '@/context/AuthContext';
+import { getUserInitials } from '@/lib/userInitials';
 import { cn } from '@/lib/cn';
 import { maskCitizenName, maskPhoneNumber } from '@/lib/piiSanitizer';
 import { formatWib } from '@/lib/sla';
@@ -134,23 +135,8 @@ const passwordSchema = z
     message: 'Konfirmasi kata sandi baru tidak cocok.',
   });
 
-function getInitials(name?: string | null): string {
-  if (!name) return 'PS';
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
-}
-
-function loadStoredAvatar(userId: string): string | null {
-  try {
-    return localStorage.getItem(`pastara_avatar_${userId}`);
-  } catch {
-    return null;
-  }
-}
-
 export default function ProfilePage() {
-  const { user, refreshUser, logout } = useAuth();
+  const { user, refreshUser, updateUser, logout } = useAuth();
   const { notify } = useToast();
   const navigate = useNavigate();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -158,9 +144,9 @@ export default function ProfilePage() {
   const [activeTab, setActiveTab] = useState<ProfileTab>('personal');
   const [passError, setPassError] = useState<string | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(() =>
-    user ? loadStoredAvatar(user.id) : null,
-  );
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [removingAvatar, setRemovingAvatar] = useState(false);
+  const avatarUrl = user?.avatarUrl ?? null;
 
   const masterQuery = useQuery({
     queryKey: ['master-data'],
@@ -180,7 +166,6 @@ export default function ProfilePage() {
   useEffect(() => {
     if (!user) return;
     profileForm.reset({ name: user.name, phone: user.phone ?? '' });
-    setAvatarUrl(loadStoredAvatar(user.id));
   }, [user, profileForm]);
 
   if (!user) return null;
@@ -214,10 +199,11 @@ export default function ProfilePage() {
     window.setTimeout(() => setCopiedEmail(false), 1800);
   };
 
-  const handleAvatarChange = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
       notify('Pilih berkas gambar berformat JPG, PNG, atau WebP.', 'error');
       return;
     }
@@ -225,30 +211,37 @@ export default function ProfilePage() {
       notify('Ukuran foto maksimal 2 MB.', 'error');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : null;
-      if (!result) return;
-      setAvatarUrl(result);
-      try {
-        localStorage.setItem(`pastara_avatar_${user.id}`, result);
-      } catch {
-        // Ignore storage quota issues
+    setUploadingAvatar(true);
+    try {
+      const updated = await pastaraService.uploadProfileAvatar(file);
+      updateUser(updated);
+      notify('Foto profil berhasil disimpan ke akun Anda.', 'success');
+    } catch (err) {
+      if (err instanceof PastaraApiError) {
+        const firstField = err.fields ? Object.values(err.fields)[0] : undefined;
+        notify(firstField || err.message, 'error');
+      } else {
+        notify('Gagal mengunggah foto profil. Silakan coba lagi.', 'error');
       }
-      notify('Foto profil berhasil diperbarui.', 'success');
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
+    } finally {
+      setUploadingAvatar(false);
+    }
   };
 
-  const handleRemoveAvatar = () => {
-    setAvatarUrl(null);
+  const handleRemoveAvatar = async () => {
+    setRemovingAvatar(true);
     try {
-      localStorage.removeItem(`pastara_avatar_${user.id}`);
-    } catch {
-      // Ignore storage errors
+      const updated = await pastaraService.deleteProfileAvatar();
+      updateUser(updated);
+      notify('Foto profil dikembalikan ke inisial nama.', 'info');
+    } catch (err) {
+      notify(
+        err instanceof PastaraApiError ? err.message : 'Gagal menghapus foto profil.',
+        'error',
+      );
+    } finally {
+      setRemovingAvatar(false);
     }
-    notify('Foto profil dikembalikan ke inisial nama.', 'info');
   };
 
   const onSaveProfile = async (values: z.infer<typeof profileSchema>) => {
@@ -364,7 +357,7 @@ export default function ProfilePage() {
                 />
               ) : (
                 <div className="flex h-full w-full items-center justify-center rounded-2xl border-4 border-white bg-[#112B44] font-display text-[26px] font-extrabold tracking-tight text-white shadow-md">
-                  {getInitials(user.name)}
+                  {getUserInitials(user.name)}
                 </div>
               )}
               <button
@@ -462,7 +455,7 @@ export default function ProfilePage() {
                       />
                     ) : (
                       <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-[#112B44] font-display text-[17px] font-extrabold text-white">
-                        {getInitials(user.name)}
+                        {getUserInitials(user.name)}
                       </div>
                     )}
                     <div>
@@ -476,13 +469,21 @@ export default function ProfilePage() {
                     <Button
                       size="sm"
                       variant="secondary"
+                      isLoading={uploadingAvatar}
+                      disabled={removingAvatar}
                       onClick={() => fileInputRef.current?.click()}
                     >
                       <Camera className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
                       <span>Unggah Foto</span>
                     </Button>
                     {avatarUrl && (
-                      <Button size="sm" variant="dangerOutline" onClick={handleRemoveAvatar}>
+                      <Button
+                        size="sm"
+                        variant="dangerOutline"
+                        isLoading={removingAvatar}
+                        disabled={uploadingAvatar}
+                        onClick={() => void handleRemoveAvatar()}
+                      >
                         <Trash2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
                         <span>Hapus</span>
                       </Button>

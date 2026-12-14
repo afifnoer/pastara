@@ -38,6 +38,7 @@ export interface RawUserResource {
   name: string;
   email: string;
   phone?: string | null;
+  avatar_url?: string | null;
   role: Exclude<UserRole, 'GUEST'>;
   opd_unit_id?: number | string | null;
   is_active: boolean;
@@ -382,6 +383,7 @@ export function mapUser(raw: RawUserResource): User {
     name: raw.name,
     email: raw.email,
     phone: raw.phone ?? undefined,
+    avatarUrl: raw.avatar_url ?? null,
     role: raw.role,
     opdUnitId: raw.opd_unit_id !== null && raw.opd_unit_id !== undefined ? String(raw.opd_unit_id) : null,
     isActive: Boolean(raw.is_active),

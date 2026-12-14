@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { PastaraLogo } from '@/components/brand/PastaraLogo';
 import { NotificationBell } from '@/components/layout/NotificationBell';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/cn';
 
@@ -38,13 +39,6 @@ interface WorkspaceShellProps<T extends string = string> {
   onSelectNav: (id: T) => void;
   headerAction?: ReactNode;
   children: ReactNode;
-}
-
-function getInitials(name?: string | null): string {
-  if (!name) return 'PS';
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
 }
 
 function formatRoleLabel(roleBadge: string): string {
@@ -118,7 +112,6 @@ export function WorkspaceShell<T extends string = string>({
 
   const activeItem = navItems.find((item) => item.id === activeNav);
   const roleTitleCase = formatRoleLabel(roleBadge);
-  const userInitials = getInitials(user?.name ?? unitLabel);
 
   const renderNavList = (isCollapsed: boolean, closeOnSelect = false) => (
     <nav aria-label="Menu ruang kerja" className={cn(isCollapsed ? 'space-y-3' : 'space-y-5')}>
@@ -472,9 +465,7 @@ export function WorkspaceShell<T extends string = string>({
                 to="/profil"
                 className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white pr-3 pl-1.5 text-[13px] font-semibold text-[#112B44] no-underline shadow-2xs transition-colors hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EBF1F6] font-mono text-[11px] font-bold text-[#112B44]">
-                  {userInitials}
-                </span>
+                <UserAvatar name={user.name ?? unitLabel} avatarUrl={user.avatarUrl} size="sm" />
                 <span className="hidden max-w-[150px] truncate sm:inline">{user.name}</span>
               </Link>
             )}

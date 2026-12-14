@@ -288,6 +288,32 @@ export const mockPastaraService = {
     return { ...me };
   },
 
+  async uploadProfileAvatar(file: File): Promise<User> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () =>
+        typeof reader.result === 'string'
+          ? resolve(reader.result)
+          : reject(new PastaraApiError(422, 'VALIDATION_ERROR', 'Gagal membaca file gambar.'));
+      reader.onerror = () =>
+        reject(new PastaraApiError(422, 'VALIDATION_ERROR', 'Gagal membaca file gambar.'));
+      reader.readAsDataURL(file);
+    });
+    me.avatarUrl = dataUrl;
+    saveStore(store);
+    return { ...me };
+  },
+
+  async deleteProfileAvatar(): Promise<User> {
+    const store = loadStore();
+    const me = requireAuth(store);
+    me.avatarUrl = null;
+    saveStore(store);
+    return { ...me };
+  },
+
   async changePassword(input: {
     oldPassword: string;
     newPassword: string;

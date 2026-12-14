@@ -33,6 +33,8 @@ Route::prefix('v1')->group(function (): void {
             Route::post('/logout', [AuthController::class, 'logout']);
             Route::get('/me', [AuthController::class, 'me']);
             Route::patch('/profile', [AuthController::class, 'updateProfile']);
+            Route::post('/avatar', [AuthController::class, 'updateAvatar']);
+            Route::delete('/avatar', [AuthController::class, 'deleteAvatar']);
             Route::put('/password', [AuthController::class, 'changePassword']);
         });
     });

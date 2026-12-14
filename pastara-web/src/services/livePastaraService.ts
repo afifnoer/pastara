@@ -185,6 +185,25 @@ export const livePastaraService: PastaraServiceContract = {
     return mapUser(res.data);
   },
 
+  async uploadProfileAvatar(file: File): Promise<User> {
+    const formData = new FormData();
+    formData.append('avatar', file);
+    const res = await apiRequest<RawUserResource>('/auth/avatar', {
+      method: 'POST',
+      formData,
+    });
+    syncServerTime(res.serverTime);
+    return mapUser(res.data);
+  },
+
+  async deleteProfileAvatar(): Promise<User> {
+    const res = await apiRequest<RawUserResource>('/auth/avatar', {
+      method: 'DELETE',
+    });
+    syncServerTime(res.serverTime);
+    return mapUser(res.data);
+  },
+
   async changePassword(input: {
     oldPassword: string;
     newPassword: string;

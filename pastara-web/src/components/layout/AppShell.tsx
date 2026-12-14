@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { LogOut, Menu, Plus, User as UserIcon, X } from 'lucide-react';
+import { LogOut, Menu, Plus, X } from 'lucide-react';
 import { PastaraLogo } from '@/components/brand/PastaraLogo';
 import { CivicFooter } from '@/components/layout/CivicFooter';
 import { NotificationBell } from '@/components/layout/NotificationBell';
 import { Button } from '@/components/ui/Button';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { getDefaultRouteForRole, useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/cn';
 
@@ -117,9 +118,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <NotificationBell />
                 <Link
                   to="/profil"
-                  className="hidden min-h-[44px] items-center gap-2 rounded-lg border border-[#7B8FA6] bg-white px-3 text-[14px] font-semibold text-[#112B44] no-underline transition-colors hover:bg-[#F4F7FA] sm:inline-flex"
+                  className="hidden min-h-[44px] items-center gap-2 rounded-lg border border-[#7B8FA6] bg-white pr-3 pl-2 text-[14px] font-semibold text-[#112B44] no-underline transition-colors hover:bg-[#F4F7FA] sm:inline-flex"
                 >
-                  <UserIcon className="h-4 w-4 shrink-0 text-[#425466]" strokeWidth={1.85} aria-hidden="true" />
+                  <UserAvatar
+                    name={user.name}
+                    avatarUrl={user.avatarUrl}
+                    size="sm"
+                    className="h-7 w-7 rounded-full"
+                  />
                   <span className="max-w-[120px] truncate xl:max-w-[190px]">{user.name}</span>
                 </Link>
                 {!isWorkspaceRoute && (
@@ -202,9 +208,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     to="/profil"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="inline-flex min-h-[46px] flex-1 items-center justify-center rounded-lg border border-[#7B8FA6] text-[15px] font-semibold text-[#112B44] no-underline"
+                    className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-lg border border-[#7B8FA6] px-3 text-[15px] font-semibold text-[#112B44] no-underline"
                   >
-                    Profil ({user.name})
+                    <UserAvatar
+                      name={user.name}
+                      avatarUrl={user.avatarUrl}
+                      size="sm"
+                      className="h-6 w-6 rounded-full"
+                    />
+                    <span className="truncate">Profil ({user.name})</span>
                   </Link>
                   <Button variant="dangerOutline" onClick={handleLogout}>
                     Keluar

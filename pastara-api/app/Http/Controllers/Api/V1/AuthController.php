@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Http\Requests\Auth\UpdateAvatarRequest;
 use App\Http\Requests\Auth\UpdateProfileRequest;
 use App\Http\Resources\UserResource;
 use App\Models\Notification;
@@ -19,7 +20,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\Encoders\WebpEncoder;
+use Intervention\Image\ImageManager;
 use Laravel\Sanctum\PersonalAccessToken;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -121,6 +129,63 @@ class AuthController extends Controller
         }
 
         $user->update($attributes);
+        $user->loadMissing('opdUnit');
+
+        return ApiResponse::success(new UserResource($user));
+    }
+
+    public function updateAvatar(UpdateAvatarRequest $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $file = $request->file('avatar');
+        $realPath = $file->getRealPath() ?: $file->getPathname();
+
+        try {
+            $manager = new ImageManager(Driver::class);
+            $image = $manager->decodePath($realPath);
+            $image->orient();
+            $image->scaleDown(width: 384, height: 384);
+            $encoded = $image->encode(new WebpEncoder(quality: 82));
+        } catch (Throwable) {
+            throw ValidationException::withMessages([
+                'avatar' => ['Berkas gambar rusak atau tidak dapat diproses. Gunakan gambar JPG, PNG, atau WebP yang valid.'],
+            ]);
+        }
+
+        $newPath = sprintf('avatars/%d/%s.webp', $user->id, (string) Str::uuid());
+        $disk = Storage::disk('public');
+        $disk->put($newPath, $encoded->toString());
+
+        $oldPath = $user->avatar_path;
+
+        try {
+            $user->update(['avatar_path' => $newPath]);
+        } catch (Throwable $e) {
+            $disk->delete($newPath);
+            throw $e;
+        }
+
+        if ($oldPath !== null && $oldPath !== '' && $oldPath !== $newPath) {
+            $disk->delete($oldPath);
+        }
+
+        $user->loadMissing('opdUnit');
+
+        return ApiResponse::success(new UserResource($user));
+    }
+
+    public function deleteAvatar(Request $request): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $oldPath = $user->avatar_path;
+
+        if ($oldPath !== null && $oldPath !== '') {
+            $user->update(['avatar_path' => null]);
+            Storage::disk('public')->delete($oldPath);
+        }
+
         $user->loadMissing('opdUnit');
 
         return ApiResponse::success(new UserResource($user));
