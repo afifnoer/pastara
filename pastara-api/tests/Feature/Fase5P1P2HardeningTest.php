@@ -7,6 +7,7 @@ use App\Enums\PhotoType;
 use App\Enums\ReportStatus;
 use App\Enums\UserRole;
 use App\Models\Category;
+use App\Models\District;
 use App\Models\Notification;
 use App\Models\OpdUnit;
 use App\Models\Report;
@@ -65,7 +66,7 @@ it('creates the 4 additional Fase 5 PostgreSQL performance indexes (M-11)', func
     );
 });
 
-it('enforces M03 Indonesian AC-014 messages, strict is_secret, DESA_SADABUMI routing, watch policy, ALREADY_UPVOTED 409, and 429 create-report rate limit (M-01, M-03..M-06, M-12)', function (): void {
+it('enforces M03 Indonesian AC-014 messages, strict is_secret, KEC_MAJENANG routing, watch policy, ALREADY_UPVOTED 409, and 429 create-report rate limit (M-01, M-03..M-06, M-12)', function (): void {
     Storage::fake('public');
     $this->seed(CilacapSimulationSeeder::class);
     Model::preventLazyLoading(true);
@@ -79,8 +80,9 @@ it('enforces M03 Indonesian AC-014 messages, strict is_secret, DESA_SADABUMI rou
     $adminDpupr = User::where('email', 'admin.dpupr@pastara.id')->firstOrFail();
     $cat01 = Category::where('code', 'CAT-01')->firstOrFail();
     $cat05 = Category::where('code', 'CAT-05')->firstOrFail();
-    $sadabumiUnit = OpdUnit::where('code', 'DESA_SADABUMI')->firstOrFail();
-    $sadabumiVillage = Village::where('opd_unit_id', $sadabumiUnit->id)->firstOrFail();
+    $majenangUnit = OpdUnit::where('code', 'KEC_MAJENANG')->firstOrFail();
+    $majenangDistrict = District::where('opd_unit_id', $majenangUnit->id)->firstOrFail();
+    $sadabumiVillage = Village::where('district_id', $majenangDistrict->id)->firstOrFail();
 
     // 1. Auth & role checks on #14..#17
     $escrow = Report::where('ticket_code', 'PST-ESCROW01')->firstOrFail();
@@ -120,7 +122,7 @@ it('enforces M03 Indonesian AC-014 messages, strict is_secret, DESA_SADABUMI rou
         ->assertJsonPath('error.fields.latitude.0', 'Lokasi berada di luar wilayah Kabupaten Cilacap.')
         ->assertJsonStructure(['error' => ['fields' => ['latitude', 'longitude', 'is_secret', 'photos']]]);
 
-    // 3. AC-022: CAT-05 on Sadabumi routes to dedicated DESA_SADABUMI + dispatches REPORT_ROUTED notification
+    // 3. AC-022: CAT-05 on Majenang routes to dedicated KEC_MAJENANG + dispatches REPORT_ROUTED notification
     $beforeNotifCount = Notification::where('type', NotificationType::REPORT_ROUTED->value)->count();
     $sadabumiResponse = $this->actingAs($warga, 'sanctum')
         ->post('/api/v1/reports', [
@@ -136,7 +138,7 @@ it('enforces M03 Indonesian AC-014 messages, strict is_secret, DESA_SADABUMI rou
         ], ['Accept' => 'application/json']);
 
     $sadabumiResponse->assertStatus(201)
-        ->assertJsonPath('data.opd_unit.code', 'DESA_SADABUMI');
+        ->assertJsonPath('data.opd_unit.code', 'KEC_MAJENANG');
 
     expect(Notification::where('type', NotificationType::REPORT_ROUTED->value)->count())
         ->toBeGreaterThan($beforeNotifCount);
@@ -169,20 +171,22 @@ it('enforces M03 Indonesian AC-014 messages, strict is_secret, DESA_SADABUMI rou
     expect($escrowItem)->not->toBeNull()
         ->and($escrowItem['signoff']['signoff_remaining_seconds'])->toBeInt();
 
-    // 6. M-06: Inactive DESA_UMUM raises ValidationException (422), not ModelNotFoundException (404)
-    OpdUnit::where('code', 'DESA_UMUM')->update(['is_active' => false]);
-    $villageWithoutUnit = Village::whereNull('opd_unit_id')->firstOrFail();
+    // 6. M-06: Inactive Kecamatan unit raises ValidationException (422), not ModelNotFoundException (404)
+    $kroyaUnit = OpdUnit::where('code', 'KEC_KROYA')->firstOrFail();
+    $kroyaUnit->update(['is_active' => false]);
+    $kroyaDistrict = District::where('opd_unit_id', $kroyaUnit->id)->firstOrFail();
+    $kroyaVillage = Village::where('district_id', $kroyaDistrict->id)->firstOrFail();
     $stateMachine = app(ReportStateMachineService::class);
     expect(fn () => $stateMachine->createAndRoute($warga, [
         'category_id' => $cat05->id,
-        'district_id' => $villageWithoutUnit->district_id,
-        'village_id' => $villageWithoutUnit->id,
-        'latitude' => -7.65,
-        'longitude' => 109.05,
-        'title' => 'Uji fallback DESA_UMUM nonaktif menjadi 422',
-        'description' => 'Memastikan fallback unit DESA_UMUM yang nonaktif melempar ValidationException 422.',
+        'district_id' => $kroyaDistrict->id,
+        'village_id' => $kroyaVillage->id,
+        'latitude' => -7.633,
+        'longitude' => 109.247,
+        'title' => 'Uji unit kecamatan nonaktif menjadi 422',
+        'description' => 'Memastikan unit kecamatan yang nonaktif melempar ValidationException 422.',
         'is_secret' => 'false',
-    ], [makeP1ValidJpeg('fallback.jpg')]))->toThrow(ValidationException::class);
+    ], [makeP1ValidJpeg('inactive-kec.jpg')]))->toThrow(ValidationException::class);
 
     // 7. SR-018: throttle:create-report returns HTTP 429 on 11th request within 1 hour
     RateLimiter::clear('create-report');

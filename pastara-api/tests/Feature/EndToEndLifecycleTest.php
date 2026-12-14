@@ -738,13 +738,13 @@ it('executes SC-06 / TC-S-06 end-to-end: SLA overdue escalates to Inspectorate d
     expect($afterDlhScore)->toBeLessThan($baselineDlhScore);
 });
 
-it('executes SC-07 & SC-08 / TC-S-07 end-to-end: village-to-DPUPR reroute recalculates snapshots and hoax rejection notifies reporter (TASK-BE-054)', function (): void {
+it('executes SC-07 & SC-08 / TC-S-07 end-to-end: kecamatan-to-DPUPR reroute recalculates snapshots and hoax rejection notifies reporter (TASK-BE-054)', function (): void {
     Storage::fake('public');
     $this->seed(CilacapSimulationSeeder::class);
     Model::preventLazyLoading(true);
 
     $warga = User::where('email', 'warga.demo@pastara.id')->firstOrFail();
-    $adminDesa = User::where('email', 'admin.sadabumi@pastara.id')->firstOrFail();
+    $adminKec = User::where('email', 'admin.kec.majenang@pastara.id')->firstOrFail();
     $adminDpupr = User::where('email', 'admin.dpupr@pastara.id')->firstOrFail();
     $dpuprUnit = OpdUnit::where('code', 'DPUPR')->firstOrFail();
     $cat01 = Category::where('code', 'CAT-01')->firstOrFail();
@@ -752,7 +752,7 @@ it('executes SC-07 & SC-08 / TC-S-07 end-to-end: village-to-DPUPR reroute recalc
     $district = District::where('name', 'Majenang')->firstOrFail();
     $sadabumi = Village::where('district_id', $district->id)->where('name', 'Sadabumi')->firstOrFail();
 
-    // --- SC-07: Reroute CAT-05 (Desa Sadabumi) -> CAT-01 (DPUPR) ---
+    // --- SC-07: Reroute CAT-05 (Kecamatan Majenang) -> CAT-01 (DPUPR) ---
     $rerouteCreate = $this->actingAs($warga, 'sanctum')
         ->post('/api/v1/reports', [
             'category_id' => $cat05->id,
@@ -768,13 +768,13 @@ it('executes SC-07 & SC-08 / TC-S-07 end-to-end: village-to-DPUPR reroute recalc
         ], ['Accept' => 'application/json']);
 
     $rerouteCreate->assertStatus(201)
-        ->assertJsonPath('data.opd_unit.code', 'DESA_SADABUMI');
+        ->assertJsonPath('data.opd_unit.code', 'KEC_MAJENANG');
 
     $rerouteReportId = (int) $rerouteCreate->json('data.id');
     $rerouteCode = (string) $rerouteCreate->json('data.ticket_code');
     expect(Report::findOrFail($rerouteReportId)->sla_hours_snapshot)->toBe($cat05->default_sla_hours);
 
-    $this->actingAs($adminDesa, 'sanctum')
+    $this->actingAs($adminKec, 'sanctum')
         ->postJson("/api/v1/unit/reports/{$rerouteReportId}/reroute", [
             'target_opd_unit_id' => $dpuprUnit->id,
             'new_category_id' => $cat01->id,
@@ -791,12 +791,12 @@ it('executes SC-07 & SC-08 / TC-S-07 end-to-end: village-to-DPUPR reroute recalc
     expect($rerouted->issue_type_snapshot)->toBe(IssueType::LINEAR)
         ->and($rerouted->duplicate_radius_snapshot_m)->toBe($cat01->duplicate_radius_m);
 
-    // Public detail audit_timeline displays REROUTED event & Admin Desa loses access (404)
+    // Public detail audit_timeline displays REROUTED event & Admin Kecamatan loses access (404)
     $publicDetail = $this->getJson("/api/v1/public/reports/{$rerouteCode}")->assertStatus(200);
     expect(collect($publicDetail->json('data.audit_timeline'))->pluck('action_type')->all())
         ->toContain(AuditActionType::REROUTED->value);
 
-    $this->actingAs($adminDesa, 'sanctum')
+    $this->actingAs($adminKec, 'sanctum')
         ->getJson("/api/v1/unit/reports/{$rerouteReportId}")
         ->assertStatus(404);
 

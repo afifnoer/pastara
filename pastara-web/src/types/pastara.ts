@@ -6,7 +6,7 @@ export type UserRole =
   | 'INSPEKTORAT'
   | 'SUPER_ADMIN';
 
-export type UnitLevel = 'OPD' | 'DESA' | 'KELURAHAN' | 'INSPEKTORAT';
+export type UnitLevel = 'OPD' | 'KECAMATAN' | 'INSPEKTORAT';
 
 export type IssueType = 'POINT' | 'LINEAR';
 
@@ -92,7 +92,7 @@ export interface Category {
   shortName: string;
   description: string;
   defaultUnitId: string;
-  routeByVillage?: boolean;
+  routeByDistrict?: boolean;
   slaHours: 24 | 48 | 72;
   issueType: IssueType;
   duplicateRadiusMeters: number;
@@ -105,6 +105,7 @@ export interface District {
   id: string;
   code?: string;
   name: string;
+  opdUnitId?: string | null;
   lat: number;
   lng: number;
 }
@@ -114,7 +115,6 @@ export interface Village {
   districtId: string;
   name: string;
   kind: 'DESA' | 'KELURAHAN';
-  opdUnitId: string | null;
 }
 
 export interface ReportPhoto {
@@ -356,8 +356,6 @@ export interface AdminAuditLogsFilter {
 export interface AdminLocationVillage {
   id: string;
   districtId: string;
-  opdUnitId: string | null;
-  opdUnitName: string | null;
   name: string;
   kind: 'DESA' | 'KELURAHAN';
 }
@@ -366,6 +364,8 @@ export interface AdminLocationDistrict {
   id: string;
   code: string;
   name: string;
+  opdUnitId: string | null;
+  opdUnitName: string | null;
   lat: number | null;
   lng: number | null;
   villages: AdminLocationVillage[];

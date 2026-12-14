@@ -58,9 +58,9 @@ class OpdUnit extends Model
         return $this->hasMany(Category::class, 'default_opd_unit_id');
     }
 
-    public function villages(): HasMany
+    public function districts(): HasMany
     {
-        return $this->hasMany(Village::class);
+        return $this->hasMany(District::class);
     }
 
     public function reports(): HasMany

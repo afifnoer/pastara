@@ -1432,6 +1432,7 @@ export const livePastaraService: PastaraServiceContract = {
   async superAdminCreateDistrict(input: {
     name: string;
     code: string;
+    opdUnitId?: string | null;
     lat?: number | null;
     lng?: number | null;
   }): Promise<District> {
@@ -1439,6 +1440,7 @@ export const livePastaraService: PastaraServiceContract = {
       type: 'district',
       name: input.name.trim(),
       code: input.code.trim().toUpperCase(),
+      opd_unit_id: toOptionalPositiveInt(input.opdUnitId),
     };
     if (input.lat !== null && input.lat !== undefined && input.lng !== null && input.lng !== undefined) {
       body.latitude = input.lat;
@@ -1457,12 +1459,14 @@ export const livePastaraService: PastaraServiceContract = {
     id: string;
     name: string;
     code: string;
+    opdUnitId?: string | null;
     lat?: number | null;
     lng?: number | null;
   }): Promise<District> {
     const body: Record<string, unknown> = {
       name: input.name.trim(),
       code: input.code.trim().toUpperCase(),
+      opd_unit_id: toOptionalPositiveInt(input.opdUnitId),
     };
     if (input.lat !== null && input.lat !== undefined && input.lng !== null && input.lng !== undefined) {
       body.latitude = input.lat;
@@ -1484,7 +1488,6 @@ export const livePastaraService: PastaraServiceContract = {
     districtId: string;
     name: string;
     kind: 'DESA' | 'KELURAHAN';
-    opdUnitId?: string | null;
   }): Promise<Village> {
     const res = await apiRequest<RawVillageResource>('/admin/locations', {
       method: 'POST',
@@ -1493,7 +1496,6 @@ export const livePastaraService: PastaraServiceContract = {
         district_id: Number(input.districtId),
         name: input.name.trim(),
         village_type: input.kind,
-        opd_unit_id: toOptionalPositiveInt(input.opdUnitId),
       },
     });
     syncServerTime(res.serverTime);
@@ -1505,7 +1507,6 @@ export const livePastaraService: PastaraServiceContract = {
     districtId: string;
     name: string;
     kind: 'DESA' | 'KELURAHAN';
-    opdUnitId?: string | null;
   }): Promise<Village> {
     const res = await apiRequest<RawVillageResource>(
       `/admin/locations/village/${encodeURIComponent(input.id)}`,
@@ -1515,7 +1516,6 @@ export const livePastaraService: PastaraServiceContract = {
           district_id: Number(input.districtId),
           name: input.name.trim(),
           village_type: input.kind,
-          opd_unit_id: toOptionalPositiveInt(input.opdUnitId),
         },
       },
     );
@@ -1643,7 +1643,7 @@ export const livePastaraService: PastaraServiceContract = {
         short_name: input.shortName.trim() || null,
         description: input.description.trim() || null,
         default_opd_unit_id: parsedUnitId,
-        route_by_village: parsedUnitId === null,
+        route_by_district: parsedUnitId === null,
         default_sla_hours: input.slaHours,
         issue_type: input.issueType,
         duplicate_radius_m: input.duplicateRadiusMeters,

@@ -598,10 +598,19 @@ export const mockPastaraService = {
       throw new PastaraApiError(422, 'VALIDATION_ERROR', 'Wajib melampirkan 1 sampai 3 foto kondisi awal.');
     }
 
-    // Auto-Routing (FR-012, BR-003, D-04)
+    // Auto-Routing (FR-012, BR-003, D-04): CAT-05 routes to the district's Kecamatan unit
     const routedUnitId =
-      cat.code === 'CAT-05' ? (village.opdUnitId ?? 'unit-desa-umum') : cat.defaultUnitId;
-    const unit = store.units.find((u) => u.id === routedUnitId);
+      cat.routeByDistrict || cat.code === 'CAT-05'
+        ? (district?.opdUnitId ?? '')
+        : cat.defaultUnitId;
+    const unit = store.units.find((u) => u.id === routedUnitId && u.isActive);
+    if (!unit) {
+      throw new PastaraApiError(
+        422,
+        'VALIDATION_ERROR',
+        'Unit kerja kecamatan untuk wilayah ini belum diatur atau sedang nonaktif.',
+      );
+    }
     const now = getServerTimeIso();
     const id = `rep-${Date.now()}`;
     const ticketCode = generateTicketCode(store.reports);
@@ -2257,6 +2266,10 @@ export const mockPastaraService = {
       id: d.id,
       code: d.code ?? d.name.slice(0, 6).toUpperCase().replace(/[^A-Z0-9]/g, ''),
       name: d.name,
+      opdUnitId: d.opdUnitId ?? null,
+      opdUnitName: d.opdUnitId
+        ? (store.units.find((u) => u.id === d.opdUnitId)?.name ?? null)
+        : null,
       lat: d.lat,
       lng: d.lng,
       villages: store.villages
@@ -2264,10 +2277,6 @@ export const mockPastaraService = {
         .map((v) => ({
           id: v.id,
           districtId: v.districtId,
-          opdUnitId: v.opdUnitId,
-          opdUnitName: v.opdUnitId
-            ? (store.units.find((u) => u.id === v.opdUnitId)?.name ?? null)
-            : null,
           name: v.name,
           kind: v.kind,
         })),
@@ -2278,6 +2287,7 @@ export const mockPastaraService = {
   async superAdminCreateDistrict(input: {
     name: string;
     code: string;
+    opdUnitId?: string | null;
     lat?: number | null;
     lng?: number | null;
   }): Promise<District> {
@@ -2292,6 +2302,7 @@ export const mockPastaraService = {
       id: `dist-${Date.now()}`,
       code,
       name: input.name.trim(),
+      opdUnitId: input.opdUnitId || null,
       lat: input.lat ?? -7.7188,
       lng: input.lng ?? 109.0154,
     };
@@ -2312,6 +2323,7 @@ export const mockPastaraService = {
     id: string;
     name: string;
     code: string;
+    opdUnitId?: string | null;
     lat?: number | null;
     lng?: number | null;
   }): Promise<District> {
@@ -2322,6 +2334,7 @@ export const mockPastaraService = {
     if (!district) throw new PastaraApiError(404, 'NOT_FOUND', 'Kecamatan tidak ditemukan.');
     district.name = input.name.trim();
     district.code = input.code.trim().toUpperCase();
+    if (input.opdUnitId !== undefined) district.opdUnitId = input.opdUnitId || null;
     if (input.lat !== undefined && input.lat !== null) district.lat = input.lat;
     if (input.lng !== undefined && input.lng !== null) district.lng = input.lng;
     addAudit(store, {
@@ -2340,7 +2353,6 @@ export const mockPastaraService = {
     districtId: string;
     name: string;
     kind: 'DESA' | 'KELURAHAN';
-    opdUnitId?: string | null;
   }): Promise<Village> {
     const store = loadStore();
     const me = requireAuth(store);
@@ -2350,7 +2362,6 @@ export const mockPastaraService = {
       districtId: input.districtId,
       name: input.name.trim(),
       kind: input.kind,
-      opdUnitId: input.opdUnitId || null,
     };
     store.villages.push(village);
     addAudit(store, {
@@ -2370,7 +2381,6 @@ export const mockPastaraService = {
     districtId: string;
     name: string;
     kind: 'DESA' | 'KELURAHAN';
-    opdUnitId?: string | null;
   }): Promise<Village> {
     const store = loadStore();
     const me = requireAuth(store);
@@ -2380,7 +2390,6 @@ export const mockPastaraService = {
     village.districtId = input.districtId;
     village.name = input.name.trim();
     village.kind = input.kind;
-    village.opdUnitId = input.opdUnitId || null;
     addAudit(store, {
       reportId: null,
       actorId: me.id,

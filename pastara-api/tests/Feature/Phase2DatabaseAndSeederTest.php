@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\ReportStatus;
+use App\Enums\UnitLevel;
 use App\Enums\UserRole;
 use App\Models\AuditLog;
 use App\Models\BudgetSchedule;
@@ -59,9 +60,11 @@ it('creates all 14 core tables and 9 performance indexes in PostgreSQL', functio
 it('seeds master data, 11 default accounts, 5 hero tickets, and >= 50 total reports with valid relations', function (): void {
     $this->seed(CilacapSimulationSeeder::class);
 
-    expect(OpdUnit::active()->count())->toBe(8)
+    expect(OpdUnit::active()->count())->toBe(29)
+        ->and(OpdUnit::active()->where('level', UnitLevel::KECAMATAN->value)->count())->toBe(24)
         ->and(Category::active()->count())->toBe(7)
         ->and(District::count())->toBe(24)
+        ->and(District::whereNotNull('opd_unit_id')->count())->toBe(24)
         ->and(Village::count())->toBeGreaterThanOrEqual(48)
         ->and(Report::count())->toBeGreaterThanOrEqual(50);
 
@@ -71,7 +74,7 @@ it('seeds master data, 11 default accounts, 5 hero tickets, and >= 50 total repo
         'admin.dishub@pastara.id',
         'admin.dlh@pastara.id',
         'admin.disdikbud@pastara.id',
-        'admin.sadabumi@pastara.id',
+        'admin.kec.majenang@pastara.id',
         'petugas.dpupr@pastara.id',
         'petugas.dishub@pastara.id',
         'petugas.dlh@pastara.id',
@@ -175,15 +178,22 @@ it('publishes authentic WebP photos, valid RKA PDFs, full 24-district coverage, 
         ->and($pdfBytes)->toContain('/Type /Page')
         ->and($pdfBytes)->toContain('RKA-DPUPR-2027-014');
 
-    // All 24 Cilacap districts & all 8 active OPD/Desa units have seeded reports + cached scorecards
+    // All 24 Cilacap districts have seeded reports; all core OPD/Inspektorat units and seeded Kecamatan units have cached scorecards
     $coveredDistricts = Report::query()->distinct('district_id')->count('district_id');
     expect($coveredDistricts)->toBe(24);
 
+    $seededKecamatanWithReports = 0;
     foreach (OpdUnit::active()->get() as $unit) {
         $unitReports = Report::query()->where('opd_unit_id', $unit->id)->count();
-        expect($unitReports)->toBeGreaterThan(0, "Unit {$unit->code} has no seeded reports")
-            ->and($unit->cached_compliance_score)->not->toBeNull("Unit {$unit->code} missing cached compliance score");
+        if ($unit->level !== UnitLevel::KECAMATAN) {
+            expect($unitReports)->toBeGreaterThan(0, "Unit {$unit->code} has no seeded reports")
+                ->and($unit->cached_compliance_score)->not->toBeNull("Unit {$unit->code} missing cached compliance score");
+        } elseif ($unitReports > 0) {
+            $seededKecamatanWithReports++;
+            expect($unit->cached_compliance_score)->not->toBeNull("Kecamatan unit {$unit->code} missing cached compliance score");
+        }
     }
+    expect($seededKecamatanWithReports)->toBeGreaterThanOrEqual(5);
 
     // No generic boilerplate titles and complete chronological audit timelines for non-routed tickets
     expect(Report::query()->where('title', 'like', '%#0%')->count())->toBe(0);

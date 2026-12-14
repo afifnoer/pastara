@@ -154,6 +154,7 @@ export default function SuperAdminPage() {
   const [editingDistrict, setEditingDistrict] = useState<AdminLocationDistrict | null>(null);
   const [districtNameInput, setDistrictNameInput] = useState('');
   const [districtCodeInput, setDistrictCodeInput] = useState('');
+  const [districtOpdUnitId, setDistrictOpdUnitId] = useState('');
   const [districtLatInput, setDistrictLatInput] = useState('');
   const [districtLngInput, setDistrictLngInput] = useState('');
 
@@ -163,7 +164,6 @@ export default function SuperAdminPage() {
   const [villageDistrictId, setVillageDistrictId] = useState('');
   const [villageNameInput, setVillageNameInput] = useState('');
   const [villageKindInput, setVillageKindInput] = useState<'DESA' | 'KELURAHAN'>('DESA');
-  const [villageOpdUnitId, setVillageOpdUnitId] = useState('');
 
   // Debouncers
   useEffect(() => {
@@ -496,12 +496,14 @@ export default function SuperAdminPage() {
             id: editingDistrict.id,
             name: districtNameInput,
             code: districtCodeInput,
+            opdUnitId: districtOpdUnitId || null,
             lat,
             lng,
           })
         : pastaraService.superAdminCreateDistrict({
             name: districtNameInput,
             code: districtCodeInput,
+            opdUnitId: districtOpdUnitId || null,
             lat,
             lng,
           });
@@ -530,13 +532,11 @@ export default function SuperAdminPage() {
             districtId: villageDistrictId,
             name: villageNameInput,
             kind: villageKindInput,
-            opdUnitId: villageOpdUnitId || null,
           })
         : pastaraService.superAdminCreateVillage({
             districtId: villageDistrictId,
             name: villageNameInput,
             kind: villageKindInput,
-            opdUnitId: villageOpdUnitId || null,
           }),
     onSuccess: () => {
       setVillageModalOpen(false);
@@ -568,6 +568,7 @@ export default function SuperAdminPage() {
         id: loc.id,
         code: loc.code,
         name: loc.name,
+        opdUnitId: loc.opdUnitId,
         lat: loc.lat ?? -7.7188,
         lng: loc.lng ?? 109.0154,
       })),
@@ -582,7 +583,6 @@ export default function SuperAdminPage() {
           districtId: v.districtId,
           name: v.name,
           kind: v.kind,
-          opdUnitId: v.opdUnitId,
         })),
       ),
     [locations],
@@ -632,12 +632,13 @@ export default function SuperAdminPage() {
       .map((loc) => {
         if (!q) return loc;
         const districtMatch =
-          loc.name.toLowerCase().includes(q) || loc.code.toLowerCase().includes(q);
+          loc.name.toLowerCase().includes(q) ||
+          loc.code.toLowerCase().includes(q) ||
+          (loc.opdUnitName?.toLowerCase().includes(q) ?? false);
         const matchingVillages = loc.villages.filter(
           (v) =>
             v.name.toLowerCase().includes(q) ||
-            v.kind.toLowerCase().includes(q) ||
-            (v.opdUnitName?.toLowerCase().includes(q) ?? false),
+            v.kind.toLowerCase().includes(q),
         );
         if (districtMatch) return loc;
         if (matchingVillages.length > 0) {
@@ -701,6 +702,7 @@ export default function SuperAdminPage() {
     setEditingDistrict(null);
     setDistrictNameInput('');
     setDistrictCodeInput('');
+    setDistrictOpdUnitId('');
     setDistrictLatInput('');
     setDistrictLngInput('');
     setDistrictModalOpen(true);
@@ -710,6 +712,7 @@ export default function SuperAdminPage() {
     setEditingDistrict(loc);
     setDistrictNameInput(loc.name);
     setDistrictCodeInput(loc.code);
+    setDistrictOpdUnitId(loc.opdUnitId ?? '');
     setDistrictLatInput(loc.lat !== null ? String(loc.lat) : '');
     setDistrictLngInput(loc.lng !== null ? String(loc.lng) : '');
     setDistrictModalOpen(true);
@@ -720,7 +723,6 @@ export default function SuperAdminPage() {
     setVillageDistrictId(defaultDistrictId ?? locations[0]?.id ?? '');
     setVillageNameInput('');
     setVillageKindInput('DESA');
-    setVillageOpdUnitId('');
     setVillageModalOpen(true);
   };
 
@@ -729,7 +731,6 @@ export default function SuperAdminPage() {
     setVillageDistrictId(v.districtId);
     setVillageNameInput(v.name);
     setVillageKindInput(v.kind);
-    setVillageOpdUnitId(v.opdUnitId ?? '');
     setVillageModalOpen(true);
   };
 
@@ -1182,8 +1183,7 @@ export default function SuperAdminPage() {
                   >
                     <option value="ALL">Semua Tingkat</option>
                     <option value="OPD">OPD Kabupaten</option>
-                    <option value="DESA">Pemerintah Desa</option>
-                    <option value="KELURAHAN">Kelurahan</option>
+                    <option value="KECAMATAN">Pemerintah Kecamatan</option>
                     <option value="INSPEKTORAT">Inspektorat</option>
                   </Select>
                 </div>
@@ -1428,7 +1428,7 @@ export default function SuperAdminPage() {
                     <div className="text-[14px] text-[#5B687A]">
                       Dinas penanggung jawab:{' '}
                       <strong className="text-[#112B44]">
-                        {cat.routeByVillage ? 'Rute Otomatis Desa/Kelurahan' : unitName(cat.defaultUnitId)}
+                        {cat.routeByDistrict ? 'Rute Otomatis Pemerintah Kecamatan' : unitName(cat.defaultUnitId)}
                       </strong>{' '}
                       · Radius cek laporan mirip{' '}
                       <span className="whitespace-nowrap font-mono font-semibold text-[#112B44]">
@@ -1551,6 +1551,11 @@ export default function SuperAdminPage() {
                           <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 font-mono text-[12px] font-semibold text-[#475569]">
                             {loc.code || 'NO-CODE'}
                           </span>
+                          {(loc.opdUnitName || loc.opdUnitId) && (
+                            <span className="rounded-md bg-[#ECFDF5] px-2 py-0.5 text-[12px] font-semibold text-[#065F46]">
+                              {loc.opdUnitName ?? unitName(loc.opdUnitId)}
+                            </span>
+                          )}
                         </div>
                         <div className="mt-0.5 font-mono text-[12px] text-[#64748B]">
                           Koordinat:{' '}
@@ -1598,11 +1603,6 @@ export default function SuperAdminPage() {
                               </div>
                               <div className="truncate text-[12px] text-[#5B687A]">
                                 {v.kind === 'KELURAHAN' ? 'Kelurahan' : 'Desa'}
-                                {v.opdUnitName
-                                  ? ` · ${v.opdUnitName}`
-                                  : v.opdUnitId
-                                    ? ` · ${unitName(v.opdUnitId)}`
-                                    : ''}
                               </div>
                             </div>
                             <button
@@ -1965,8 +1965,7 @@ export default function SuperAdminPage() {
                 onChange={(e) => setUnitLevelInput(e.target.value as OpdUnit['level'])}
               >
                 <option value="OPD">Dinas (OPD)</option>
-                <option value="KELURAHAN">Kelurahan</option>
-                <option value="DESA">Pemerintah Desa</option>
+                <option value="KECAMATAN">Pemerintah Kecamatan</option>
                 <option value="INSPEKTORAT">Inspektorat</option>
               </Select>
             </div>
@@ -2154,6 +2153,25 @@ export default function SuperAdminPage() {
               />
             </div>
           </div>
+          <div>
+            <label htmlFor="dist-unit" className="mb-1.5 block font-semibold text-[#112B44]">
+              Unit Kerja Kecamatan (untuk laporan CAT-05)
+            </label>
+            <Select
+              id="dist-unit"
+              value={districtOpdUnitId}
+              onChange={(e) => setDistrictOpdUnitId(e.target.value)}
+            >
+              <option value="">— Belum terhubung ke unit —</option>
+              {activeUnits
+                .filter((u) => u.level === 'KECAMATAN' || u.id === districtOpdUnitId)
+                .map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name} ({u.code})
+                  </option>
+                ))}
+            </Select>
+          </div>
           <p className="m-0 text-[12px] text-[#64748B]">
             Koordinat harus berada di rentang wilayah Kabupaten Cilacap (Lat -7.85 s.d. -7.15, Lng 108.50 s.d. 109.45).
           </p>
@@ -2221,23 +2239,6 @@ export default function SuperAdminPage() {
                 <option value="KELURAHAN">Kelurahan</option>
               </Select>
             </div>
-          </div>
-          <div>
-            <label htmlFor="vil-unit" className="mb-1.5 block font-semibold text-[#112B44]">
-              Unit Kerja Desa / Kelurahan (opsional)
-            </label>
-            <Select
-              id="vil-unit"
-              value={villageOpdUnitId}
-              onChange={(e) => setVillageOpdUnitId(e.target.value)}
-            >
-              <option value="">— Belum terhubung ke unit —</option>
-              {activeUnits.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name} ({u.level})
-                </option>
-              ))}
-            </Select>
           </div>
           <div className="flex justify-end gap-2.5 pt-2">
             <Button variant="outline" onClick={() => setVillageModalOpen(false)}>

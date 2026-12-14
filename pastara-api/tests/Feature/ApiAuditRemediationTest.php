@@ -139,10 +139,10 @@ it('fixes BUG-04 and BUG-05: blocks reassigning unit for busy officer and blocks
         ->assertStatus(409)
         ->assertJsonPath('error.code', 'INVALID_STATE_TRANSITION');
 
-    // BUG-05: setting default_opd_unit_id = null on non-village category -> 422
-    $nonVillageCat = Category::where('route_by_village', false)->firstOrFail();
+    // BUG-05: setting default_opd_unit_id = null on non-district category -> 422
+    $nonDistrictCat = Category::where('route_by_district', false)->firstOrFail();
     $this->actingAs($superAdmin, 'sanctum')
-        ->patchJson("/api/v1/admin/categories/{$nonVillageCat->id}", [
+        ->patchJson("/api/v1/admin/categories/{$nonDistrictCat->id}", [
             'default_opd_unit_id' => null,
         ])
         ->assertStatus(422)
@@ -150,7 +150,7 @@ it('fixes BUG-04 and BUG-05: blocks reassigning unit for busy officer and blocks
 
     // Sanity: setting valid active unit still succeeds
     $this->actingAs($superAdmin, 'sanctum')
-        ->patchJson("/api/v1/admin/categories/{$nonVillageCat->id}", [
+        ->patchJson("/api/v1/admin/categories/{$nonDistrictCat->id}", [
             'default_opd_unit_id' => $otherUnit->id,
         ])
         ->assertStatus(200)
@@ -233,11 +233,11 @@ it('supports NEW-02 and NEW-03: Super Admin can create categories and browse rea
         ->getJson('/api/v1/admin/reports')
         ->assertStatus(403);
 
-    // NEW-02: Create category without default_opd_unit_id when route_by_village=false -> 422
+    // NEW-02: Create category without default_opd_unit_id when route_by_district=false -> 422
     $this->actingAs($superAdmin, 'sanctum')
         ->postJson('/api/v1/admin/categories', [
             'name' => 'Taman Kota',
-            'route_by_village' => false,
+            'route_by_district' => false,
             'default_sla_hours' => 48,
             'issue_type' => IssueType::POINT->value,
             'duplicate_radius_m' => 150,
@@ -384,7 +384,7 @@ it('supports ENH-01, ENH-02, ENH-03, and ENH-05: has_upvoted, scorecard breakdow
         ->assertJsonPath('success', true);
 
     // ENH-05: POST /api/v1/reports works with omitted title and auto-generates title
-    $category = Category::where('route_by_village', false)->where('is_active', true)->firstOrFail();
+    $category = Category::where('route_by_district', false)->where('is_active', true)->firstOrFail();
     $village = Village::query()->firstOrFail();
     $photo = UploadedFile::fake()->image('damage.jpg', 640, 480);
 

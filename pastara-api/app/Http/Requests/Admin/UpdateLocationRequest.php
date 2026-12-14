@@ -46,6 +46,14 @@ class UpdateLocationRequest extends FormRequest
             return [
                 'name' => ['sometimes', 'required', 'string', 'min:2', 'max:100'],
                 'code' => ['sometimes', 'required', 'string', 'max:20', Rule::unique('districts', 'code')->ignore($id)],
+                'opd_unit_id' => [
+                    'sometimes',
+                    'nullable',
+                    'bail',
+                    'integer',
+                    'min:1',
+                    Rule::exists('opd_units', 'id')->where('is_active', true),
+                ],
                 'latitude' => ['sometimes', 'nullable', 'required_with:longitude', 'numeric', "between:{$bounds['min_lat']},{$bounds['max_lat']}"],
                 'longitude' => ['sometimes', 'nullable', 'required_with:latitude', 'numeric', "between:{$bounds['min_lng']},{$bounds['max_lng']}"],
             ];
@@ -54,14 +62,6 @@ class UpdateLocationRequest extends FormRequest
         return [
             'name' => ['sometimes', 'required', 'string', 'min:2', 'max:100'],
             'district_id' => ['sometimes', 'required', 'bail', 'integer', 'min:1', 'exists:districts,id'],
-            'opd_unit_id' => [
-                'sometimes',
-                'nullable',
-                'bail',
-                'integer',
-                'min:1',
-                Rule::exists('opd_units', 'id')->where('is_active', true),
-            ],
             'village_type' => ['sometimes', 'required', 'string', Rule::in(['DESA', 'KELURAHAN'])],
         ];
     }
