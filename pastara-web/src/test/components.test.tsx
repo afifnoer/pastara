@@ -1,19 +1,22 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/components/layout/AppShell';
 import { ComplianceGauge } from '@/components/charts/ComplianceGauge';
 import { BeforeAfterSlider } from '@/components/tickets/BeforeAfterSlider';
 import { ReportsTable } from '@/components/tickets/ReportsTable';
 import { TicketLifecycleBar } from '@/components/tickets/TicketLifecycleBar';
-import { ToastProvider } from '@/components/ui/Toast';
+import { ModalDialog } from '@/components/ui/ModalDialog';
+import { ToastProvider, useToast } from '@/components/ui/Toast';
 import { AuthProvider } from '@/context/AuthContext';
 import { createInitialSeed } from '@/data/cilacapSeed';
 import AdminUnitPage from '@/pages/AdminUnitPage';
 import HomePage from '@/pages/HomePage';
 import TrackTicketPage from '@/pages/TrackTicketPage';
 import WargaDashboardPage from '@/pages/WargaDashboardPage';
+import { resetSimulationData } from '@/services/mockPastaraService';
 import { pastaraService } from '@/services/pastaraService';
 import type { ReportPhoto } from '@/types/pastara';
 
@@ -311,5 +314,115 @@ describe('AdminUnitPage Escrow Guard UI (FR-024, BR-001)', () => {
     await screen.findByText(/Kotak Masuk DPUPR Kab\. Cilacap/i);
     expect(screen.queryByRole('button', { name: /tutup tiket|tandai selesai/i })).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /Keluar/i }).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('closes the Kelola Laporan modal automatically after successfully changing field officer', async () => {
+    resetSimulationData();
+    await pastaraService.login('admin.dpupr@cilacap.demo', 'Pastara2027');
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    const { container } = render(
+      <QueryClientProvider client={qc}>
+        <AuthProvider>
+          <ToastProvider>
+            <MemoryRouter initialEntries={['/dinas?tab=progress']}>
+              <AdminUnitPage />
+            </MemoryRouter>
+          </ToastProvider>
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    const manageButtons = await screen.findAllByRole('button', { name: /Kelola/i });
+    fireEvent.click(manageButtons[0]);
+
+    const officerSelect = (await screen.findByLabelText(/Pilih petugas pengganti/i)) as HTMLSelectElement;
+    const replacementOption = Array.from(officerSelect.options).find((opt) => opt.value !== '');
+    expect(replacementOption).toBeTruthy();
+
+    fireEvent.change(officerSelect, { target: { value: replacementOption!.value } });
+    fireEvent.change(screen.getByPlaceholderText(/Alasan penggantian petugas/i), {
+      target: { value: 'Petugas sebelumnya sedang bertugas di lokasi darurat lain.' },
+    });
+
+    const saveBtn = screen.getByRole('button', { name: /Simpan Penggantian Petugas/i });
+    expect(saveBtn).not.toBeDisabled();
+    fireEvent.click(saveBtn);
+
+    await screen.findByText(/Petugas lapangan berhasil diganti\./i);
+
+    await waitFor(() => {
+      const openDialogs = container.querySelectorAll('dialog[open]');
+      expect(openDialogs.length).toBe(0);
+    });
+  });
+});
+
+describe('ToastProvider & ModalDialog Top Layer integration', () => {
+  it('promotes toast popover above open modals and re-promotes when a new modal opens', async () => {
+    const showPopoverSpy = vi.fn();
+    const hidePopoverSpy = vi.fn();
+    const origShow = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover');
+    const origHide = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidePopover');
+    const origPopover = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'popover');
+
+    Object.defineProperty(HTMLElement.prototype, 'popover', {
+      configurable: true,
+      writable: true,
+      value: 'manual',
+    });
+    Object.defineProperty(HTMLElement.prototype, 'showPopover', {
+      configurable: true,
+      writable: true,
+      value: showPopoverSpy,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'hidePopover', {
+      configurable: true,
+      writable: true,
+      value: hidePopoverSpy,
+    });
+
+    function Harness() {
+      const { notify } = useToast();
+      const [modalOpen, setModalOpen] = useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => notify('Notifikasi penting', 'success')}>
+            Kirim Toast
+          </button>
+          <button type="button" onClick={() => setModalOpen(true)}>
+            Buka Modal
+          </button>
+          <ModalDialog open={modalOpen} onClose={() => setModalOpen(false)} title="Dialog Uji">
+            <p>Isi modal</p>
+          </ModalDialog>
+        </div>
+      );
+    }
+
+    try {
+      render(
+        <ToastProvider>
+          <Harness />
+        </ToastProvider>,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Kirim Toast' }));
+      await screen.findByText('Notifikasi penting');
+      expect(showPopoverSpy).toHaveBeenCalledTimes(1);
+
+      // Opening a modal while toast is active must re-promote toast to top of Top Layer
+      fireEvent.click(screen.getByRole('button', { name: 'Buka Modal' }));
+      await waitFor(() => {
+        expect(showPopoverSpy).toHaveBeenCalledTimes(2);
+      });
+    } finally {
+      if (origShow) Object.defineProperty(HTMLElement.prototype, 'showPopover', origShow);
+      else delete (HTMLElement.prototype as { showPopover?: unknown }).showPopover;
+      if (origHide) Object.defineProperty(HTMLElement.prototype, 'hidePopover', origHide);
+      else delete (HTMLElement.prototype as { hidePopover?: unknown }).hidePopover;
+      if (origPopover) Object.defineProperty(HTMLElement.prototype, 'popover', origPopover);
+      else delete (HTMLElement.prototype as { popover?: unknown }).popover;
+    }
   });
 });

@@ -36,6 +36,7 @@ export function ModalDialog({
 
     if (open && !dialog.open) {
       dialog.showModal();
+      window.dispatchEvent(new CustomEvent('pastara:modal-opened'));
     } else if (!open && dialog.open) {
       dialog.close();
     }
