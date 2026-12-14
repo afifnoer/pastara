@@ -5,6 +5,7 @@ cd /var/www/html
 
 # Ensure writable directories for mounted Dokploy persistent volumes
 mkdir -p \
+    storage/app/public/avatars \
     storage/app/public/reports/2026/11 \
     storage/app/public/documents/2026/11 \
     storage/framework/cache/data \

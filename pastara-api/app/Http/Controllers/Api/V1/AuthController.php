@@ -27,6 +27,7 @@ use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\Encoders\WebpEncoder;
 use Intervention\Image\ImageManager;
 use Laravel\Sanctum\PersonalAccessToken;
+use RuntimeException;
 use Throwable;
 
 class AuthController extends Controller
@@ -155,12 +156,22 @@ class AuthController extends Controller
 
         $newPath = sprintf('avatars/%d/%s.webp', $user->id, (string) Str::uuid());
         $disk = Storage::disk('public');
-        $disk->put($newPath, $encoded->toString());
 
-        $oldPath = $user->avatar_path;
+        if (! $disk->put($newPath, $encoded->toString())) {
+            throw new RuntimeException('Gagal menyimpan berkas foto profil ke penyimpanan publik.');
+        }
+
+        $oldPath = null;
 
         try {
-            $user->update(['avatar_path' => $newPath]);
+            $lockedUser = DB::transaction(function () use ($user, $newPath, &$oldPath): User {
+                /** @var User $locked */
+                $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+                $oldPath = $locked->avatar_path;
+                $locked->update(['avatar_path' => $newPath]);
+
+                return $locked;
+            });
         } catch (Throwable $e) {
             $disk->delete($newPath);
             throw $e;
@@ -170,25 +181,36 @@ class AuthController extends Controller
             $disk->delete($oldPath);
         }
 
-        $user->loadMissing('opdUnit');
+        $lockedUser->loadMissing('opdUnit');
 
-        return ApiResponse::success(new UserResource($user));
+        return ApiResponse::success(new UserResource($lockedUser));
     }
 
     public function deleteAvatar(Request $request): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
-        $oldPath = $user->avatar_path;
+        $oldPath = null;
+
+        $lockedUser = DB::transaction(function () use ($user, &$oldPath): User {
+            /** @var User $locked */
+            $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $oldPath = $locked->avatar_path;
+
+            if ($oldPath !== null && $oldPath !== '') {
+                $locked->update(['avatar_path' => null]);
+            }
+
+            return $locked;
+        });
 
         if ($oldPath !== null && $oldPath !== '') {
-            $user->update(['avatar_path' => null]);
             Storage::disk('public')->delete($oldPath);
         }
 
-        $user->loadMissing('opdUnit');
+        $lockedUser->loadMissing('opdUnit');
 
-        return ApiResponse::success(new UserResource($user));
+        return ApiResponse::success(new UserResource($lockedUser));
     }
 
     public function changePassword(ChangePasswordRequest $request): JsonResponse
