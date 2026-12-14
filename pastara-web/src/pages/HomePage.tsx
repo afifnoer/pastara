@@ -6,6 +6,7 @@ import { ArrowRight, Camera, CheckCircle2, MapPin, Search, Wrench } from 'lucide
 import { CilacapTopoPattern } from '@/components/brand/CilacapTopoPattern';
 import { ComplianceGauge } from '@/components/charts/ComplianceGauge';
 import { BeforeAfterSlider } from '@/components/tickets/BeforeAfterSlider';
+import { ReportCardImage } from '@/components/tickets/ReportCardImage';
 import { Button } from '@/components/ui/Button';
 import { CountUpNumber } from '@/components/ui/CountUpNumber';
 import { Skeleton } from '@/components/ui/Input';
@@ -189,8 +190,8 @@ export default function HomePage() {
     return [...reports]
       .filter((r) => r.status !== 'REJECTED')
       .sort((a, b) => {
-        const aHasPhoto = a.photos.length > 0 ? 1 : 0;
-        const bHasPhoto = b.photos.length > 0 ? 1 : 0;
+        const aHasPhoto = a.beforePhotoUrl || a.photos.length > 0 ? 1 : 0;
+        const bHasPhoto = b.beforePhotoUrl || b.photos.length > 0 ? 1 : 0;
         if (aHasPhoto !== bHasPhoto) return bHasPhoto - aHasPhoto;
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       })
@@ -515,40 +516,34 @@ export default function HomePage() {
               <Skeleton className="h-72 w-full rounded-2xl" />
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-3">
               {recentReports.map((report) => (
                 <Link
                   key={report.id}
                   to={`/tiket/${report.ticketCode}`}
                   state={buildTicketLinkState(location)}
-                  className="group daylight-card flex flex-col overflow-clip rounded-2xl no-underline transition-all duration-200 hover:-translate-y-0.5 hover:border-[#112B44]"
+                  className="group daylight-card flex h-full min-w-0 flex-col overflow-clip rounded-2xl no-underline transition-all duration-200 hover:-translate-y-0.5 hover:border-[#112B44]"
                 >
-                  {/* 1. Clean Photo */}
-                  <div className="aspect-[16/10] w-full overflow-clip bg-[#EBF1F6]">
-                    <img
-                      src={
-                        report.beforePhotoUrl ??
-                        report.photos[0]?.url ??
-                        '/images/road-sadabumi.jpg'
-                      }
-                      alt={report.title}
-                      loading="lazy"
-                      className="block h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                    />
-                  </div>
+                  {/* 1. Clean Photo (strictly locked 16:10 frame with safe neutral fallback) */}
+                  <ReportCardImage
+                    src={report.beforePhotoUrl ?? report.photos[0]?.url}
+                    alt={report.title}
+                    className="aspect-[16/10] w-full"
+                    imgClassName="transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
 
                   {/* 2–4. Status, Title, District */}
-                  <div className="flex flex-1 flex-col justify-between gap-4 p-5">
-                    <div className="space-y-2.5">
+                  <div className="flex min-w-0 flex-1 flex-col justify-between gap-4 p-5">
+                    <div className="min-w-0 space-y-2.5">
                       <StatusIndicator status={report.status} compact />
-                      <h3 className="line-clamp-2 text-base font-bold leading-snug text-[#112B44] group-hover:text-[#077A57] transition-colors">
+                      <h3 className="line-clamp-2 min-h-[2.75rem] break-words text-base font-bold leading-snug text-[#112B44] group-hover:text-[#077A57] transition-colors">
                         {report.title}
                       </h3>
                     </div>
 
-                    <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B]">
+                    <div className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-[#64748B]">
                       <MapPin className="h-3.5 w-3.5 shrink-0 text-[#077A57]" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Kec. {districtName(report.districtId)}</span>
+                      <span className="truncate">Kec. {districtName(report.districtId)}</span>
                     </div>
                   </div>
                 </Link>
@@ -725,15 +720,14 @@ export default function HomePage() {
                   {selectedCompletedReport && (
                     <div className="space-y-3 border-b border-[#DDE5EE] bg-[#F8FAFC] p-4">
                       <div className="flex gap-3">
-                        <img
+                        <ReportCardImage
+                          compact
                           src={
                             selectedCompletedReport.beforePhotoUrl ??
-                            selectedCompletedReport.photos[0]?.url ??
-                            '/images/road-sadabumi.jpg'
+                            selectedCompletedReport.photos[0]?.url
                           }
                           alt={selectedCompletedReport.title}
-                          loading="lazy"
-                          className="h-18 w-22 shrink-0 rounded-xl border border-[#DDE5EE] bg-[#EBF1F6] object-cover"
+                          className="h-18 w-22 rounded-xl border border-[#DDE5EE]"
                         />
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-center justify-between gap-2">

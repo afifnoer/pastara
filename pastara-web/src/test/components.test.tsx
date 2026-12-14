@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/components/layout/AppShell';
 import { ComplianceGauge } from '@/components/charts/ComplianceGauge';
 import { BeforeAfterSlider } from '@/components/tickets/BeforeAfterSlider';
+import { ReportCardImage } from '@/components/tickets/ReportCardImage';
 import { ReportsTable } from '@/components/tickets/ReportsTable';
 import { TicketLifecycleBar } from '@/components/tickets/TicketLifecycleBar';
 import { ModalDialog } from '@/components/ui/ModalDialog';
@@ -121,6 +122,72 @@ describe('HomePage Focused Citizen-First Beranda', () => {
 
     expect(screen.getByRole('heading', { name: /Laporan Terbaru di Cilacap/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Lihat semua di Peta/i })).toBeInTheDocument();
+
+    // Verify all 3 recent report cards lock 16:10 frames, align titles, and gracefully handle broken images
+    const recentHeading = screen.getByRole('heading', { name: /Laporan Terbaru di Cilacap/i });
+    const recentSection = recentHeading.closest('section');
+    expect(recentSection).toBeTruthy();
+
+    const cardLinks = within(recentSection!).getAllByRole('link').filter((a) =>
+      a.getAttribute('href')?.startsWith('/tiket/'),
+    );
+    expect(cardLinks.length).toBe(3);
+
+    for (const card of cardLinks) {
+      expect(card.className).toContain('min-w-0');
+      expect(card.className).toContain('h-full');
+      const img = within(card).getByRole('img');
+      expect(img.className).toContain('absolute');
+      expect(img.className).toContain('inset-0');
+      expect(img.className).toContain('object-cover');
+      expect(img.parentElement?.className).toContain('aspect-[16/10]');
+      expect(img.parentElement?.className).toContain('shrink-0');
+      const title = within(card).getByRole('heading', { level: 3 });
+      expect(title.className).toContain('line-clamp-2');
+      expect(title.className).toContain('min-h-[2.75rem]');
+    }
+
+    // Triggering image error on first card falls back to neutral placeholder without static road photo
+    const firstImg = within(cardLinks[0]).getByRole('img');
+    fireEvent.error(firstImg);
+    expect(within(cardLinks[0]).getByText('Foto belum tersedia')).toBeInTheDocument();
+  });
+
+  it('ReportCardImage renders neutral placeholder when src is empty or errors and recovers on new valid src', () => {
+    const { rerender } = render(
+      <ReportCardImage src={null} alt="Lampu PJU Padam" className="aspect-[16/10] w-full" />,
+    );
+
+    expect(screen.getByText('Foto belum tersedia')).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Lampu PJU Padam' })).not.toBeInTheDocument();
+
+    rerender(
+      <ReportCardImage
+        src="/storage/reports/pju-portrait.webp"
+        alt="Lampu PJU Padam"
+        className="aspect-[16/10] w-full"
+      />,
+    );
+
+    const img = screen.getByRole('img', { name: 'Lampu PJU Padam' });
+    expect(img).toHaveAttribute('src', '/storage/reports/pju-portrait.webp');
+    expect(img.className).toContain('object-cover');
+    expect(img.className).toContain('object-center');
+
+    fireEvent.error(img);
+    expect(screen.getByText('Foto belum tersedia')).toBeInTheDocument();
+
+    rerender(
+      <ReportCardImage
+        src="/storage/reports/pju-fixed.webp"
+        alt="Lampu PJU Padam"
+        className="aspect-[16/10] w-full"
+      />,
+    );
+    expect(screen.getByRole('img', { name: 'Lampu PJU Padam' })).toHaveAttribute(
+      'src',
+      '/storage/reports/pju-fixed.webp',
+    );
   });
 
   it('never renders top civic utility ribbon and pre-fills TrackTicketPage from ?code=', () => {

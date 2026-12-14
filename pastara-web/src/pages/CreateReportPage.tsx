@@ -18,6 +18,7 @@ import {
   Trees,
 } from 'lucide-react';
 import { CilacapMap } from '@/components/map/CilacapMap';
+import { ReportCardImage } from '@/components/tickets/ReportCardImage';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Input';
@@ -1087,13 +1088,14 @@ export default function CreateReportPage() {
               const thumb =
                 report.beforePhotoUrl ??
                 report.photos.find((p) => p.type === 'BEFORE')?.url ??
-                '/images/road-sadabumi.jpg';
+                null;
               return (
                 <div key={report.id} className="flex gap-3 p-3.5">
-                  <img
+                  <ReportCardImage
+                    compact
                     src={thumb}
                     alt={report.title}
-                    className="h-18 w-22 shrink-0 rounded-lg border border-[#DDE5EE] object-cover"
+                    className="h-18 w-22 rounded-lg border border-[#DDE5EE]"
                   />
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-2">

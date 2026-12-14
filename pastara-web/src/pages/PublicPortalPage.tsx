@@ -22,6 +22,7 @@ import { ModalDialog } from '@/components/ui/ModalDialog';
 import { RiskFlag, StatusIndicator } from '@/components/ui/StatusIndicator';
 import { EmptyState } from '@/components/ui/Tabs';
 import { useToast } from '@/components/ui/Toast';
+import { ReportCardImage } from '@/components/tickets/ReportCardImage';
 import { SlaCountdown } from '@/components/tickets/SlaCountdown';
 import { getCategoryColor } from '@/config/categoryColors';
 import { STATUS_CONFIG } from '@/config/statuses';
@@ -638,7 +639,7 @@ export default function PublicPortalPage() {
               const thumb =
                 report.beforePhotoUrl ??
                 report.photos.find((p) => p.type === 'BEFORE')?.url ??
-                '/images/road-sadabumi.jpg';
+                null;
               return (
                 <button
                   key={report.id}
@@ -656,11 +657,11 @@ export default function PublicPortalPage() {
                       : 'bg-white hover:bg-[#F4F7FA]'
                   }`}
                 >
-                  <img
+                  <ReportCardImage
+                    compact
                     src={thumb}
                     alt={report.title}
-                    loading="lazy"
-                    className="block h-[74px] w-[84px] shrink-0 rounded-lg border border-[#DDE5EE] bg-[#EBF1F6] object-cover"
+                    className="h-[74px] w-[84px] rounded-lg border border-[#DDE5EE]"
                   />
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
@@ -831,14 +832,15 @@ export default function PublicPortalPage() {
               className="absolute right-3 bottom-3 left-3 z-[400] overflow-clip rounded-2xl border border-[#DCE3EC] bg-white/98 shadow-[0_14px_34px_-10px_rgba(17,43,68,0.24)] backdrop-blur-sm sm:right-auto sm:bottom-4 sm:left-4 sm:w-[436px]"
             >
               <div className="flex gap-3 p-3.5 sm:gap-4 sm:p-4">
-                <img
+                <ReportCardImage
+                  compact
                   src={
                     selectedReport.beforePhotoUrl ??
-                    selectedReport.photos.find((p) => p.type === 'BEFORE')?.url ??
-                    '/images/road-sadabumi.jpg'
+                    selectedReport.photos.find((p) => p.type === 'BEFORE')?.url
                   }
                   alt={selectedReport.title}
-                  className="block h-20 w-24 shrink-0 rounded-xl border border-[#DDE5EE] object-cover sm:h-24 sm:w-28"
+                  loading="eager"
+                  className="h-20 w-24 rounded-xl border border-[#DDE5EE] sm:h-24 sm:w-28"
                 />
                 <div className="flex min-w-0 flex-1 flex-col justify-between">
                   <div className="space-y-1">
