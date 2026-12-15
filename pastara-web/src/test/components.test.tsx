@@ -339,6 +339,73 @@ describe('WargaDashboardPage Redesigned Workspace Shell', () => {
     expect(statusSelect.value).toBe('DONE');
     expect(screen.getByRole('button', { name: /Unduh Excel/i })).toBeInTheDocument();
   });
+
+  it('renders Konfirmasi Warga notice as a collapsible accordion collapsed by default and persisted in localStorage', async () => {
+    localStorage.removeItem('pastara_sidebar_collapsed');
+    localStorage.removeItem('pastara_escrow_notice_expanded');
+    await pastaraService.login('warga@cilacap.demo', 'Pastara2027');
+
+    const renderWargaWorkspace = () => {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      return render(
+        <QueryClientProvider client={qc}>
+          <AuthProvider>
+            <ToastProvider>
+              <MemoryRouter initialEntries={['/warga']}>
+                <WargaDashboardPage />
+              </MemoryRouter>
+            </ToastProvider>
+          </AuthProvider>
+        </QueryClientProvider>,
+      );
+    };
+
+    const firstRender = renderWargaWorkspace();
+    await screen.findByRole('heading', { name: /Dashboard Warga/i });
+
+    const sidebar = screen.getByRole('complementary', { name: /Navigasi samping/i });
+    const noticeToggle = within(sidebar).getByRole('button', { name: /Konfirmasi Warga/i });
+    expect(noticeToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      within(sidebar).queryByText(/Hanya Anda sebagai pelapor yang dapat menyetujui penyelesaian laporan/i),
+    ).not.toBeInTheDocument();
+
+    // Expand accordion and verify persistence
+    fireEvent.click(noticeToggle);
+    expect(noticeToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      within(sidebar).getByText(/Hanya Anda sebagai pelapor yang dapat menyetujui penyelesaian laporan/i),
+    ).toBeInTheDocument();
+    expect(localStorage.getItem('pastara_escrow_notice_expanded')).toBe('1');
+
+    // Remount while localStorage is '1' -> stays expanded
+    firstRender.unmount();
+    const secondRender = renderWargaWorkspace();
+    await screen.findByRole('heading', { name: /Dashboard Warga/i });
+
+    const remountedSidebar = screen.getByRole('complementary', { name: /Navigasi samping/i });
+    const remountedToggle = within(remountedSidebar).getByRole('button', {
+      name: /Konfirmasi Warga/i,
+    });
+    expect(remountedToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      within(remountedSidebar).getByText(/Hanya Anda sebagai pelapor yang dapat menyetujui penyelesaian laporan/i),
+    ).toBeInTheDocument();
+
+    // Collapse accordion and verify removal + persistence
+    fireEvent.click(remountedToggle);
+    expect(remountedToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(localStorage.getItem('pastara_escrow_notice_expanded')).toBe('0');
+    await waitFor(() => {
+      expect(
+        within(remountedSidebar).queryByText(
+          /Hanya Anda sebagai pelapor yang dapat menyetujui penyelesaian laporan/i,
+        ),
+      ).not.toBeInTheDocument();
+    });
+
+    secondRender.unmount();
+  });
 });
 
 describe('Optional Report Title Auto-Generation', () => {
