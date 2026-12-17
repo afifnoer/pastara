@@ -64,6 +64,7 @@ export interface User {
   name: string;
   email: string;
   phone?: string;
+  avatarUrl?: string | null;
   role: Exclude<UserRole, 'GUEST'>;
   opdUnitId: string | null;
   isActive: boolean;

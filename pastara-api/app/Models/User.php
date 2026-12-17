@@ -28,6 +28,7 @@ class User extends Authenticatable
         'email',
         'password',
         'phone',
+        'avatar_path',
         'role',
         'opd_unit_id',
         'is_active',

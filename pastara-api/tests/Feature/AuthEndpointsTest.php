@@ -8,7 +8,9 @@ use App\Models\Notification;
 use App\Models\User;
 use Database\Seeders\CilacapSimulationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -233,4 +235,106 @@ it('enforces strict case-sensitive email matching against database values on log
     ])
         ->assertStatus(200)
         ->assertJsonPath('data.user.email', 'Mixed.Case@Pastara.id');
+});
+
+it('uploads, replaces, serves in /auth/me, and deletes profile avatar stored in database and public storage', function (): void {
+    Storage::fake('public');
+
+    $user = User::create([
+        'name' => 'Warga Avatar Uji',
+        'email' => 'avatar.uji@pastara.id',
+        'password' => 'Pastara2027!',
+        'role' => UserRole::WARGA,
+        'is_active' => true,
+    ]);
+
+    // 1. Upload first avatar -> saved as WebP in storage + avatar_path in DB
+    $first = $this->actingAs($user, 'sanctum')
+        ->post('/api/v1/auth/avatar', [
+            'avatar' => UploadedFile::fake()->image('avatar-1.jpg', 600, 600),
+        ], ['Accept' => 'application/json']);
+
+    $first->assertStatus(200)
+        ->assertJsonPath('success', true);
+
+    $user->refresh();
+    $firstPath = $user->avatar_path;
+    expect($firstPath)->not->toBeNull()
+        ->and($firstPath)->toEndWith('.webp')
+        ->and(Storage::disk('public')->exists((string) $firstPath))->toBeTrue()
+        ->and((string) $first->json('data.avatar_url'))->toContain('/storage/avatars/');
+
+    // 2. GET /auth/me returns persisted avatar_url
+    $this->actingAs($user, 'sanctum')
+        ->getJson('/api/v1/auth/me')
+        ->assertStatus(200)
+        ->assertJsonPath('data.user.avatar_url', Storage::disk('public')->url((string) $firstPath));
+
+    // 3. Replace avatar -> deletes old file and persists new path
+    $second = $this->actingAs($user, 'sanctum')
+        ->post('/api/v1/auth/avatar', [
+            'avatar' => UploadedFile::fake()->image('avatar-2.png', 400, 400),
+        ], ['Accept' => 'application/json']);
+
+    $second->assertStatus(200);
+    $user->refresh();
+    $secondPath = $user->avatar_path;
+    expect($secondPath)->not->toBe($firstPath)
+        ->and(Storage::disk('public')->exists((string) $firstPath))->toBeFalse()
+        ->and(Storage::disk('public')->exists((string) $secondPath))->toBeTrue();
+
+    // 4. Delete avatar -> clears avatar_path in DB and deletes file
+    $this->actingAs($user, 'sanctum')
+        ->deleteJson('/api/v1/auth/avatar')
+        ->assertStatus(200)
+        ->assertJsonPath('data.avatar_url', null);
+
+    $user->refresh();
+    expect($user->avatar_path)->toBeNull()
+        ->and(Storage::disk('public')->exists((string) $secondPath))->toBeFalse();
+
+    // 5. Idempotent delete when avatar is already null -> 200
+    $this->actingAs($user, 'sanctum')
+        ->deleteJson('/api/v1/auth/avatar')
+        ->assertStatus(200)
+        ->assertJsonPath('data.avatar_url', null);
+});
+
+it('rejects unauthenticated, spoofed/non-image, and oversized avatar uploads', function (): void {
+    Storage::fake('public');
+
+    // 1. Unauthenticated -> 401
+    $this->postJson('/api/v1/auth/avatar', [])->assertStatus(401);
+    $this->deleteJson('/api/v1/auth/avatar')->assertStatus(401);
+
+    $user = User::create([
+        'name' => 'Warga Avatar Negatif',
+        'email' => 'avatar.negatif@pastara.id',
+        'password' => 'Pastara2027!',
+        'role' => UserRole::WARGA,
+        'is_active' => true,
+    ]);
+
+    // 2. Missing file -> 422
+    $this->actingAs($user, 'sanctum')
+        ->post('/api/v1/auth/avatar', [], ['Accept' => 'application/json'])
+        ->assertStatus(422)
+        ->assertJsonStructure(['error' => ['fields' => ['avatar']]]);
+
+    // 3. Spoofed PHP payload with .jpg extension -> 422
+    $spoofed = UploadedFile::fake()->createWithContent('shell.jpg', '<?php echo "hacked"; ?>');
+    $this->actingAs($user, 'sanctum')
+        ->post('/api/v1/auth/avatar', ['avatar' => $spoofed], ['Accept' => 'application/json'])
+        ->assertStatus(422)
+        ->assertJsonStructure(['error' => ['fields' => ['avatar']]]);
+
+    // 4. Oversized file (> 2048 KB) -> 422
+    $oversized = UploadedFile::fake()->image('huge.jpg', 100, 100)->size(2500);
+    $this->actingAs($user, 'sanctum')
+        ->post('/api/v1/auth/avatar', ['avatar' => $oversized], ['Accept' => 'application/json'])
+        ->assertStatus(422)
+        ->assertJsonStructure(['error' => ['fields' => ['avatar']]]);
+
+    $user->refresh();
+    expect($user->avatar_path)->toBeNull();
 });

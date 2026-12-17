@@ -1,7 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
+  ChevronDown,
   ChevronRight,
   LogOut,
   Map,
@@ -13,10 +15,12 @@ import {
 } from 'lucide-react';
 import { PastaraLogo } from '@/components/brand/PastaraLogo';
 import { NotificationBell } from '@/components/layout/NotificationBell';
+import { UserAvatar } from '@/components/ui/UserAvatar';
 import { useAuth } from '@/context/AuthContext';
 import { cn } from '@/lib/cn';
 
 const SIDEBAR_STORAGE_KEY = 'pastara_sidebar_collapsed';
+const ESCROW_NOTICE_STORAGE_KEY = 'pastara_escrow_notice_expanded';
 
 export interface WorkspaceNavItem<T extends string = string> {
   id: T;
@@ -38,13 +42,6 @@ interface WorkspaceShellProps<T extends string = string> {
   onSelectNav: (id: T) => void;
   headerAction?: ReactNode;
   children: ReactNode;
-}
-
-function getInitials(name?: string | null): string {
-  if (!name) return 'PS';
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
 }
 
 function formatRoleLabel(roleBadge: string): string {
@@ -70,9 +67,18 @@ export function WorkspaceShell<T extends string = string>({
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const escrowNoticeButtonId = useId();
+  const escrowNoticePanelId = useId();
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [escrowNoticeOpen, setEscrowNoticeOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(ESCROW_NOTICE_STORAGE_KEY) === '1';
     } catch {
       return false;
     }
@@ -83,6 +89,18 @@ export function WorkspaceShell<T extends string = string>({
       const next = !prev;
       try {
         localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const toggleEscrowNotice = () => {
+    setEscrowNoticeOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(ESCROW_NOTICE_STORAGE_KEY, next ? '1' : '0');
       } catch {
         // Ignore storage errors
       }
@@ -118,7 +136,6 @@ export function WorkspaceShell<T extends string = string>({
 
   const activeItem = navItems.find((item) => item.id === activeNav);
   const roleTitleCase = formatRoleLabel(roleBadge);
-  const userInitials = getInitials(user?.name ?? unitLabel);
 
   const renderNavList = (isCollapsed: boolean, closeOnSelect = false) => (
     <nav aria-label="Menu ruang kerja" className={cn(isCollapsed ? 'space-y-3' : 'space-y-5')}>
@@ -268,12 +285,51 @@ export function WorkspaceShell<T extends string = string>({
           )}
         >
           {!collapsed && escrowNotice && (
-            <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 text-[12px] leading-relaxed text-[#425466]">
-              <div className="mb-0.5 inline-flex items-center gap-1.5 font-semibold text-[#112B44]">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#077A57]" strokeWidth={1.85} aria-hidden="true" />
-                <span>Konfirmasi Warga</span>
-              </div>
-              <p className="m-0">{escrowNotice}</p>
+            <div className="overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-[12px] leading-relaxed text-[#425466]">
+              <button
+                id={escrowNoticeButtonId}
+                type="button"
+                onClick={toggleEscrowNotice}
+                aria-expanded={escrowNoticeOpen}
+                aria-controls={escrowNoticePanelId}
+                className="flex w-full items-center justify-between gap-2 border-0 bg-transparent px-2.5 py-2 text-left font-semibold text-[#112B44] transition-colors hover:bg-[#F1F5F9]/80 focus-visible:ring-2 focus-visible:ring-[#077A57]/40 focus-visible:outline-none focus-visible:ring-inset"
+              >
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <ShieldCheck
+                    className="h-3.5 w-3.5 shrink-0 text-[#077A57]"
+                    strokeWidth={1.85}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">Konfirmasi Warga</span>
+                </span>
+                <ChevronDown
+                  className={cn(
+                    'h-3.5 w-3.5 shrink-0 text-[#64748B] transition-transform duration-200',
+                    escrowNoticeOpen && 'rotate-180',
+                  )}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <AnimatePresence initial={false}>
+                {escrowNoticeOpen && (
+                  <motion.div
+                    id={escrowNoticePanelId}
+                    role="region"
+                    aria-labelledby={escrowNoticeButtonId}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.18, ease: 'easeOut' }}
+                    className="overflow-hidden"
+                  >
+                    <div className="border-t border-[#E2E8F0]/80 px-2.5 pt-2 pb-2.5">
+                      <p className="m-0">{escrowNotice}</p>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )}
 
@@ -472,9 +528,7 @@ export function WorkspaceShell<T extends string = string>({
                 to="/profil"
                 className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white pr-3 pl-1.5 text-[13px] font-semibold text-[#112B44] no-underline shadow-2xs transition-colors hover:border-[#CBD5E1] hover:bg-[#F8FAFC]"
               >
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#EBF1F6] font-mono text-[11px] font-bold text-[#112B44]">
-                  {userInitials}
-                </span>
+                <UserAvatar name={user.name ?? unitLabel} avatarUrl={user.avatarUrl} size="sm" />
                 <span className="hidden max-w-[150px] truncate sm:inline">{user.name}</span>
               </Link>
             )}

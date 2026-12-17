@@ -363,6 +363,7 @@ export default function AdminUnitPage() {
       notify('Petugas lapangan berhasil diganti.', 'success');
       setChangeReason('');
       setNewOfficerId('');
+      setManagedReportId(null);
       invalidateAll();
     },
     onError: (err) => notify(getApiErrorMessage(err, 'Gagal mengganti petugas.'), 'error'),
@@ -472,6 +473,14 @@ export default function AdminUnitPage() {
   const openManage = (r: Report) => {
     setManagedReportId(r.id);
     setActionTab('track1');
+    setNewOfficerId('');
+    setChangeReason('');
+  };
+
+  const closeManage = () => {
+    setManagedReportId(null);
+    setNewOfficerId('');
+    setChangeReason('');
   };
 
   return (
@@ -604,7 +613,7 @@ export default function AdminUnitPage() {
       {/* Disposition modal: no direct Close/Selesai button per BR-001 */}
       <ModalDialog
         open={Boolean(activeReport)}
-        onClose={() => setManagedReportId(null)}
+        onClose={closeManage}
         title={activeReport ? `Kelola Laporan ${activeReport.ticketCode}` : 'Kelola Laporan'}
         className="max-w-3xl"
       >

@@ -274,4 +274,58 @@ describe('Fase 1 — Live M01 Auth & Profile + M10 Notifications', () => {
     expect(allUrl).toBe('http://localhost:8000/api/v1/notifications/read-all');
     expect(JSON.parse(String(allInit.body))).toEqual({});
   });
+
+  it('uploads and deletes profile avatar via POST/DELETE /auth/avatar and maps avatar_url', async () => {
+    setAuthToken('avatar_token');
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          server_time: '2026-12-14T06:50:00Z',
+          data: {
+            id: 7,
+            name: 'Petugas Teknis DPUPR',
+            email: 'petugas.dpupr@pastara.id',
+            phone: '081200000007',
+            avatar_url: 'http://127.0.0.1:8000/storage/avatars/7/sample.webp',
+            role: 'PETUGAS',
+            opd_unit_id: 1,
+            is_active: true,
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          success: true,
+          server_time: '2026-12-14T06:50:10Z',
+          data: {
+            id: 7,
+            name: 'Petugas Teknis DPUPR',
+            email: 'petugas.dpupr@pastara.id',
+            phone: '081200000007',
+            avatar_url: null,
+            role: 'PETUGAS',
+            opd_unit_id: 1,
+            is_active: true,
+          },
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const file = new File(['fake-bytes'], 'avatar.jpg', { type: 'image/jpeg' });
+    const uploaded = await pastaraService.uploadProfileAvatar(file);
+    expect(uploaded.avatarUrl).toBe('http://127.0.0.1:8000/storage/avatars/7/sample.webp');
+
+    const [uploadUrl, uploadInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(uploadUrl).toBe('http://localhost:8000/api/v1/auth/avatar');
+    expect(uploadInit.method).toBe('POST');
+    expect(uploadInit.body).toBeInstanceOf(FormData);
+
+    const deleted = await pastaraService.deleteProfileAvatar();
+    expect(deleted.avatarUrl).toBeNull();
+    const [delUrl, delInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(delUrl).toBe('http://localhost:8000/api/v1/auth/avatar');
+    expect(delInit.method).toBe('DELETE');
+  });
 });

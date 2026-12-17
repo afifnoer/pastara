@@ -46,7 +46,7 @@ export function BeforeAfterSlider({
   if (!after) {
     return (
       <div className="space-y-3">
-        <div className="relative aspect-[16/10] w-full overflow-clip rounded-xl border border-[#DCE3EC] bg-[#112B44]">
+        <div className="relative aspect-[16/10] w-full shrink-0 overflow-clip rounded-xl border border-[#DCE3EC] bg-[#112B44]">
           <img
             src={before.url}
             alt="Foto kondisi awal laporan warga"
@@ -54,7 +54,7 @@ export function BeforeAfterSlider({
             height={500}
             fetchPriority={priority ? 'high' : undefined}
             loading={priority ? 'eager' : 'lazy'}
-            className="block h-full w-full object-cover"
+            className="absolute inset-0 block h-full w-full object-cover object-center"
           />
           <span className="absolute top-3 left-3 rounded bg-[#112B44] px-3 py-1 text-[13px] font-semibold text-white">
             Kondisi Awal
@@ -110,7 +110,7 @@ export function BeforeAfterSlider({
         </div>
       )}
 
-      <div className="relative aspect-[16/10] w-full overflow-clip rounded-xl border border-[#DCE3EC] bg-[#112B44] select-none">
+      <div className="relative aspect-[16/10] w-full shrink-0 overflow-clip rounded-xl border border-[#DCE3EC] bg-[#112B44] select-none">
         <img
           src={after.url}
           alt="Foto kondisi sesudah perbaikan"
@@ -119,7 +119,7 @@ export function BeforeAfterSlider({
           fetchPriority={priority ? 'high' : undefined}
           loading={priority ? 'eager' : 'lazy'}
           className={cn(
-            'block h-full w-full object-cover',
+            'absolute inset-0 block h-full w-full object-cover object-center',
             after.isSimulatedAfterLight && 'pju-after-photo',
           )}
         />
@@ -135,7 +135,7 @@ export function BeforeAfterSlider({
             height={500}
             fetchPriority={priority ? 'high' : undefined}
             loading={priority ? 'eager' : 'lazy'}
-            className="block h-full w-full object-cover"
+            className="absolute inset-0 block h-full w-full object-cover object-center"
           />
         </div>
 
