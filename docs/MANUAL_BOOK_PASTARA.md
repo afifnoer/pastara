@@ -6,8 +6,8 @@
 | --- | --- |
 | **Nama Aplikasi** | PASTARA (Platform Aspirasi & Transparansi Infrastruktur Warga) Kabupaten Cilacap |
 | **Kategori Lomba** | Web Application Competition Techcomfest 2027 |
-| **Tim Pengembang** | *(Isi Nama Tim Anda)* |
-| **Institusi / Asal** | *(Isi Nama Universitas / Sekolah Anda)* |
+| **Tim Pengembang** | *Nasi Rames Kantin No 7* |
+| **Institusi / Asal** | *Politeknik Negeri Cilacap* |
 | **Bahasa Dokumen** | Bahasa Indonesia |
 
 ---
