@@ -30,7 +30,7 @@ Aplikasi pengaduan dan penyelesaian layanan publik dua arah untuk Kabupaten Cila
 ├── docs/
 │   ├── MANUAL_BOOK.md           # Buku panduan pengguna bergambar (GitHub)
 │   ├── MANUAL_BOOK_PASTARA.docx # Buku panduan format Microsoft Word (dapat diedit)
-│   ├── MANUAL_BOOK_PASTARA.pdf  # Buku panduan versi PDF siap cetak (41 halaman)
+│   ├── MANUAL_BOOK_PASTARA.pdf  # Buku panduan versi PDF siap cetak (38 halaman)
 │   └── screenshots/             # 13 tangkapan layar asli aplikasi
 ├── pastara-api/                 # Backend Laravel 13 + PostgreSQL + OpenAPI/Scalar
 └── pastara-web/                 # Frontend React 19 + Vite 6 + TypeScript
