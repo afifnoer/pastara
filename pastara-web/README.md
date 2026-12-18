@@ -1,39 +1,53 @@
 # PASTARA Web (`pastara-web`)
 
-Aplikasi frontend resmi **PASTARA** (*Sistem Pengaduan & Resolusi Layanan Publik Dua Arah Berbasis Escrow Citizen Sign-Off dan Penegakan SLA — Kabupaten Cilacap*), dikembangkan untuk **Web Application Competition Techcomfest 2027 (SDG 16 — Smart Governance & Public Service)** berdasarkan `PRD_Pastara.pdf` v3.0.
+Antarmuka frontend Single Page Application untuk **PASTARA Kabupaten Cilacap** yang dibangun menggunakan **React 19**, **TypeScript 5.8**, **Vite 6**, **Tailwind CSS v4**, **Leaflet + MarkerCluster**, **Recharts**, **TanStack Query**, dan **React Hook Form + Zod**.
 
-- **Repositori Backend Pendamping:** `pastara-api` (Laravel 13 REST API + Sanctum + PostgreSQL >= 15)
+> Lihat dokumentasi monorepo lengkap di [`../README.md`](../README.md) serta Manual Book di [`../docs/MANUAL_BOOK_PASTARA.md`](../docs/MANUAL_BOOK_PASTARA.md).
 
-## Teknologi Utama
-- **Framework:** React 19 + Vite 6 + TypeScript
-- **Styling & Aksesibilitas:** Tailwind CSS v4, `class-variance-authority`, `lucide-react`, `@fontsource/plus-jakarta-sans`, `@fontsource/jetbrains-mono` (WCAG 2.1 Level AA)
-- **Peta Geospasial:** Leaflet.js + OpenStreetMap + MarkerCluster
-- **State & Form:** `@tanstack/react-query`, `react-hook-form`, `zod`, `react-router-dom`
-- **Testing & Kualitas Kode:** Vitest, React Testing Library, ESLint, Prettier
+## Mode Koneksi API
 
-## Cara Menjalankan Lokal
+Aplikasi mendukung dua mode yang diatur melalui file `.env`:
+
+- **Mode Live (`VITE_API_MODE=live`)**: Terhubung penuh ke backend Laravel 13 (`pastara-api`) melalui `VITE_API_BASE_URL` (default `http://127.0.0.1:8000/api/v1`).
+- **Mode Mock (`VITE_API_MODE=mock`)**: Berjalan mandiri dengan dataset simulasi Cilacap di browser tanpa memerlukan server backend.
+
+```env
+VITE_API_MODE=live
+VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1
+```
+
+## Menjalankan Secara Lokal
+
 ```bash
 npm install
 cp .env.example .env
-npm run dev
+npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Buka `http://localhost:5173`. Secara default `VITE_API_MODE=mock` aktif menggunakan seeder 52 tiket simulasi Kabupaten Cilacap yang tersimpan di `localStorage`. Untuk menghubungkan ke backend Laravel `pastara-api`, ubah `.env` menjadi `VITE_API_MODE=live` dan atur `VITE_API_BASE_URL`.
+## Skrip Tersedia
 
-## Skrip Verifikasi
-```bash
-npm run build   # Cek TypeScript & build produksi
-npm run lint    # Cek ESLint
-npm test        # Jalankan unit & component tests (Vitest)
-```
+| Perintah | Keterangan |
+| --- | --- |
+| `npm run dev` | Menjalankan server pengembangan Vite |
+| `npm run build` | Pemeriksaan tipe TypeScript (`tsc -b`) dan build produksi Vite |
+| `npm run preview` | Pratinjau hasil build produksi secara lokal |
+| `npm run lint` | Pemeriksaan linting ESLint |
+| `npm run format` | Pemformatan kode dengan Prettier |
+| `npm run test` | Menjalankan unit test dengan Vitest |
 
-## Akun Uji Resmi (Seluruh Role · Password: `Pastara2027`)
-Sesuai aturan keamanan `OS-13` & `SR-022`, perpindahan peran dilakukan melalui halaman **Masuk (`/masuk`)** resmi:
-- **Warga:** `warga@cilacap.demo`
-- **Admin Unit (DPUPR):** `admin.dpupr@cilacap.demo`
-- **Admin Unit (Dishub):** `admin.dishub@cilacap.demo`
-- **Admin Unit (Desa Sadabumi):** `admin.desa@cilacap.demo`
-- **Petugas Lapangan (Dishub):** `petugas.dishub@cilacap.demo`
-- **Inspektorat (Auditor):** `inspektorat@cilacap.demo`
-- **Super Admin:** `superadmin@cilacap.demo`
-- **Contoh Tiket Rahasia (`SC-05`):** Kode `PST-PRD17943` · Token `TKN-PRW7-9431`
+## Rute Utama Aplikasi
+
+- **Portal Publik**: `/` (Beranda & Peta Laporan Selesai), `/peta` (Peta Laporan Berjalan + Filter Modal), `/rapor-opd` (Rapor Kinerja Dinas & Kecamatan), `/lacak` (Lacak Tiket Publik & Rahasia), `/tiket/:code` (Detail Tiket, Slider Before-After, Konfirmasi Escrow & Rating).
+- **Autentikasi & Profil**: `/masuk` (termasuk pintasan akun demo), `/daftar`, `/profil` (Data Pribadi + Unggah/Hapus Foto Profil ke Database, Keamanan & Sandi, Privasi & Hak Akses).
+- **Ruang Kerja Peran**: `/warga`, `/lapor`, `/admin-unit`, `/petugas`, `/inspektorat`, `/super-admin`. Seluruh ruang kerja dilengkapi sidebar responsif, avatar profil pojok kanan atas, dan panel accordion **Konfirmasi Warga** yang dapat dilipat.
+
+## Akun Demo (Mode Live)
+
+Kata sandi seluruh akun demo: **`Pastara2027!`**
+
+- Warga: `warga.demo@pastara.id`
+- Admin Unit OPD: `admin.dpupr@pastara.id`, `admin.dishub@pastara.id`, `admin.dlh@pastara.id`, `admin.disdikbud@pastara.id`
+- Admin Kecamatan (24 Kecamatan): `admin.kec.majenang@pastara.id`, `admin.kec.cilacap-tengah@pastara.id` (`admin.kec.<slug>@pastara.id`)
+- Petugas Lapangan: `petugas.dpupr@pastara.id`, `petugas.dishub@pastara.id`, `petugas.dlh@pastara.id`, `petugas.kec.majenang@pastara.id`
+- Inspektorat: `auditor.inspektorat@pastara.id`
+- Super Admin: `superadmin@pastara.id`
