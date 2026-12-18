@@ -1,9 +1,10 @@
-﻿.DS_Store
+.DS_Store
 Thumbs.db
 /docs/*
-!/docs/MANUAL_BOOK_PASTARA.md
-!/docs/Manual_Book_PASTARA_Cilacap.pdf
-!/docs/images/
-!/docs/images/*.png
+!/docs/MANUAL_BOOK.md
+!/docs/MANUAL_BOOK_PASTARA.docx
+!/docs/MANUAL_BOOK_PASTARA.pdf
+!/docs/screenshots/
+!/docs/screenshots/*.png
 /bruno/
 AGENTS.md
