@@ -1,58 +1,53 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# PASTARA API (`pastara-api`)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Backend REST API untuk **PASTARA Kabupaten Cilacap** yang dibangun di atas **Laravel 13**, **PHP 8.3+**, **Laravel Sanctum**, **Intervention Image**, dan **PostgreSQL**.
 
-## About Laravel
+> Lihat dokumentasi monorepo lengkap di [`../README.md`](../README.md) serta Manual Book di [`../docs/MANUAL_BOOK_PASTARA.md`](../docs/MANUAL_BOOK_PASTARA.md).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Fitur & Modul Backend
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **M01 Autentikasi & Profil (`AuthController`)**: Registrasi warga, login Sanctum token, ubah profil, ubah kata sandi, serta unggah & hapus foto profil berbasis database (`users.avatar_path`) dengan optimasi otomatis WebP `384x384` via Intervention Image.
+- **M02 Portal Transparansi Publik (`PublicPortalController`)**: Data referensi (kategori, 24 kecamatan, 284 desa/kelurahan, unit kerja), marker peta laporan publik, daftar laporan dengan paginasi & filter, pelacakan tiket publik maupun rahasia ber-token (`POST /api/v1/public/track`), dan Rapor Kinerja Dinas & Kecamatan.
+- **M03 Pelaporan Warga (`CitizenReportController`)**: Validasi koordinat dalam poligon batas Kabupaten Cilacap, pengecekan duplikat radius (200 m untuk point, 750 m untuk linear), auto-routing kategori (termasuk `CAT-05` otomatis ke 24 Pemerintah Kecamatan), mode rahasia bertoken (hash SHA-256), dukungan (`upvote`), dan pemantauan (`watch`).
+- **M04 Verifikasi & Disposisi Admin Unit (`UnitReportController`)**: Penugasan petugas (Jalur 1), penjadwalan APBD & manajemen milestone (Jalur 2), mulai pengerjaan APBD, penggantian petugas (`reassign-officer`), pengalihan dinas (`reroute`), dan penolakan laporan (`reject`).
+- **M05 Tugas Lapangan Petugas (`OfficerTaskController`)**: Pencatatan progres lapangan + foto progres (`PROGRESS`) serta pengunggahan 1-3 foto bukti hasil perbaikan (`EVIDENCE`) yang memicu status Escrow 72 jam.
+- **M06 Escrow Konfirmasi Warga & Rating (`CitizenSignOffController`)**: Persetujuan penyelesaian (`approve`), penolakan & sanggahan foto bukti (`reject`) menuju Inspektorat, serta pemberian rating kecepatan & kualitas.
+- **M07 Otomatisasi Scheduler (`routes/console.php`)**:
+  - `pastara:evaluate-sla` (setiap menit)
+  - `pastara:auto-verify-signoff` (setiap menit)
+  - `pastara:evaluate-apbd-milestones` (harian 00:05 WIB)
+  - `pastara:recalculate-scorecard` (setiap 5 menit)
+- **M08 Pengawasan & Audit Inspektorat (`InspectorateController`)**: Daftar tiket sengketa/lewat SLA/APBD terlambat, resolusi sanggahan berbasis 3 foto, dan akses rapor kinerja & audit log.
+- **M10 Notifikasi In-App (`NotificationController`)**: Daftar notifikasi pengguna dan tandai telah dibaca.
+- **M11 Manajemen Super Admin (`Admin/*Controller`)**: CRUD pengguna (dengan password sementara & reset sandi), pengelolaan master OPD/Unit, Kategori SLA, Wilayah (Kecamatan & Desa), pemantauan semua tiket, dan log aktivitas sistem (`audit-logs`).
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Menjalankan Secara Lokal
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+composer install
+cp .env.example .env
+php artisan key:generate
+# Atur DB_CONNECTION=pgsql dan kredensial database di .env
+php artisan migrate:fresh --seed
+php artisan storage:link
+php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Menjalankan scheduler lokal:
+```bash
+php artisan schedule:work
+```
 
-## Contributing
+## Pengujian & Formatting
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+php artisan test
+./vendor/bin/pint --test
+```
 
-## Code of Conduct
+## Docker
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+docker build -t pastara-api .
+```
+Container menggunakan `php:8.3-fpm-alpine` bersama Nginx dan Supervisor.
