@@ -6,7 +6,6 @@
 | --- | --- |
 | **Nama Aplikasi** | PASTARA (Platform Aspirasi & Transparansi Infrastruktur Warga) Kabupaten Cilacap |
 | **Kategori Lomba** | Web Application Competition Techcomfest 2027 |
-| **Versi Acuan Kode** | Branch `develop` (Commit `4ea3be3`) |
 | **Tim Pengembang** | *(Isi Nama Tim Anda)* |
 | **Institusi / Asal** | *(Isi Nama Universitas / Sekolah Anda)* |
 | **Bahasa Dokumen** | Bahasa Indonesia |
